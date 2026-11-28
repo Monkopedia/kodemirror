@@ -72,9 +72,15 @@ data class Diagnostic(
 /** A quick-fix action that can be applied to resolve a diagnostic. */
 data class Action(val name: String, val apply: (EditorSession) -> Unit)
 
-/** Configuration for the linter. */
+/**
+ * Configuration for the linter.
+ *
+ * @param delay Milliseconds the document must be idle before the sources run. Every linter in an
+ *   editor shares one delay: the largest of the delays the configs set, or 750 when none sets one.
+ *   Leaving it `null` keeps this config out of that choice, as omitting upstream's `delay` does.
+ */
 data class LintConfig(
-    val delay: Long = 750,
+    val delay: Long? = null,
     val markerFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val tooltipFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val autoPanel: Boolean = false
