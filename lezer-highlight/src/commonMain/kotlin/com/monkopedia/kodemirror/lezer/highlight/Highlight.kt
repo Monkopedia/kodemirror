@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.lezer.highlight
 
+import com.monkopedia.kodemirror.lezer.common.MountedTree
 import com.monkopedia.kodemirror.lezer.common.NodeProp
 import com.monkopedia.kodemirror.lezer.common.NodePropSource
 import com.monkopedia.kodemirror.lezer.common.NodeType
@@ -387,7 +388,7 @@ private class HighlightBuilder(
     ) {
         if (cursor.from >= to || cursor.to <= from) return
         val base = depth
-        if (!enter(cursor, from, inheritedClass, highlighters)) return
+        if (!enter(cursor, from, to, inheritedClass, highlighters)) return
         // The innermost level, cached from the arrays.
         var cls = levelCls[depth - 1]!!
         var inherited = levelInherited[depth - 1]!!
@@ -396,7 +397,7 @@ private class HighlightBuilder(
             // The cursor is on a child of the innermost level.
             if (cursor.to > from) {
                 if (cursor.from < to) {
-                    if (enter(cursor, from, inherited, active)) {
+                    if (enter(cursor, from, to, inherited, active)) {
                         cls = levelCls[depth - 1]!!
                         inherited = levelInherited[depth - 1]!!
                         active = levelHighlighters[depth - 1]!!
@@ -426,11 +427,13 @@ private class HighlightBuilder(
 
     /**
      * Styles the node at [cursor]. When it has children to walk, moves to the first one, adds its
-     * level, and returns true.
+     * level, and returns true. A node with an overlay mount is highlighted here in full, and
+     * returns false.
      */
     private fun enter(
         cursor: TreeCursor,
         from: Int,
+        to: Int,
         inheritedClass: String,
         highlighters: List<Highlighter>
     ): Boolean {
@@ -453,7 +456,15 @@ private class HighlightBuilder(
         }
 
         startSpan(maxOf(from, cursor.from), cls)
-        if (rule.opaque || !cursor.firstChild()) return false
+        if (rule.opaque) return false
+        val mounted = cursor.tree?.prop(NodeProp.mounted)
+        if (mounted?.overlay != null) {
+            highlightOverlay(cursor, from, to, cls, currentInherited, activeHighlighters, mounted)
+            return false
+        }
+        if (!cursor.firstChild()) return false
+        // A mounted tree does not inherit its host's classes.
+        if (mounted != null) currentInherited = ""
         if (depth == levelCls.size) {
             levelCls = levelCls.copyOf(depth * 2)
             levelInherited = levelInherited.copyOf(depth * 2)
@@ -464,5 +475,58 @@ private class HighlightBuilder(
         levelHighlighters[depth] = activeHighlighters
         depth++
         return true
+    }
+
+    /**
+     * Upstream's overlay branch: the host node's own children are highlighted between the overlay
+     * ranges, and each range from the mounted tree with the highlighters scoped to it. This calls
+     * [highlightRange] once per range, so it nests once per overlay mount, not per tree level;
+     * each nested call keeps its levels above the caller's.
+     */
+    private fun highlightOverlay(
+        cursor: TreeCursor,
+        from: Int,
+        to: Int,
+        cls: String,
+        inheritedClass: String,
+        highlighters: List<Highlighter>,
+        mounted: MountedTree
+    ) {
+        val overlay = mounted.overlay ?: return
+        val start = cursor.from
+        val end = cursor.to
+        val inner = cursor.node.enter(overlay[0].from + start, 1)
+        val innerHighlighters = this.highlighters.filter { h -> h.scope(mounted.tree.type) }
+        val hasChild = cursor.firstChild()
+        var i = 0
+        var pos = start
+        while (true) {
+            val next = if (i < overlay.size) overlay[i] else null
+            val nextPos = if (next != null) next.from + start else end
+            val rangeFrom = maxOf(from, pos)
+            val rangeTo = minOf(to, nextPos)
+            if (rangeFrom < rangeTo && hasChild) {
+                while (cursor.from < rangeTo) {
+                    highlightRange(cursor, rangeFrom, rangeTo, inheritedClass, highlighters)
+                    startSpan(minOf(rangeTo, cursor.to), cls)
+                    if (cursor.to >= nextPos || !cursor.nextSibling()) break
+                }
+            }
+            if (next == null || nextPos > to) break
+            pos = next.to + start
+            // Upstream assumes the mounted tree is always found; skip the range if it is not.
+            if (pos > from && inner != null) {
+                highlightRange(
+                    inner.cursor(),
+                    maxOf(from, next.from + start),
+                    minOf(to, pos),
+                    "",
+                    innerHighlighters
+                )
+                startSpan(minOf(to, pos), cls)
+            }
+            i++
+        }
+        if (hasChild) cursor.parent()
     }
 }
