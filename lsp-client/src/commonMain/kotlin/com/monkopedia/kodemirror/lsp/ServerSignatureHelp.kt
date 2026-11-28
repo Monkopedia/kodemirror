@@ -420,15 +420,15 @@ internal class SignatureHelpPlugin(private val session: EditorSession) : PluginV
         val binding = server ?: return null
         val client = binding.client
         if (client.serverCapabilities?.signatureHelpProvider == null) return null
-        // The text the sync sends, read before it can suspend.
+        // The text the changes taken here lead to.
         val doc = session.state.doc
-        client.sync()
+        val changes = client.takeChanges()
         val params = SignatureHelpParams(
             textDocument = TextDocumentIdentifier(uri = binding.uri),
             position = toPosition(pos, doc),
             context = context
         )
-        return client.server.textDocumentSignatureHelp(params)
+        return client.request(changes) { client.server.textDocumentSignatureHelp(params) }
     }
 
     /**

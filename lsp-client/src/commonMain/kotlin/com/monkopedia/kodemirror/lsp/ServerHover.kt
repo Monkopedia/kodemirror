@@ -367,13 +367,13 @@ internal fun serverHoverSource(
     val prevDoc = session.state.doc
     val mapping = client.workspace.getMapping(uri)
     try {
-        client.sendChanges(changes)
         val params = HoverParams(
             textDocument = TextDocumentIdentifier(uri = uri),
             position = toPosition(pos, prevDoc)
         )
         // A failure propagates to `:view`'s hover plugin, which logs it, as upstream's does.
-        val hover = client.server.textDocumentHover(params) ?: return@hover null
+        val hover =
+            client.request(changes) { client.server.textDocumentHover(params) } ?: return@hover null
         val blocks = parseHoverContents(hover.contents)
         if (blocks.isEmpty()) return@hover null
         val anchor = hoverTooltipPos(hover, pos, prevDoc, mapping)

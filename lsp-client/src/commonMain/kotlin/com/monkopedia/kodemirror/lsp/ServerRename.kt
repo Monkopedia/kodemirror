@@ -294,14 +294,15 @@ private fun doRename(
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
             val response = client.reportingErrors(session, binding.uri, "Rename request failed") {
-                client.sendChanges(changes)
-                client.server.textDocumentRename(
-                    RenameParams(
-                        textDocument = TextDocumentIdentifier(uri = binding.uri),
-                        position = position,
-                        newName = newName
+                client.request(changes) {
+                    client.server.textDocumentRename(
+                        RenameParams(
+                            textDocument = TextDocumentIdentifier(uri = binding.uri),
+                            position = position,
+                            newName = newName
+                        )
                     )
-                )
+                }
             }
             if (response != null) applyWorkspaceEdit(client, response, requestFiles)
         } finally {

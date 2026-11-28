@@ -165,7 +165,9 @@ class SyncCaptureRaceTest {
                 params: SignatureHelpParams
             ): SignatureHelp {
                 signaturePosition = params.position
-                return SignatureHelp(signatures = listOf(SignatureInformation(label = "f(x)")))
+                // Says how long the server's text was when it answered.
+                val label = "f(x) ${serverDoc.length}"
+                return SignatureHelp(signatures = listOf(SignatureInformation(label = label)))
             }
 
             override suspend fun textDocumentHover(params: HoverParams): Hover =
@@ -211,7 +213,19 @@ class SyncCaptureRaceTest {
     }
 
     private class TestSession(state: EditorState) : EditorSession by EditorSession(state) {
-        override val coroutineScope = CoroutineScope(Dispatchers.Unconfined)
+        override val coroutineScope = CoroutineScope(Inline)
+    }
+
+    /**
+     * Runs a coroutine in the call that dispatches it. Unlike
+     * [Dispatchers.Unconfined], it doesn't defer a resumption nested in another
+     * one, so while the editor's request runs, a sync that resumes when it frees
+     * the lock runs then, as it can on a multi-threaded dispatcher.
+     */
+    private object Inline : CoroutineDispatcher() {
+        override fun isDispatchNeeded(context: CoroutineContext): Boolean = true
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
     }
 
     /** Holds dispatched coroutines until [runAll]. */
@@ -238,14 +252,21 @@ class SyncCaptureRaceTest {
 
     /**
      * Type "// a" above everything and start sending it, held, so the sync lock is
-     * taken. Then run [request], which must wait to sync, type [typed] above it, and
-     * let everything finish.
+     * taken. Then run [request], which must wait to sync, type [typed] above it, run
+     * [afterEdit], and let everything finish.
+     *
+     * By default [afterEdit] queues a sync of [typed] behind the request, as the
+     * plugin does after an edit. It is unconfined, so it sends as soon as the request
+     * frees the lock, and the request must already be on its way by then (#526).
      */
     private fun whileASyncIsHeld(
         client: LSPClient,
         session: EditorSession,
         typed: String = "// c\n",
-        afterEdit: () -> Unit = {},
+        afterEdit: () -> Unit = {
+            CoroutineScope(Dispatchers.Unconfined)
+                .launch(start = CoroutineStart.UNDISPATCHED) { client.sync() }
+        },
         request: suspend CoroutineScope.() -> Unit
     ) = runBlocking {
         session.insert(0, "// a\n")
@@ -292,6 +313,19 @@ class SyncCaptureRaceTest {
     }
 
     @Test
+    fun hoverIsAnchoredOnceWhileASyncIsHeld() {
+        val client = client()
+        val session = session(client, "val foo = 1\nend", ExtensionList(emptyList()))
+        var anchor = -1
+        whileASyncIsHeld(client, session) {
+            anchor = serverHoverSource(client, URI)(session, 10)!!.pos
+        }
+
+        // "foo" at 4, below both comments.
+        assertEquals(14, anchor)
+    }
+
+    @Test
     fun aSyncOfTheLaterEditQueuedBehindAHoverSendsItAfterward() {
         val client = client()
         // A line below, so a twice-moved line number doesn't clamp back onto "foo".
@@ -328,6 +362,8 @@ class SyncCaptureRaceTest {
 
         // After "f(" on the line below "// a".
         assertEquals(Position(1u, 2u), signaturePosition)
+        // Answered against "// a\nf(1)", before "xyz" was sent.
+        assertEquals("f(x) 9", session.state.field(signatureState)!!.data.signatures[0].label)
     }
 
     /** Type "// a", run [command] with no sync held, and check it sent "// a" before returning. */

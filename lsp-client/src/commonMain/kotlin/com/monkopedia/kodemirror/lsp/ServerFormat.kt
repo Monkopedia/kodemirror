@@ -139,13 +139,14 @@ fun formatDocument(session: EditorSession): Boolean {
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
             val edits = client.reportingErrors(session, binding.uri, "Formatting request failed") {
-                client.sendChanges(changes)
-                client.server.textDocumentFormatting(
-                    DocumentFormattingParams(
-                        textDocument = TextDocumentIdentifier(uri = binding.uri),
-                        options = options
+                client.request(changes) {
+                    client.server.textDocumentFormatting(
+                        DocumentFormattingParams(
+                            textDocument = TextDocumentIdentifier(uri = binding.uri),
+                            options = options
+                        )
                     )
-                )
+                }
             } ?: return@launch
             if (mapping == null && targetSession.state.doc != startDoc) return@launch
             val spec = mapFormatEdits(edits, startDoc, mapping?.changes) ?: return@launch

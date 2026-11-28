@@ -643,16 +643,18 @@ fun serverCompletionSource(
             }
         }
 
-        // Flush pending edits so the server completes against current text. sync()
-        // takes them before it can suspend, so the mapping starts at that text.
-        client.sync()
+        // Take pending edits, in the same step as the mapping starts, so the server
+        // completes against the text it starts from.
+        val changes = client.takeChanges()
 
         val params = CompletionParams(
             textDocument = TextDocumentIdentifier(uri = uri),
             position = toPosition(context.pos.value, doc)
         )
         val result = try {
-            parseCompletionResult(client.server.textDocumentCompletion(params))
+            parseCompletionResult(
+                client.request(changes) { client.server.textDocumentCompletion(params) }
+            )
         } catch (e: Throwable) {
             mapping?.let { client.workspace.releaseMapping(it) }
             throw e

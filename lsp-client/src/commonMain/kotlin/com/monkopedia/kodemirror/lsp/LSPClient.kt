@@ -31,8 +31,11 @@ import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.WorkspaceFolder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -185,11 +188,14 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
      *
      * No-op when the client has not been initialized yet.
      */
-    suspend fun sync(): Unit = sendChanges(takeChanges())
+    suspend fun sync() {
+        val ticket = takeChanges()
+        syncMutex.withLock { sendQueued(ticket) }
+    }
 
     /**
      * Take the [workspace]'s pending changes now, without suspending, and queue
-     * them to be sent. Returns a ticket for [sendChanges].
+     * them to be sent. Returns a ticket for [request].
      *
      * Upstream's `sync()` is synchronous, so a request that syncs, reads the
      * document and starts a [WorkspaceMapping] sees one moment. Here sending
@@ -209,17 +215,34 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
     }
 
     /**
-     * Send the changes queued up to [ticket], from [takeChanges], in the order
-     * they were taken. Changes taken later are left for their own sync, so this
-     * one doesn't send them ahead of the request it precedes.
+     * Send the changes queued up to [ticket], then make [request], and return its
+     * response.
      *
-     * **Deviation from upstream:** upstream's `sync()` and `request()` queue their
-     * messages in one synchronous step, so a request always reaches the transport
-     * before any later `didChange`. Here the request is a separate suspend call
-     * made after the lock is released, so a sync waiting for the lock can still
-     * send its `didChange` before it, and the response then moves twice (#526).
+     * Upstream's `sync()` and `request()` queue their messages in one synchronous
+     * step, so a request reaches the transport before any later `didChange`. Here
+     * [request] is started while the sync lock is still held, and runs until it
+     * first suspends, so a sync waiting for the lock can't send its `didChange`
+     * first. Otherwise the server would answer against text that includes a later
+     * edit, and the response would be mapped through that edit too and move twice
+     * (#526). **Deviation:** the ordering holds for a [LanguageServer] whose call
+     * writes or queues its message before it first suspends. One that suspends
+     * before then can still be overtaken. Holding the lock until the response
+     * arrives would avoid that, but every `didChange` and every other request would
+     * then wait for the slowest request, which upstream never does.
      */
-    internal suspend fun sendChanges(ticket: Long): Unit = syncMutex.withLock {
+    internal suspend fun <T> request(ticket: Long, request: suspend () -> T): T = coroutineScope {
+        syncMutex.withLock {
+            sendQueued(ticket)
+            async(start = CoroutineStart.UNDISPATCHED) { request() }
+        }.await()
+    }
+
+    /**
+     * Send the changes queued up to [ticket], from [takeChanges], in the order they
+     * were taken. Changes taken later are left for their own sync. Call with
+     * [syncMutex] held.
+     */
+    private suspend fun sendQueued(ticket: Long) {
         while (sentChanges < ticket) {
             val update = unsentChanges.tryReceive().getOrNull() ?: break
             sentChanges++
