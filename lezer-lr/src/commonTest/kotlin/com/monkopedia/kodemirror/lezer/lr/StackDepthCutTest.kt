@@ -82,30 +82,22 @@ class StackDepthCutTest {
         )
         assertTrue(elapsed < 10.seconds, "parse took $elapsed")
     }
-}
 
-/**
- * JSON nested 10,000 deep. Without the cut the stack and tree grow with the nesting, so building
- * the tree recurses once per level and runs out of stack: `StackOverflowError` on the JVM,
- * `RangeError: Maximum call stack size exceeded` on wasm. With the cut the tree is capped at about
- * 2,802 levels and the parse matches `@lezer/lr` 1.4.8: 16,581 error nodes, the first 801 at
- * `2800-2800`, then `2800-2801`, `2801-2802`, and so on to `19999-20000`.
- *
- * Run per platform: on the JVM even 2,802 levels overflow a default 1 MB thread stack in
- * `buildTree`'s `takeNode` (#495), so the JVM test gives the parse a larger stack.
- */
-internal fun assertDeeplyNestedJsonParsesLikeUpstream() {
-    val depth = 10000
-    val tree = jsonParser.parse("[".repeat(depth) + "]".repeat(depth))
-    val errors = mutableListOf<String>()
-    tree.iterate(
-        IterateSpec(enter = { node ->
-            if (node.type.isError) errors.add("${node.from}-${node.to}")
-            null
-        })
-    )
-    assertEquals(16581, errors.size)
-    assertEquals(List(801) { "2800-2800" }, errors.take(801))
-    assertEquals(listOf("2800-2801", "2801-2802"), errors.subList(801, 803))
-    assertEquals(listOf("19997-19998", "19998-19999", "19999-20000"), errors.takeLast(3))
+    /**
+     * JSON nested 10,000 deep, on the platform's default stack. Without the cut the stack and
+     * tree grow with the nesting; with it the tree is capped at about 2,802 levels, which tree
+     * building survives since #495 (it threw `StackOverflowError` on the JVM, `RangeError:
+     * Maximum call stack size exceeded` on wasm). The parse matches `@lezer/lr` 1.4.8: 16,581
+     * error nodes, the first 801 at `2800-2800`, then `2800-2801`, `2801-2802`, and so on to
+     * `19999-20000`.
+     */
+    @Test
+    fun deeplyNestedJsonParsesLikeUpstream() {
+        val depth = 10000
+        val errors = errorNodes(jsonParser.parse("[".repeat(depth) + "]".repeat(depth)))
+        assertEquals(16581, errors.size)
+        assertEquals(List(801) { "2800-2800" }, errors.take(801))
+        assertEquals(listOf("2800-2801", "2801-2802"), errors.subList(801, 803))
+        assertEquals(listOf("19997-19998", "19998-19999", "19999-20000"), errors.takeLast(3))
+    }
 }
