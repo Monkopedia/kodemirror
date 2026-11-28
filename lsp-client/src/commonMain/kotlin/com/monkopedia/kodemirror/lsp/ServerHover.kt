@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.view.DEFAULT_HOVER_TIME
+import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.LocalEditorTheme
 import com.monkopedia.kodemirror.view.Tooltip
 import com.monkopedia.kodemirror.view.hoverTooltip
@@ -352,29 +353,36 @@ internal fun hoverTooltipPos(
  *   [DEFAULT_HOVER_TIME][com.monkopedia.kodemirror.view.DEFAULT_HOVER_TIME].
  */
 fun serverHover(client: LSPClient, uri: String, hoverTime: Long = DEFAULT_HOVER_TIME): Extension =
-    hoverTooltip(hoverTime) hover@{ session, pos ->
-        if (client.serverCapabilities?.hoverProvider == null) return@hover null
+    hoverTooltip(hoverTime, serverHoverSource(client, uri))
 
-        // Flush pending edits so the server resolves against current text.
-        client.sync()
+/** The hover source [serverHover] installs, asking the server about [uri]. */
+internal fun serverHoverSource(
+    client: LSPClient,
+    uri: String
+): suspend (EditorSession, Int) -> Tooltip? = hover@{ session, pos ->
+    if (client.serverCapabilities?.hoverProvider == null) return@hover null
 
-        val prevDoc = session.state.doc
-        val mapping = client.workspace.getMapping(uri)
-        try {
-            val params = HoverParams(
-                textDocument = TextDocumentIdentifier(uri = uri),
-                position = toPosition(pos, prevDoc)
-            )
-            val hover = try {
-                client.server.textDocumentHover(params)
-            } catch (e: CancellationException) {
-                throw e
-            } ?: return@hover null
-            val blocks = parseHoverContents(hover.contents)
-            if (blocks.isEmpty()) return@hover null
-            val anchor = hoverTooltipPos(hover, pos, prevDoc, mapping)
-            Tooltip(pos = anchor, content = { HoverContent(blocks) })
-        } finally {
-            mapping?.let { client.workspace.releaseMapping(it) }
-        }
+    // Take pending edits with the text and mapping they lead to, then send them
+    // so the server resolves against that text.
+    val changes = client.takeChanges()
+    val prevDoc = session.state.doc
+    val mapping = client.workspace.getMapping(uri)
+    try {
+        client.sendChanges(changes)
+        val params = HoverParams(
+            textDocument = TextDocumentIdentifier(uri = uri),
+            position = toPosition(pos, prevDoc)
+        )
+        val hover = try {
+            client.server.textDocumentHover(params)
+        } catch (e: CancellationException) {
+            throw e
+        } ?: return@hover null
+        val blocks = parseHoverContents(hover.contents)
+        if (blocks.isEmpty()) return@hover null
+        val anchor = hoverTooltipPos(hover, pos, prevDoc, mapping)
+        Tooltip(pos = anchor, content = { HoverContent(blocks) })
+    } finally {
+        mapping?.let { client.workspace.releaseMapping(it) }
     }
+}
