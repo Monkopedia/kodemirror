@@ -34,14 +34,19 @@ import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.lsp.CompletionContext as LspCompletionContext
 import com.monkopedia.lsp.CompletionItem
 import com.monkopedia.lsp.CompletionItemKind
 import com.monkopedia.lsp.CompletionItemLabelDetails
 import com.monkopedia.lsp.CompletionList
+import com.monkopedia.lsp.CompletionListItemDefaults
 import com.monkopedia.lsp.CompletionOptions
+import com.monkopedia.lsp.CompletionParams
+import com.monkopedia.lsp.CompletionTriggerKind
 import com.monkopedia.lsp.InsertReplaceEdit
 import com.monkopedia.lsp.InsertTextFormat
 import com.monkopedia.lsp.LSPAny
+import com.monkopedia.lsp.LanguageServer
 import com.monkopedia.lsp.MarkupContent
 import com.monkopedia.lsp.MarkupKind
 import com.monkopedia.lsp.Position
@@ -154,6 +159,133 @@ class ServerCompletionTest {
         assertEquals("0001", c.sortText)
         // Plain text with no extra edits => default apply (no custom applyFn).
         assertNull(c.applyFn)
+    }
+
+    @Test
+    fun filterTextIsTheLabelAndTheInsertionIsApplied() {
+        // Upstream 6.2.4: label = filterText || label, displayLabel = label, apply = text.
+        val item = CompletionItem(label = "println()", filterText = "println", insertText = "pr")
+        val c = mapCompletionItem(item, doc("x"))
+        assertEquals("println", c.label)
+        assertEquals("println()", c.displayLabel)
+        assertEquals("pr", c.apply)
+    }
+
+    @Test
+    fun withoutFilterTextTheItemLabelIsTheLabel() {
+        val item = CompletionItem(label = "transform", insertText = "transform(")
+        val c = mapCompletionItem(item, doc("x"))
+        assertEquals("transform", c.label)
+        assertEquals("transform(", c.apply)
+    }
+
+    @Test
+    fun noApplyWhenTheLabelIsTheInsertion() {
+        assertNull(mapCompletionItem(CompletionItem(label = "foo"), doc("x")).apply)
+    }
+
+    @Test
+    fun theListsDefaultInsertTextFormatMakesASnippet() {
+        val item = CompletionItem(label = "f", insertText = "f(\$1)")
+        val c = mapCompletionItem(
+            item,
+            doc("x"),
+            defaultInsertTextFormat = InsertTextFormat.SNIPPET
+        )
+        assertNotNull(c.applyFn)
+        val plain = item.copy(insertTextFormat = InsertTextFormat.PLAIN_TEXT)
+        // The item's own format wins over the default.
+        assertNull(
+            mapCompletionItem(plain, doc("x"), defaultInsertTextFormat = InsertTextFormat.SNIPPET)
+                .applyFn
+        )
+    }
+
+    // ── completion context sent with the request (upstream 6.2.4) ──
+
+    private fun contextClient(): LSPClient = LSPClient(
+        TestLanguageServer(
+            capabilities = ServerCapabilities(
+                completionProvider = CompletionOptions(triggerCharacters = listOf("."))
+            )
+        ).server
+    ).also { runBlocking { it.initialize() } }
+
+    private fun contextAt(text: String, explicit: Boolean = false) = completionContext(
+        CompletionContext(EditorState.create(text), DocPos(text.length), explicit),
+        contextClient()
+    )
+
+    @Test
+    fun anExplicitQueryIsInvoked() {
+        assertEquals(
+            LspCompletionContext(triggerKind = CompletionTriggerKind.INVOKED),
+            contextAt("x.", true)
+        )
+    }
+
+    @Test
+    fun aQueryAfterATriggerCharacterSendsIt() {
+        assertEquals(
+            LspCompletionContext(
+                triggerKind = CompletionTriggerKind.TRIGGER_CHARACTER,
+                triggerCharacter = "."
+            ),
+            contextAt("x.")
+        )
+    }
+
+    @Test
+    fun aQueryAfterAnIdentifierCharacterIsInvoked() {
+        // 6.2.3 sent TriggerCharacter with the letter; 6.2.4 sends Invoked.
+        assertEquals(
+            LspCompletionContext(triggerKind = CompletionTriggerKind.INVOKED),
+            contextAt("ab")
+        )
+    }
+
+    @Test
+    fun noQueryAfterADigitOrSpace() {
+        // Upstream's identifier test is /[a-zA-Z_]/.
+        assertNull(contextAt("a1"))
+        assertNull(contextAt("a "))
+    }
+
+    @Test
+    fun theContextAndTheDefaultFormatReachTheServerAndBack() = runBlocking {
+        var sent: CompletionParams? = null
+        val fixture = TestLanguageServer(
+            capabilities = ServerCapabilities(completionProvider = CompletionOptions())
+        )
+        val server = object : LanguageServer by fixture.server {
+            override suspend fun textDocumentCompletion(
+                params: CompletionParams
+            ): TextDocumentCompletionResult {
+                sent = params
+                return TextDocumentCompletionResult.CompletionListValue(
+                    CompletionList(
+                        isIncomplete = false,
+                        itemDefaults = CompletionListItemDefaults(
+                            insertTextFormat = InsertTextFormat.SNIPPET
+                        ),
+                        items = listOf(CompletionItem(label = "f", insertText = "f(\$1)"))
+                    )
+                )
+            }
+        }
+        val client = LSPClient(server).also { it.initialize() }
+        val result = serverCompletionSource(client, "inmemory://t.kt")(
+            CompletionContext(EditorState.create("f"), DocPos(1), explicit = false)
+        )!!
+
+        assertEquals(
+            LspCompletionContext(triggerKind = CompletionTriggerKind.INVOKED),
+            sent?.context
+        )
+        val session = recordingSession("f")
+        val option = result.options.single()
+        option.applyFn!!(CompletionApplyContext(session, option, DocPos(0), DocPos(1)))
+        assertEquals("f()", session.state.doc.toString())
     }
 
     @Test
