@@ -266,4 +266,36 @@ class KeyResolutionParityTest {
             }
         }
     }
+
+    /** A keyed `Shift-A` binding's catch-all runs on Shift+A through both entry points. */
+    @Test
+    fun shiftedLettersBindingAnyRunsOnBothPaths() {
+        val shiftA = presses.first { it.description == "Shift+A" }
+        for ((path, press) in listOf("event" to viaEvent(shiftA), "raw" to viaRaw(shiftA))) {
+            val ran = mutableListOf<String>()
+            val session = EditorSession(
+                EditorState.create(
+                    EditorStateConfig(
+                        doc = "hello".asDoc(),
+                        extensions = keymapOf(
+                            KeyBinding(
+                                key = "Shift-A",
+                                any = { _, _ ->
+                                    ran += "any"
+                                    true
+                                },
+                                anyRaw = { _, _, _, _, _, _ ->
+                                    ran += "anyRaw"
+                                    true
+                                }
+                            )
+                        )
+                    )
+                )
+            )
+            press(session)
+            val want = if (path == "event") listOf("any") else listOf("anyRaw")
+            assertEquals(want, ran, "$path path")
+        }
+    }
 }

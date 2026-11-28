@@ -116,6 +116,22 @@ class RawKeyEventHandlingTest {
         }
     }
 
+    @Test
+    fun shiftedLettersBindingAnyRunsOnTheSecondName() {
+        // Upstream runs a binding's `any` for the press (probe: review-501/probe/anyprobe.mjs),
+        // so a keyed Shift-A binding's catch-all fires on Shift+A, reached by the second name.
+        var ran = false
+        val session = sessionWith(
+            KeyBinding(key = "Shift-A", anyRaw = { _, _, _, _, _, _ ->
+                ran = true
+                true
+            })
+        )
+        assertTrue(handleRawKeyEvent(session, "A", false, false, false, shift = true))
+        assertTrue(ran, "Shift+A should run the Shift-A binding's anyRaw")
+        assertEquals("hello", session.state.doc.toString())
+    }
+
     /** Whether [key] with the given modifiers runs a lone [binding] on [os]. */
     private fun modFires(
         os: String,
