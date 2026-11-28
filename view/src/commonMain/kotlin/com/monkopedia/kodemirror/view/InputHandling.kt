@@ -638,11 +638,14 @@ internal fun handleRectangularDrag(
 
     // Upstream (`rectangular-selection.ts`, `getPos`/`rectangleFor`) works in
     // visual columns, not character offsets, so a tab counts as up to
-    // `tabSize` columns (#509). Upstream also falls back to raw offsets past
-    // `MaxOff` (2000); that branch is broken in the pinned 6.39.16 (it emits
-    // no range at all, which throws, or ranges ending at `line.to + endOff`,
-    // past the line), so it is deliberately not ported. `absoluteColumn` (the
-    // virtual column for a drag past a line's end) is #512.
+    // `tabSize` columns (#509).
+    // Upstream also falls back to raw offsets once an endpoint is past `MaxOff` (2000) into its
+    // line. That branch is broken in the pinned 6.39.16 (unchanged in 6.44.2): it only emits ranges
+    // for lines no longer than `endOff`, each ending at `line.to + endOff`. A rectangle that
+    // includes such a line throws `RangeError: Selection points outside of document` (or, when a
+    // long line follows, selects across the line break), and one whose lines are all longer selects
+    // nothing. It is deliberately not ported; columns are measured at any offset.
+    // `absoluteColumn` (the virtual column for a drag past a line's end) is #512.
     val tabSize = view.state.tabSize
     val startCol = countColumn(startLine.text, tabSize, startDocPos - startLine.from)
     val currentCol = countColumn(currentLine.text, tabSize, currentDocPos - currentLine.from)
