@@ -102,7 +102,7 @@ class FoldTest {
 
     @Test
     fun foldableWithFoldServiceReturnsFoldRange() {
-        val service: (EditorState, DocPos) -> FoldRange? = { _, lineStart ->
+        val service: (EditorState, DocPos, DocPos) -> FoldRange? = { _, lineStart, _ ->
             if (lineStart == DocPos.ZERO) FoldRange(DocPos(5), DocPos(18)) else null
         }
         val state = createState(
@@ -113,6 +113,31 @@ class FoldTest {
         assertNotNull(result)
         assertEquals(DocPos(5), result.from)
         assertEquals(DocPos(18), result.to)
+    }
+
+    /**
+     * Fold services receive the line block's end as well as its start (#469). npm 6.12.2 calls a
+     * registered service with `[0, 8]`, `[9, 17]` and `[0, 3]` for these `foldable` calls, and a
+     * service folding from `lineEnd` yields `{from: 8, to: 17}`.
+     */
+    @Test
+    fun foldServiceReceivesLineEnd() {
+        val calls = mutableListOf<Pair<Int, Int>>()
+        val recording = foldService.of { _, start, end ->
+            calls += start.value to end.value
+            null
+        }
+        val state = createState("line one\nline two", recording)
+        foldable(state, DocPos(0), DocPos(8))
+        foldable(state, DocPos(9))
+        foldable(state, DocPos(0), DocPos(3))
+        assertEquals(listOf(0 to 8, 9 to 17, 0 to 3), calls)
+
+        val fromEnd = foldService.of { s, _, end -> FoldRange(end, DocPos(s.doc.length)) }
+        assertEquals(
+            FoldRange(DocPos(8), DocPos(17)),
+            foldable(createState("line one\nline two", fromEnd), DocPos.ZERO, DocPos(8))
+        )
     }
 
     @Test
