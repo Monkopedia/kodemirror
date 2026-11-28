@@ -38,6 +38,7 @@ import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.TextDocumentIdentifier
 import com.monkopedia.lsp.TextEdit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -132,11 +133,13 @@ fun formatDocument(session: EditorSession): Boolean {
     val client = binding.client
     val targetSession = client.workspace.getFile(binding.uri)?.session ?: session
     val options = formattingOptions(session.state)
+    val changes = client.takeChanges()
     val startDoc = targetSession.state.doc
     val mapping = client.workspace.getMapping(binding.uri)
-    client.scope.launch {
+    // Undispatched, so its changes queue for the sync lock before any taken later.
+    client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sync()
+            client.sendChanges(changes)
             val edits = try {
                 client.server.textDocumentFormatting(
                     DocumentFormattingParams(

@@ -68,6 +68,7 @@ import com.monkopedia.lsp.TextDocumentIdentifier
 import com.monkopedia.lsp.TextEdit
 import com.monkopedia.lsp.WorkspaceEdit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -283,11 +284,11 @@ internal class RequestFile(val file: WorkspaceFile, val doc: Text, val mapping: 
  *
  * Ports upstream's `doRename`. The suspending work runs on the
  * [client scope][LSPClient.scope] (not the session's) because the edit may touch
- * files in other editor sessions that must outlive the requesting one. Every open
- * file's document and a live mapping of it are captured when the command runs, as
- * upstream's `withMapping` does, so [applyWorkspaceEdit] can read the server's
- * positions against the documents the request saw and map them through the edits
- * made since.
+ * files in other editor sessions that must outlive the requesting one. The pending
+ * changes are taken ([LSPClient.takeChanges]), and every open file's document and a
+ * live mapping of it captured, when the command runs, as upstream's `sync()` then
+ * `withMapping` does, so [applyWorkspaceEdit] can read the server's positions
+ * against the documents the request saw and map them through the edits made since.
  */
 private fun doRename(
     session: EditorSession,
@@ -297,13 +298,15 @@ private fun doRename(
 ) {
     val client = binding.client
     val position = toPosition(state.from, session.state.doc)
+    val changes = client.takeChanges()
     val requestFiles = client.workspace.openFiles.mapNotNull { file ->
         val doc = file.session?.state?.doc ?: return@mapNotNull null
         file.uri to RequestFile(file, doc, file.createMapping())
     }.toMap()
-    client.scope.launch {
+    // Undispatched, so its changes queue for the sync lock before any taken later.
+    client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sync()
+            client.sendChanges(changes)
             val response = try {
                 client.server.textDocumentRename(
                     RenameParams(

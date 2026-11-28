@@ -643,7 +643,8 @@ fun serverCompletionSource(
             }
         }
 
-        // Flush pending edits so the server completes against current text.
+        // Flush pending edits so the server completes against current text. sync()
+        // takes them before it can suspend, so the mapping starts at that text.
         client.sync()
 
         val params = CompletionParams(

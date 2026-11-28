@@ -29,6 +29,7 @@ import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.WorkspaceFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -143,6 +144,19 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
     }
 
     /**
+     * Changes [takeChanges] has taken from the [workspace] but not yet sent, oldest
+     * first. A channel, so it can be filled on the thread that edits the documents
+     * and drained by whichever coroutine sends.
+     */
+    private val unsentChanges = Channel<WorkspaceFileUpdate>(Channel.UNLIMITED)
+
+    /** How many updates [takeChanges] has queued, ever. */
+    private var takenChanges = 0L
+
+    /** How many queued updates have been taken off to send. Guarded by [syncMutex]. */
+    private var sentChanges = 0L
+
+    /**
      * Flush any pending document changes to the server.
      *
      * Mirrors upstream `@codemirror/lsp-client`'s `LSPClient.sync()`: it asks the
@@ -151,11 +165,50 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
      * for each, honoring the negotiated [DocumentSyncMode]. Calls are serialized
      * so notifications go out in version order.
      *
+     * The changes are taken when this is called, before it first suspends, so
+     * what reaches the server is the text the caller sees at the call; edits made
+     * while it waits to send go out with a later sync.
+     *
      * No-op when the client has not been initialized yet.
      */
-    suspend fun sync(): Unit = syncMutex.withLock {
-        if (!isInitialized) return
-        for (update in workspace.syncFiles()) {
+    suspend fun sync(): Unit = sendChanges(takeChanges())
+
+    /**
+     * Take the [workspace]'s pending changes now, without suspending, and queue
+     * them to be sent. Returns a ticket for [sendChanges].
+     *
+     * Upstream's `sync()` is synchronous, so a request that syncs, reads the
+     * document and starts a [WorkspaceMapping] sees one moment. Here sending
+     * suspends, so a request takes its changes in the same moment it reads the
+     * document and starts its mappings, then sends them from its coroutine.
+     * Otherwise an edit made in between would reach the server and also be in
+     * the mapping, and move the response twice (#443).
+     */
+    internal fun takeChanges(): Long {
+        if (isInitialized) {
+            for (update in workspace.syncFiles()) {
+                unsentChanges.trySend(update)
+                takenChanges++
+            }
+        }
+        return takenChanges
+    }
+
+    /**
+     * Send the changes queued up to [ticket], from [takeChanges], in the order
+     * they were taken. Changes taken later are left for their own sync, so this
+     * one doesn't send them ahead of the request it precedes.
+     *
+     * **Deviation from upstream:** upstream's `sync()` and `request()` queue their
+     * messages in one synchronous step, so a request always reaches the transport
+     * before any later `didChange`. Here the request is a separate suspend call
+     * made after the lock is released, so a sync waiting for the lock can still
+     * send its `didChange` before it, and the response then moves twice (#526).
+     */
+    internal suspend fun sendChanges(ticket: Long): Unit = syncMutex.withLock {
+        while (sentChanges < ticket) {
+            val update = unsentChanges.tryReceive().getOrNull() ?: break
+            sentChanges++
             workspace.sendChange(update)
         }
     }

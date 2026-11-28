@@ -43,6 +43,7 @@ import com.monkopedia.lsp.TextDocumentImplementationResult
 import com.monkopedia.lsp.TextDocumentTypeDefinitionResult
 import com.monkopedia.lsp.TypeDefinitionParams
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -207,13 +208,15 @@ private inline fun jumpToOrigin(
     val binding = session.state.facet(definitionServer) ?: return false
     if (!binding.serverSupports(capability)) return false
     val client = binding.client
+    val changes = client.takeChanges()
     val startDoc = session.state.doc
     val position = toPosition(session.state.selection.main.head.value, startDoc)
     // Upstream's `withMapping`: map a same-file target through edits made meanwhile.
     val mapping = client.workspace.getMapping(binding.uri)
-    client.scope.launch {
+    // Undispatched, so its changes queue for the sync lock before any taken later.
+    client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sync()
+            client.sendChanges(changes)
             val target = try {
                 request(binding, position)
             } catch (e: CancellationException) {

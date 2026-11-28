@@ -42,6 +42,7 @@ import com.monkopedia.lsp.ReferenceParams
 import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.TextDocumentIdentifier
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -263,12 +264,14 @@ fun findReferences(session: EditorSession): Boolean {
     val binding = session.state.facet(referenceServer) ?: return false
     if (!binding.supportsReferences()) return false
     val client = binding.client
+    val changes = client.takeChanges()
     val startDoc = session.state.doc
     val position = toPosition(session.state.selection.main.head.value, startDoc)
     val mapping = client.workspace.getMapping(binding.uri)
-    client.scope.launch {
+    // Undispatched, so its changes queue for the sync lock before any taken later.
+    client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sync()
+            client.sendChanges(changes)
             val response = try {
                 client.server.textDocumentReferences(
                     ReferenceParams(
