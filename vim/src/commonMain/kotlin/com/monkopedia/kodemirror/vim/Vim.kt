@@ -100,9 +100,90 @@ object Vim : VimApiInterface {
         exCommandDispatcher.processCommand(cm, input)
     }
 
+    /**
+     * Entry point for keys typed into the editor. With several selections (and outside visual
+     * block mode) the key is run once per selection, each starting from the same vim state, as
+     * upstream `multiSelectHandleKey` does.
+     */
     fun multiSelectHandleKey(cm: VimEditor, key: String, origin: String): Boolean {
-        // TODO: Visual-block multi-cursor handling not yet implemented
-        return handleKey(cm, key, origin)
+        var isHandled = false
+        val vim = maybeInitVimState(cm)
+        val visualBlock = vim.visualBlock || vim.wasInVisualBlock == true
+
+        cm.closeVimNotification?.let { close ->
+            cm.closeVimNotification = null
+            close()
+            if (key == "<CR>") {
+                clearInputState(cm)
+                return true
+            }
+        }
+
+        val wasMultiselect = cm.isInMultiSelectMode()
+        if (vim.wasInVisualBlock == true && !wasMultiselect) {
+            vim.wasInVisualBlock = false
+        } else if (wasMultiselect && vim.visualBlock) {
+            vim.wasInVisualBlock = true
+        }
+
+        if (key == "<Esc>" &&
+            !vim.insertMode &&
+            !vim.visualMode &&
+            wasMultiselect &&
+            vim.status == "<Esc>"
+        ) {
+            // allow editor to exit multiselect
+            clearInputState(cm)
+        } else if (
+            // Upstream tests `cm.inVirtualSelectionMode`, which its adapter never defines (always
+            // false). virtualSelectionMode() is only true on re-entry from inside forEachSelection,
+            // which nothing currently does.
+            visualBlock || !wasMultiselect || cm.virtualSelectionMode()
+        ) {
+            isHandled = handleKey(cm, key, origin)
+        } else {
+            val old = vim.copy()
+            val changeQueueList = vim.inputState.changeQueueList ?: mutableListOf()
+
+            cm.operation {
+                cm.curOp?.isVimOp = true
+                var index = 0
+                cm.forEachSelection {
+                    val current = cm.vim!!
+                    current.inputState.changeQueue = changeQueueList.getOrNull(index)
+                    var head = cm.getCursor("head")
+                    var anchor = cm.getCursor("anchor")
+                    val headOffset = if (!cursorIsBefore(head, anchor)) -1 else 0
+                    val anchorOffset = if (cursorIsBefore(head, anchor)) -1 else 0
+                    head = offsetCursor(head, 0, headOffset)
+                    anchor = offsetCursor(anchor, 0, anchorOffset)
+                    current.sel = LinePosRange(anchor, head)
+
+                    isHandled = handleKey(cm, key, origin)
+                    if (cm.virtualSelection != null) {
+                        while (changeQueueList.size <= index) changeQueueList.add(null)
+                        changeQueueList[index] = cm.vim?.inputState?.changeQueue
+                        cm.vim = old.copy()
+                    }
+                    index++
+                }
+                cm.curOp?.let { op ->
+                    if (op.cursorActivity && !isHandled) op.cursorActivity = false
+                }
+                cm.vim = vim
+                vim.inputState.changeQueueList = changeQueueList
+                vim.inputState.changeQueue = null
+            }
+        }
+        // some commands may bring visualMode and selection out of sync
+        if (isHandled &&
+            !vim.visualMode &&
+            !vim.insertMode &&
+            vim.visualMode != cm.somethingSelected()
+        ) {
+            handleExternalSelection(cm, vim)
+        }
+        return isHandled
     }
 
     fun setOption(
@@ -262,6 +343,9 @@ object Vim : VimApiInterface {
     // (`.`) and macros can replay the text typed during a change/insert command.
     // The recorder itself only acts while in insert mode (see onChange), so the
     // handler can stay registered for the lifetime of vim mode.
+    // Deliberately registered once per editor. Upstream adds its listener in enterInsertMode, once
+    // per cursor under multiSelectHandleKey, so with N cursors it records every typed key N times
+    // and `.` replays the insert N-fold (#452). kodemirror does not reproduce that.
     internal fun registerChangeHandler(cm: VimEditor) {
         if (changeHandlers.containsKey(cm)) return
         val handler: (Array<out Any?>) -> Unit = { args ->
