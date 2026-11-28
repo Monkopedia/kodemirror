@@ -24,6 +24,7 @@ import com.monkopedia.kodemirror.commands.cursorLineBoundaryBackward
 import com.monkopedia.kodemirror.commands.cursorLineBoundaryForward
 import com.monkopedia.kodemirror.commands.indentLess
 import com.monkopedia.kodemirror.commands.indentMore
+import com.monkopedia.kodemirror.commands.indentSelection
 import com.monkopedia.kodemirror.commands.insertNewlineAndIndent
 import com.monkopedia.kodemirror.commands.redo
 import com.monkopedia.kodemirror.commands.undo
@@ -949,7 +950,7 @@ internal fun VimEditor.execCommand(name: String) {
         "redo" -> runHistoryCommand(false)
         "undo" -> runHistoryCommand(true)
         "newlineAndIndent" -> insertNewlineAndIndent(session)
-        "indentAuto" -> indentMore(session)
+        "indentAuto" -> indentSelection(session)
         "goLineLeft" -> cursorLineBoundaryBackward(session)
         "goLineRight" -> {
             cursorLineBoundaryForward(session)

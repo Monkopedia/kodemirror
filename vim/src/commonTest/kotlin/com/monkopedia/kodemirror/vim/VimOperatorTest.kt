@@ -802,14 +802,87 @@ class VimOperatorTest {
             h.assertCursorAt(0, 1)
         }
 
-    // TODO: = (indentAuto) operator does not strip indentation; it calls indentMore instead.
-    // Skipped until indentAuto is fixed to properly auto-indent.
-    // @Test
-    // fun visual_block_equals() =
-    //     testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 3)) { h ->
-    //         h.doKeys("<C-v>", "j", "j", "=")
-    //         assertEquals("word1\nword2\nword3", h.cm.getValue())
-    //     }
+    // --- = (indentAuto) ---
+    //
+    // Upstream's adapter runs `indentSelection` for `=` (@replit/codemirror-vim 6.4.0
+    // `CodeMirror.commands.indentAuto`). Expected values come from driving the npm package in
+    // jsdom with the same indentService as testVim (previous line's raw indent, +2 after an
+    // opening bracket, line 1 -> 0): evidence in the #230 PR.
+
+    // Upstream vim_test.js expects "word1\nword2\nword3" here, but that test runs with no
+    // indentation source at all. Under testVim's indentService, line 2 takes line 1's raw
+    // indent (3) and line 3 takes line 2's (2), which is what upstream produces with that
+    // service.
+    @Test
+    fun visual_block_equals() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 3)) { h ->
+            h.doKeys("<C-v>", "j", "j", "=")
+            assertEquals("word1\n   word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun visual_block_g_equals() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 3)) { h ->
+            h.doKeys("<C-v>", "G", "=")
+            assertEquals("word1\n   word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun equals_equals_strips_first_line() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 3)) { h ->
+            h.doKeys("=", "=")
+            assertEquals("word1\n  word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun equals_equals_adds_indentation() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(1, 3)) { h ->
+            h.doKeys("=", "=")
+            assertEquals("   word1\n   word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(1, 3)
+        }
+
+    @Test
+    fun equals_motion_to_end() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 0)) { h ->
+            h.doKeys("=", "G")
+            assertEquals("word1\n   word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun visual_line_equals() =
+        testVim(value = "   word1\n  word2\n  word3", cursor = LinePos(0, 0)) { h ->
+            h.doKeys("V", "G", "=")
+            assertEquals("word1\n   word2\n  word3", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun equals_motion_bracket_block() =
+        testVim(value = "a {\nb\n      c\n}", cursor = LinePos(0, 0)) { h ->
+            h.doKeys("=", "G")
+            assertEquals("a {\n  b\nc\n      }", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
+
+    @Test
+    fun count_equals_equals() = testVim(value = "a {\nb\n      c\n}", cursor = LinePos(1, 0)) { h ->
+        h.doKeys("3", "=", "=")
+        assertEquals("a {\n  b\nc\n      }", h.cm.getValue())
+        h.assertCursorAt(1, 2)
+    }
+
+    @Test
+    fun equals_clears_whitespace_only_line() =
+        testVim(value = "a (\n   \n    x", cursor = LinePos(0, 0)) { h ->
+            h.doKeys("=", "G")
+            assertEquals("a (\n\n   x", h.cm.getValue())
+            h.assertCursorAt(0, 0)
+        }
 
     // --- D, C, Y uppercase variants ---
 
