@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performKeyPress
 import com.monkopedia.kodemirror.view.input.assertDoc
 import com.monkopedia.kodemirror.view.input.runEditorTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -140,6 +141,34 @@ class LateKeyDeliveryTest {
         assertFalse(composeKeyDown(Key.S, "s", ctrl = true), "Ctrl+S is the app's to handle")
         holder.assertDoc("s")
     }
+
+    /**
+     * Keystrokes Compose skipped are dropped when a later one is claimed, so a stale entry can
+     * never answer for a later press of the same key: here the first F2's entry must be gone
+     * once Escape, pressed after it, is claimed.
+     */
+    @Test
+    fun claimingAKeyDropsTheEntriesBeforeIt() = runEditorTest(extensions = f2OnceAndEscape) {
+        browserKeyDown("F2")
+        assertEquals(1, f2Runs, "the document handler ran the first F2")
+        browserKeyDown("Escape")
+        assertTrue(composeKeyDown(Key.Escape, "Escape"), "Escape was handled")
+        // The second F2 is not handled, so its late Compose event is not consumed.
+        browserKeyDown("F2")
+        assertFalse(composeKeyDown(Key.F2, "F2"), "answered by the second F2's own run")
+        assertEquals(2, f2Runs, "F2 ran once per press")
+    }
+
+    private var f2Runs = 0
+
+    /** F2 is handled the first time only; Escape always. */
+    private val f2OnceAndEscape = keymapOf(
+        KeyBinding(key = "F2", run = {
+            f2Runs++
+            f2Runs == 1
+        }),
+        KeyBinding(key = "Escape", run = { true })
+    )
 
     private val enterInserts = keymapOf(
         KeyBinding(key = "Enter", run = { session ->
