@@ -1463,7 +1463,7 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
         val minStart = fork.end - maxBufferLength
         val result = BufferSizeResult(0, 0, 0)
         val minPos = fork.pos - maxSize
-        while (fork.pos > minPos) {
+        scan@ while (fork.pos > minPos) {
             val nodeSize = fork.size
             if (fork.id == inRepeat && nodeSize >= 0) {
                 result.size = size
@@ -1486,17 +1486,15 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
                     ) {
                         localSkipped += 4
                     } else {
-                        // Break out of both loops
-                        // Set flag and break
-                        size = -1
-                        break
+                        // A reused node can't go in a buffer: stop scanning, keeping the
+                        // siblings already found (upstream's `break scan`).
+                        break@scan
                     }
                 } else if (fork.id >= minRepeatType) {
                     localSkipped += 4
                 }
                 fork.next()
             }
-            if (size == -1) break
             start = nodeStart
             size += nodeSize
             skip += localSkipped
