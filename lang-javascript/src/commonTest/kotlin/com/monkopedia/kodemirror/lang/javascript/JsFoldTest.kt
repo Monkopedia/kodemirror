@@ -247,6 +247,22 @@ class JsFoldTest {
         assertEquals(listOf<Int?>(0, 2, 2, 4), lineIndents("x = {\n  a: 1,\n  b: (\n"))
     }
 
+    /**
+     * `baseIndent` skips line starts covered by a node that is not a parent, so a block's
+     * reference line is where the enclosing statement starts (#538). npm 6.12.2
+     * (`/home/jmonk/km-040/langcore-npm/probe538.mjs`): the `}` closing `} else {` lines up
+     * with the `if` at column 7, not with the `} else {` line.
+     */
+    @Test
+    fun baseIndentSkipsLineStartsCoveredBySiblings() {
+        assertEquals(
+            listOf<Int?>(0, 9, 7, 9, 7),
+            lineIndents("       if (a) {\n  x\n    } else {\n  y\n}")
+        )
+        assertEquals(listOf<Int?>(0, 2, 0, 2, 0), lineIndents("foo(a, [\n  1,\n], b, {\nc\n})"))
+        assertEquals(listOf<Int?>(0, 5, 4, 2), lineIndents("x = [1,\n  2].map(a => {\nfoo\n})"))
+    }
+
     @Test
     fun indentRangeLeavesCorrectIndentationAlone() {
         val s = state("if (a) {\n  foo\n}")

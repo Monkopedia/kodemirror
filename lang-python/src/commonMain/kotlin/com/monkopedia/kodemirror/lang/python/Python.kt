@@ -73,9 +73,11 @@ private fun indentBody(context: TreeIndentContext, node: SyntaxNode): Int? {
     ) {
         return null
     }
+    // A normally deindenting keyword that appears at a higher indentation than the block
+    // should probably be handled by the next level.
     if (Regex("""^\s*(else:|elif |except |finally:|case\s+[^=:]+:)""")
             .containsMatchIn(context.textAfter) &&
-        context.lineIndent(context.pos, -1) <= base
+        context.lineIndent(context.pos, -1) > base
     ) {
         return null
     }

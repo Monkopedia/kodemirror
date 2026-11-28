@@ -237,13 +237,32 @@ class TreeIndentContext(
     val textAfter: String
         get() = textAfterPos(pos, 1)
 
-    /** The base indentation of the line the node starts on. */
+    /**
+     * The indentation of the reference line for [node]: the line it starts on, unless a node
+     * that is not one of its parents covers the start of that line, in which case the line that
+     * node starts on is tried, and so on. Matches CodeMirror's `baseIndent`.
+     */
     val baseIndent: Int
-        get() = lineIndent(DocPos(node.from))
+        get() = baseIndentFor(node)
 
-    /** The base indentation from the node itself. */
+    /**
+     * The indentation of the reference line for a given node (see [baseIndent]). Matches
+     * CodeMirror's `baseIndentFor`.
+     */
     val baseIndentFor: (SyntaxNode) -> Int = { n ->
-        lineIndent(DocPos(n.from))
+        var line = state.doc.lineAt(DocPos(n.from))
+        // Skip line starts that are covered by a sibling (or cousin, etc).
+        while (true) {
+            var atBreak = n.resolve(line.from.value)
+            while (true) {
+                val parent = atBreak.parent ?: break
+                if (parent.from != atBreak.from) break
+                atBreak = parent
+            }
+            if (isParent(atBreak, n)) break
+            line = state.doc.lineAt(DocPos(atBreak.from))
+        }
+        lineIndent(line.from)
     }
 
     /**
@@ -253,6 +272,20 @@ class TreeIndentContext(
      * CodeMirror's `TreeIndentContext.continue`.
      */
     fun continueAt(): Int? = indentFor(context!!.next, base ?: this, pos)
+}
+
+/**
+ * Whether [parent] is [of] or one of its ancestors. Identity, as upstream: `resolve` climbs
+ * through the existing ancestor objects and only creates new ones below them, which are never
+ * ancestors of [of].
+ */
+private fun isParent(parent: SyntaxNode, of: SyntaxNode): Boolean {
+    var cur: SyntaxNode? = of
+    while (cur != null) {
+        if (parent === cur) return true
+        cur = cur.parent
+    }
+    return false
 }
 
 /**
