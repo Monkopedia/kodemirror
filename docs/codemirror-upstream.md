@@ -46,6 +46,11 @@ diff the upstream source between the "Ported Version" and the latest release to 
 release is 6.3.1 (2026-11-16). Its `src/` differs from 6.2.4 only in the changes listed below.
 Fixes since #435 have been checked against 6.3.1.
 
+- 6.2.4's own completion changes are **not ported** (#534). These are the label from `filterText`
+  with `displayLabel`, the `itemDefaults.insertTextFormat` fallback, and the `CompletionContext`
+  with `triggerKind` in the request. For completion the port behaves like 6.2.3. 6.2.4 also stopped
+  sending `validFor` for `isIncomplete` lists. The port keeps sending it on purpose, a documented
+  deviation (#114).
 - 6.2.5 `additionalTextEdits` mapped through edits made after the request (`resultMapper` and
   `applyEdits`): ported in #435/#437.
 - 6.2.5 backslash escapes stripped in snippets (`lspToSnippet`): covered by the port's own
@@ -58,7 +63,8 @@ Fixes since #435 have been checked against 6.3.1.
   the caller's `LSPClientConfig.capabilities`, which defaults to an empty `ClientCapabilities()`.
   Upstream instead declares a fixed set.
 
-Once #532 lands, every change up to 6.3.1 is in the port, and this row can read 6.3.1.
+Once both #532 and #534 land, every change up to 6.3.1 is in the port (apart from the #114
+deviation), and this row can read 6.3.1.
 
 ### Convenience / Theme / Legacy
 
