@@ -28,6 +28,7 @@ import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Heading folds from `headerIndent`, which upstream computes from the line block's END: the fold
@@ -36,11 +37,16 @@ import kotlin.test.assertEquals
  * (`/home/jmonk/km-040/langcore-npm/probe469.mjs`).
  */
 class MarkdownFoldTest {
-    private fun headingFold(doc: String): FoldRange? {
+    private fun mdState(doc: String): EditorState {
         val state = EditorState.create(
             EditorStateConfig(doc = doc.asDoc(), extensions = markdown().extension)
         )
         ensureSyntaxTree(state, state.doc.length, 5000)
+        return state
+    }
+
+    private fun headingFold(doc: String): FoldRange? {
+        val state = mdState(doc)
         val line = state.doc.line(LineNumber(1))
         return foldable(state, line.from, line.to)
     }
@@ -52,5 +58,27 @@ class MarkdownFoldTest {
             FoldRange(DocPos(7), DocPos(19)),
             headingFold("## Head\npara\n\npara2\n# Top")
         )
+    }
+
+    /**
+     * A section that does not extend past the line block's end is not foldable (`upto > end`).
+     * npm: `foldable(s, 0, 25)` over the whole doc is null (`probe537.mjs`).
+     */
+    @Test
+    fun sectionEndingAtTheBlockEndIsNotFoldable() {
+        val state = mdState("## Head\npara\n\npara2\n# Top")
+        assertNull(foldable(state, DocPos(0), DocPos(25)))
+    }
+
+    /**
+     * Only headings starting inside the line block count: the walk up from the block's end
+     * stops at the first node starting before `lineStart`. npm: in the setext doc,
+     * `foldable(s, 6, 11)` (the underline) and `foldable(s, 25, 28)` (`---`) are null.
+     */
+    @Test
+    fun headingStartingBeforeTheBlockIsIgnored() {
+        val state = mdState("Title\n=====\nbody\n\nSub\n---\nmore\n")
+        assertNull(foldable(state, DocPos(6), DocPos(11)))
+        assertNull(foldable(state, DocPos(25), DocPos(28)))
     }
 }
