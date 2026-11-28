@@ -362,6 +362,14 @@ fun setDiagnostics(view: EditorSession, diagnostics: List<Diagnostic>) {
 fun diagnosticCount(state: EditorState): Int =
     state.field(lintState, require = false)?.pieceSet?.size ?: 0
 
+/** The 0.3.x `forEachDiagnostic`, kept for binary compatibility: positions are the current range. */
+@Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+fun forEachDiagnostic(state: EditorState, callback: (Diagnostic) -> Unit) {
+    forEachDiagnostic(state) { diagnostic, from, to ->
+        callback(diagnostic.copy(from = from, to = to))
+    }
+}
+
 /**
  * Call [f] for each diagnostic in [state], with the range it covers now, as upstream
  * `forEachDiagnostic` does: the range is read from the decorations as edits have mapped them, and
