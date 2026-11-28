@@ -761,13 +761,51 @@ class VimOperatorTest {
         assertEquals("nop rst();\nklm", h.cm.getValue())
     }
 
-    // TODO: Visual block g? skips the anchor line — only applies ROT13 to subsequent lines.
-    // This is a bug in the visual block operator processing.
-    // @Test
-    // fun g_question_visual_block() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
-    //     h.doKeys("l", "<C-v>", "l", "j", "g", "?")
-    //     assertEquals("hrylo\nwbeld", h.cm.getValue())
-    // }
+    // Visual-block g? / ~ / gU / d: expected values from @replit/codemirror-vim 6.4.0 driven in
+    // jsdom with the same keys (#229).
+    @Test
+    fun g_question_visual_block() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
+        h.doKeys("l", "<C-v>", "l", "j", "g", "?")
+        assertEquals("hrylo\nwbeld", h.cm.getValue())
+        h.assertCursorAt(0, 1)
+    }
+
+    @Test
+    fun g_question_visual_block_plus() =
+        testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
+            h.doKeys("l", "<C-v>", "+", "l", "l", "g", "?")
+            assertEquals("hrylo\nwbeld", h.cm.getValue())
+            h.assertCursorAt(0, 1)
+        }
+
+    @Test
+    fun g_question_visual_block_upward() =
+        testVim(value = "hello\nworld", cursor = LinePos(1, 1)) { h ->
+            h.doKeys("<C-v>", "-", "l", "l", "g", "?")
+            assertEquals("hrylo\nwbeld", h.cm.getValue())
+            h.assertCursorAt(0, 1)
+        }
+
+    @Test
+    fun tilde_visual_block() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
+        h.doKeys("l", "<C-v>", "+", "l", "l", "~")
+        assertEquals("hELlo\nwORld", h.cm.getValue())
+        h.assertCursorAt(0, 1)
+    }
+
+    @Test
+    fun g_upper_visual_block() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
+        h.doKeys("l", "<C-v>", "+", "l", "l", "g", "U")
+        assertEquals("hELlo\nwORld", h.cm.getValue())
+        h.assertCursorAt(0, 1)
+    }
+
+    @Test
+    fun d_visual_block_plus() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { h ->
+        h.doKeys("l", "<C-v>", "+", "l", "l", "d")
+        assertEquals("hlo\nwld", h.cm.getValue())
+        h.assertCursorAt(0, 1)
+    }
 
     // --- Indent tests ---
 
