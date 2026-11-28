@@ -53,6 +53,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -108,6 +110,7 @@ import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.state.asInsert
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -517,6 +520,29 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
     // current, the same treatment `currentColumnItems` gets above.
     val currentResolvePos by rememberUpdatedState(resolvePos)
 
+    // Upstream's `defaultCharacterWidth`: the width of a sample line divided by its length.
+    // (Upstream measures a short drawn line when there is one; for a monospace font, the
+    // default, the two agree.)
+    val textMeasurer = rememberTextMeasurer()
+    val defaultCharWidthPx = remember(textMeasurer, contentStyle) {
+        textMeasurer.measure(CHAR_WIDTH_SAMPLE, contentStyle).size.width /
+            CHAR_WIDTH_SAMPLE.length.toFloat()
+    }
+    SideEffect { impl.defaultCharacterWidth = defaultCharWidthPx }
+    // Upstream's `absoluteColumn`: the column under a pointer, counted in default character
+    // widths from the start of the content, whatever line it is on (#512).
+    val columnAt: (Offset) -> Int = { offset ->
+        val scroll = if (wrapLines) 0 else horizontalScrollState.value
+        val contentStart = (if (hasGutters) gutterWidthPx else 0f) + contentStartPaddingPx
+        val charWidth = impl.defaultCharacterWidth
+        if (charWidth > 0f) {
+            (abs(offset.x + scroll - contentStart) / charWidth).roundToInt()
+        } else {
+            -1
+        }
+    }
+    val currentColumnAt by rememberUpdatedState(columnAt)
+
     CompositionLocalProvider(
         LocalEditorTheme provides theme,
         LocalContentTextStyle provides contentStyle,
@@ -705,7 +731,8 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
                                         session,
                                         dragStart,
                                         dragCurrent,
-                                        currentResolvePos
+                                        currentResolvePos,
+                                        currentColumnAt
                                     )
                                 } else {
                                     handleDrag(
@@ -726,7 +753,8 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
                                             session,
                                             dragStart,
                                             dragCurrent,
-                                            currentResolvePos
+                                            currentResolvePos,
+                                            currentColumnAt
                                         )
                                     } else {
                                         handleDrag(
@@ -1703,3 +1731,6 @@ private fun posFromVisibleItems(
     val layoutCharLen = toDocOffset(layout.layoutInput.text.length, item.offsetMap)
     return item.from.value + charOffset.coerceIn(0, layoutCharLen)
 }
+
+/** The sample upstream's `measureTextSize` lays out to find the default character width. */
+private const val CHAR_WIDTH_SAMPLE = "abc def ghi jkl mno pqr stu"

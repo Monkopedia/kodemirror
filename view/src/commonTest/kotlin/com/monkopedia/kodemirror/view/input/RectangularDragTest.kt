@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.ExtensionList
+import com.monkopedia.kodemirror.view.EditorSessionImpl
 import com.monkopedia.kodemirror.view.rectangularSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -98,5 +99,42 @@ class RectangularDragTest {
         assertEquals(1, ranges.size, "a plain drag selects one range: $ranges")
         val line = holder.session.state.doc.lineAt(ranges.single().to)
         assertEquals(3, line.number.value, "the plain drag reaches line 3: $ranges")
+    }
+
+    /**
+     * A drag that starts right of a short line's end spans the columns under the pointer, not
+     * just the line's last column, as upstream's `absoluteColumn` measures them (#512): in
+     * default character widths from the start of the content. The pointer starts six of those
+     * right of the content start on line 1, whatever the platform's font.
+     */
+    @Test
+    fun altDragFromPastAShortLinesEnd_keepsTheColumnsDraggedOver() = runEditorTest(
+        doc = "ab\nabcdefgh",
+        extensions = extensions
+    ) { holder ->
+        val session = holder.session
+        val contentStart = session.coordsAtPos(0)!!
+        val col6X = contentStart.left + 6 * (session as EditorSessionImpl).defaultCharacterWidth
+        val col2 = session.coordsAtPos(3 + 2)!!
+        val line1Y = (contentStart.top + contentStart.bottom) / 2
+        val line2Y = (col2.top + col2.bottom) / 2
+        onNodeWithTag("KodeMirror_input").performKeyInput { keyDown(Key.AltLeft) }
+        waitForIdle()
+        onNodeWithTag("KodeMirror").performMouseInput {
+            moveTo(Offset(col6X, line1Y))
+            press()
+            moveTo(Offset(col6X, line2Y))
+            moveTo(Offset(col2.left, line2Y))
+            release()
+        }
+        waitForIdle()
+        onNodeWithTag("KodeMirror_input").performKeyInput { keyUp(Key.AltLeft) }
+        waitForIdle()
+
+        val ranges = session.state.selection.ranges.joinToString(" ") {
+            "${it.anchor.value}-${it.head.value}"
+        }
+        // Upstream getPos + rectangleFor: line 1 is a cursor at its end, line 2 columns 2 to 6.
+        assertEquals("2-2 5-9", ranges)
     }
 }

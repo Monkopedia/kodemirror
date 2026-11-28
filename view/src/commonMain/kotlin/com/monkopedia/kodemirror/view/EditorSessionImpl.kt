@@ -89,6 +89,13 @@ internal class EditorSessionImpl(
      * content; used by the active-line-highlight regression test for #85.
      */
     internal var lastActiveLineContentWidthPx: Int = 0
+
+    /**
+     * Upstream's `defaultCharacterWidth`, in pixels: the unit the rectangular selection counts
+     * columns in past a line's end (#512). Set by the composable once it has measured the
+     * content font; 7 until then, upstream's value when nothing can be measured.
+     */
+    internal var defaultCharacterWidth: Float = 7f
     internal var lastLayoutHeight: Float = 0f
     internal var hasFocus: Boolean = false
     private var lastHasFocus: Boolean = false

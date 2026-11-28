@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
+import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.SelectionRange
 import com.monkopedia.kodemirror.state.SelectionSpec
@@ -619,12 +620,17 @@ internal fun handleDrag(
  * @param view    The editor view.
  * @param start   The document-space coordinate where the drag started.
  * @param current The current drag position.
+ * @param posAt   Resolves a coordinate to a document offset, clamped into its line.
+ * @param columnAt The column under a coordinate, counted in default character widths from
+ *   the start of the content, or -1 when there is no layout to count from. Upstream's
+ *   `absoluteColumn`.
  */
 internal fun handleRectangularDrag(
     view: EditorSession,
     start: Offset,
     current: Offset,
-    posAt: (Offset) -> Int?
+    posAt: (Offset) -> Int?,
+    columnAt: (Offset) -> Int
 ) {
     val doc = view.state.doc
     val startPos = posAt(start) ?: return
@@ -645,10 +651,19 @@ internal fun handleRectangularDrag(
     // includes such a line throws `RangeError: Selection points outside of document` (or, when a
     // long line follows, selects across the line break), and one whose lines are all longer selects
     // nothing. It is deliberately not ported; columns are measured at any offset.
-    // `absoluteColumn` (the virtual column for a drag past a line's end) is #512.
     val tabSize = view.state.tabSize
-    val startCol = countColumn(startLine.text, tabSize, startDocPos - startLine.from)
-    val currentCol = countColumn(currentLine.text, tabSize, currentDocPos - currentLine.from)
+
+    // A point at the end of its line may be anywhere to the right of it, so `getPos` takes the
+    // column under the pointer there instead, and a drag that starts or ends past the end of a
+    // short line still spans the columns it was dragged over (#512). Where upstream finds no
+    // column (-1) it takes the offset branch above; this falls back to the line's end column.
+    fun columnOf(point: Offset, pos: DocPos, line: Line): Int {
+        val off = pos - line.from
+        val virtual = if (off == line.length) columnAt(point) else -1
+        return if (virtual >= 0) virtual else countColumn(line.text, tabSize, off)
+    }
+    val startCol = columnOf(start, startDocPos, startLine)
+    val currentCol = columnOf(current, currentDocPos, currentLine)
 
     val minLineNum = minOf(startLine.number, currentLine.number)
     val maxLineNum = maxOf(startLine.number, currentLine.number)
