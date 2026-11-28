@@ -42,7 +42,6 @@ import com.monkopedia.lsp.TextDocumentIdentifier
 import com.monkopedia.lsp.TextDocumentImplementationResult
 import com.monkopedia.lsp.TextDocumentTypeDefinitionResult
 import com.monkopedia.lsp.TypeDefinitionParams
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -215,11 +214,9 @@ private inline fun jumpToOrigin(
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sendChanges(changes)
-            val target = try {
+            val target = client.reportingErrors(session, binding.uri, "Find definition failed") {
+                client.sendChanges(changes)
                 request(binding, position)
-            } catch (e: CancellationException) {
-                throw e
             } ?: return@launch
             navigateToTarget(binding, target) {
                 requestFiles.mapPosition(target.uri, it, assoc = -1)

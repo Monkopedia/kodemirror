@@ -67,7 +67,6 @@ import com.monkopedia.lsp.TextDocumentEdit
 import com.monkopedia.lsp.TextDocumentIdentifier
 import com.monkopedia.lsp.TextEdit
 import com.monkopedia.lsp.WorkspaceEdit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -294,8 +293,8 @@ private fun doRename(
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sendChanges(changes)
-            val response = try {
+            val response = client.reportingErrors(session, binding.uri, "Rename request failed") {
+                client.sendChanges(changes)
                 client.server.textDocumentRename(
                     RenameParams(
                         textDocument = TextDocumentIdentifier(uri = binding.uri),
@@ -303,8 +302,6 @@ private fun doRename(
                         newName = newName
                     )
                 )
-            } catch (e: CancellationException) {
-                throw e
             }
             if (response != null) applyWorkspaceEdit(client, response, requestFiles)
         } finally {

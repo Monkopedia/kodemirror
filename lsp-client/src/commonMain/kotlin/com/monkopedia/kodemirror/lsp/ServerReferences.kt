@@ -42,7 +42,6 @@ import com.monkopedia.lsp.ReferenceContext
 import com.monkopedia.lsp.ReferenceParams
 import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.TextDocumentIdentifier
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -255,18 +254,17 @@ fun findReferences(session: EditorSession): Boolean {
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sendChanges(changes)
-            val response = try {
-                client.server.textDocumentReferences(
-                    ReferenceParams(
-                        textDocument = TextDocumentIdentifier(uri = binding.uri),
-                        position = position,
-                        context = ReferenceContext(includeDeclaration = true)
+            val response =
+                client.reportingErrors(session, binding.uri, "Finding references failed") {
+                    client.sendChanges(changes)
+                    client.server.textDocumentReferences(
+                        ReferenceParams(
+                            textDocument = TextDocumentIdentifier(uri = binding.uri),
+                            position = position,
+                            context = ReferenceContext(includeDeclaration = true)
+                        )
                     )
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } ?: return@launch
+                } ?: return@launch
             val locations = toReferenceLocations(response)
             if (locations.isEmpty()) return@launch
             val panel = ReferencePanelState(locations, requestFiles)

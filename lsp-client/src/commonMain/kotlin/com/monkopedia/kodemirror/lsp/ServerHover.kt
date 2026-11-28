@@ -47,7 +47,6 @@ import com.monkopedia.lsp.MarkupContent
 import com.monkopedia.lsp.MarkupKind
 import com.monkopedia.lsp.StringOr
 import com.monkopedia.lsp.TextDocumentIdentifier
-import kotlinx.coroutines.CancellationException
 
 /**
  * A single rendered block of LSP hover content.
@@ -373,11 +372,8 @@ internal fun serverHoverSource(
             textDocument = TextDocumentIdentifier(uri = uri),
             position = toPosition(pos, prevDoc)
         )
-        val hover = try {
-            client.server.textDocumentHover(params)
-        } catch (e: CancellationException) {
-            throw e
-        } ?: return@hover null
+        // A failure propagates to `:view`'s hover plugin, which logs it, as upstream's does.
+        val hover = client.server.textDocumentHover(params) ?: return@hover null
         val blocks = parseHoverContents(hover.contents)
         if (blocks.isEmpty()) return@hover null
         val anchor = hoverTooltipPos(hover, pos, prevDoc, mapping)
