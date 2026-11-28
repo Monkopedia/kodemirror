@@ -235,9 +235,9 @@ fun snippet(template: String): (CompletionApplyContext) -> Unit {
         }
 
         val inserted = Text.of(text)
-        // The first field is selected; without fields the cursor goes after the text.
+        // The first field is selected. Without fields, as upstream, the selection is left to be
+        // mapped through the insertion, so a cursor at an empty [from, to) stays before the text.
         val selection = fields.firstOrNull()?.let { SelectionSpec.CursorSpec(it.from, it.to) }
-            ?: SelectionSpec.CursorSpec(from + inserted.length)
         view.dispatch(
             TransactionSpec(
                 changes = ChangeSpec.Single(from, to, InsertContent.TextContent(inserted)),

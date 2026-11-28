@@ -19,10 +19,13 @@
 package com.monkopedia.kodemirror.autocomplete
 
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.allowMultipleSelections
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import kotlin.test.Test
@@ -130,9 +133,59 @@ class SnippetTest {
 
     @Test
     fun templateWithoutFieldsIsInsertedAsIs() {
+        // Upstream sets no selection without fields, so the cursor is mapped and stays (#517).
         val s = apply("abc", "x", 1)
         assertEquals("xabc", s.state.doc.toString())
-        assertEquals("4", s.selString())
+        assertEquals("1", s.selString())
+    }
+
+    // ── #517, against 6.20.1 (probe517.mjs in the PR) ──
+
+    @Test
+    fun withoutFieldsACursorAtAnEmptyRangeStaysBeforeTheText() {
+        assertEquals("plain 0", apply("plain").let { "${it.state.doc} ${it.selString()}" })
+        assertEquals(
+            "012plain3456789 3",
+            apply("plain", "0123456789", 3).let { "${it.state.doc} ${it.selString()}" }
+        )
+        assertEquals(
+            "  abplain 4",
+            apply("plain", "  ab", 4).let {
+                "${it.state.doc} ${it.selString()}"
+            }
+        )
+    }
+
+    @Test
+    fun withoutFieldsAReplacedRangeLeavesTheCursorAfterTheText() {
+        assertEquals(
+            "xplainz 6",
+            apply("plain", "xyz", 1, 2).let {
+                "${it.state.doc} ${it.selString()}"
+            }
+        )
+    }
+
+    @Test
+    fun withoutFieldsEveryCursorIsMapped() {
+        val session = EditorSession(
+            EditorState.create(
+                EditorStateConfig(
+                    doc = "ab cd".asDoc(),
+                    selection = SelectionSpec.EditorSelectionSpec(
+                        EditorSelection.create(
+                            listOf(
+                                EditorSelection.cursor(DocPos(2)),
+                                EditorSelection.cursor(DocPos(5))
+                            )
+                        )
+                    ),
+                    extensions = ExtensionList(listOf(allowMultipleSelections.of(true), snippets()))
+                )
+            )
+        )
+        snippet("Z")(CompletionApplyContext(session, Completion("x"), DocPos(2), DocPos(2)))
+        assertEquals("abZ cd 2,6", "${session.state.doc} ${session.selString()}")
     }
 
     // ── #395, against 6.20.1 (probe rows S1-S4 in the PR) ──
