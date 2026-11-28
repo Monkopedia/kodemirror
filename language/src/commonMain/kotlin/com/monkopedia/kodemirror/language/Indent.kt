@@ -84,12 +84,31 @@ fun indentString(state: EditorState, cols: Int): String {
  * position (used to answer "what indentation would this position get after
  * pressing Enter"). [simulateDoubleBreak] additionally treats the break
  * position as an empty line (Enter pressed twice).
+ *
+ * [overrideIndentation], when given, is consulted by [lineIndent] and [column] for the line
+ * starting at the given position: a non-null result is used as that line's indentation in
+ * place of the document's. [indentRange] uses it so that lines re-indented earlier in the same
+ * pass count with their new indentation. Mirrors CodeMirror's
+ * `IndentContext.options.overrideIndentation`, where `-1` plays the part of `null`.
  */
 open class IndentContext(
     val state: EditorState,
     val simulateBreak: DocPos? = null,
-    val simulateDoubleBreak: Boolean = false
+    val simulateDoubleBreak: Boolean = false,
+    val overrideIndentation: ((lineStart: DocPos) -> Int?)? = null
 ) {
+    /**
+     * The context [getIndentation] was called with, which outlives the [TreeIndentContext]
+     * built per call; holds per-pass state such as [indentedFrom].
+     */
+    internal open val root: IndentContext get() = this
+
+    /**
+     * The first line start an override-driven pass computed indentation for, used by
+     * [StreamLanguage] the way upstream uses its `IndentedFrom` map.
+     */
+    internal var indentedFrom: Int? = null
+
     /**
      * Get the document line at [pos].
      *
@@ -140,10 +159,27 @@ open class IndentContext(
         return text.substring(start, end)
     }
 
-    /** Get the indentation column at the start of the line at [pos]. */
+    /**
+     * Get the indentation column at the start of the line at [pos], honoring
+     * [overrideIndentation].
+     */
     fun lineIndent(pos: DocPos, bias: Int = 1): Int {
-        val (text, _) = lineContentAt(pos, bias)
+        val (text, from) = lineContentAt(pos, bias)
+        overrideIndentation?.invoke(DocPos(from))?.let { return it }
         return countIndent(text, state.tabSize)
+    }
+
+    /**
+     * Get the column of a given position, honoring [simulateBreak], [bias] and
+     * [overrideIndentation] (which shifts the whole line by the difference between its
+     * overridden and actual indentation). Matches CodeMirror's `column`.
+     */
+    fun column(pos: Int, bias: Int = 1): Int {
+        val (text, from) = lineContentAt(DocPos(pos), bias)
+        var result = countColumn(text, state.tabSize, pos - from)
+        val override = overrideIndentation?.invoke(DocPos(from))
+        if (override != null) result += override - countIndent(text, state.tabSize)
+        return result
     }
 
     /** The indent unit size for this state. */
@@ -158,8 +194,13 @@ class TreeIndentContext(
     state: EditorState,
     val pos: DocPos,
     simulateBreak: DocPos? = null,
-    simulateDoubleBreak: Boolean = false
-) : IndentContext(state, simulateBreak, simulateDoubleBreak) {
+    simulateDoubleBreak: Boolean = false,
+    overrideIndentation: ((lineStart: DocPos) -> Int?)? = null
+) : IndentContext(state, simulateBreak, simulateDoubleBreak, overrideIndentation) {
+    internal var base: IndentContext? = null
+
+    override val root: IndentContext get() = base?.root ?: this
+
     /**
      * The current context node. Initially the innermost node at the indent
      * position, but updated by [indentFrom] to the node bearing the indent
@@ -167,15 +208,6 @@ class TreeIndentContext(
      */
     var node: SyntaxNode = syntaxTree(state).resolveInner(pos.value)
         internal set
-
-    /**
-     * Get the column of a given position, honoring [simulateBreak] and
-     * [bias]. Matches CodeMirror's `column`.
-     */
-    fun column(pos: Int, bias: Int = 1): Int {
-        val (text, from) = lineContentAt(DocPos(pos), bias)
-        return countColumn(text, state.tabSize, pos - from)
-    }
 
     /** The text on the line after the indent position. */
     val textAfter: String
@@ -210,8 +242,15 @@ fun getIndentation(
     pos: DocPos,
     simulateBreak: DocPos? = null,
     simulateDoubleBreak: Boolean = false
-): Int? {
-    val context = IndentContext(state, simulateBreak, simulateDoubleBreak)
+): Int? = getIndentation(IndentContext(state, simulateBreak, simulateDoubleBreak), pos)
+
+/**
+ * Query the indentation for a position with an existing [context], whose simulated break and
+ * [IndentContext.overrideIndentation] are seen by indent services and tree strategies alike.
+ * Matches CodeMirror's `getIndentation(context, pos)`.
+ */
+fun getIndentation(context: IndentContext, pos: DocPos): Int? {
+    val state = context.state
     // Try indent services first
     for (service in state.facet(indentService)) {
         val result = service(context, pos)
@@ -221,7 +260,15 @@ fun getIndentation(
     // Try tree-based indentation, when the tree reaches [pos]
     val tree = syntaxTree(state)
     return if (tree.length >= pos.value) {
-        getTreeIndent(TreeIndentContext(state, pos, simulateBreak, simulateDoubleBreak))
+        val cx = TreeIndentContext(
+            state,
+            pos,
+            context.simulateBreak,
+            context.simulateDoubleBreak,
+            context.overrideIndentation
+        )
+        cx.base = context
+        getTreeIndent(cx)
     } else {
         null
     }
@@ -325,15 +372,20 @@ fun indentRange(state: EditorState, from: DocPos, to: DocPos): ChangeSpec? {
     val changes = mutableListOf<ChangeSpec>()
     val startLine = state.doc.lineAt(from)
     val endLine = state.doc.lineAt(to)
+    // Lines already re-indented in this pass report their new indentation, so lines below
+    // them indent relative to it (upstream's `updated` map).
+    val updated = mutableMapOf<DocPos, Int>()
+    val context = IndentContext(state, overrideIndentation = { updated[it] })
 
     for (lineNum in startLine.number.value..endLine.number.value) {
         val line = state.doc.line(LineNumber(lineNum))
-        var desired = getIndentation(state, line.from) ?: continue
+        var desired = getIndentation(context, line.from) ?: continue
         // Whitespace-only lines are emptied rather than indented.
         if (line.text.all(::isJsSpace)) desired = 0
         val currentLen = currentIndentLength(line.text)
         val newIndent = indentString(state, desired)
         if (line.text.substring(0, currentLen) == newIndent) continue
+        updated[line.from] = desired
         changes.add(
             ChangeSpec.Single(
                 line.from,
