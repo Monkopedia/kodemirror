@@ -113,8 +113,9 @@ val htmlLanguage: LRLanguage = LRLanguage.define(
             ),
             wrap = parseMixed { node, _ ->
                 when (node.name) {
-                    "ScriptText" -> NestedParse(javascriptLanguage.parser)
-                    "StyleText" -> NestedParse(cssLanguage.parser)
+                    // Bracketed, as @lezer/html's maybeNest declares: the tags delimit the body.
+                    "ScriptText" -> NestedParse(javascriptLanguage.parser, bracketed = true)
+                    "StyleText" -> NestedParse(cssLanguage.parser, bracketed = true)
                     else -> null
                 }
             }
