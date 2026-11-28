@@ -45,7 +45,9 @@ class LintStateMappingTest {
 
     private fun dump(state: EditorState): String {
         val parts = mutableListOf<String>()
-        forEachDiagnostic(state) { d, from, to -> parts.add("${d.message}@${from.value}-${to.value}") }
+        forEachDiagnostic(state) { d, from, to ->
+            parts.add("${d.message}@${from.value}-${to.value}")
+        }
         return "count=${diagnosticCount(state)} [${parts.joinToString(",")}]"
     }
 

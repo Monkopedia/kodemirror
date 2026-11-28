@@ -365,10 +365,13 @@ fun diagnosticCount(state: EditorState): Int =
 /**
  * Call [f] for each diagnostic in [state], with the range it covers now, as upstream
  * `forEachDiagnostic` does: the range is read from the decorations as edits have mapped them, and
- * [f] receives the [Diagnostic] as it was set, without its positions updated. A diagnostic whose
- * decorations an edit removed is not reported.
+ * [f] receives the [Diagnostic] as it was set, without its positions updated. A diagnostic left
+ * with no decoration, such as one an edit deleted, is not reported.
  */
-fun forEachDiagnostic(state: EditorState, f: (diagnostic: Diagnostic, from: DocPos, to: DocPos) -> Unit) {
+fun forEachDiagnostic(
+    state: EditorState,
+    f: (diagnostic: Diagnostic, from: DocPos, to: DocPos) -> Unit
+) {
     val pieces = state.field(lintState, require = false)?.pieceSet ?: return
     if (pieces.isEmpty) return
     // The diagnostics carried by the pieces seen so far, with the start of their first piece.
