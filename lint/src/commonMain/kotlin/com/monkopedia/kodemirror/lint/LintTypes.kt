@@ -23,6 +23,7 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.EditorTheme
 import com.monkopedia.kodemirror.view.ThemeKey
+import kotlin.jvm.JvmName
 
 /** Theme color for hint-level diagnostics. */
 val lintHintColor = ThemeKey(default = Color(0xFF2196F3))
@@ -72,13 +73,40 @@ data class Diagnostic(
 /** A quick-fix action that can be applied to resolve a diagnostic. */
 data class Action(val name: String, val apply: (EditorSession) -> Unit)
 
-/** Configuration for the linter. */
+/**
+ * Configuration for the linter.
+ *
+ * @param delay Milliseconds the document must be idle before the sources run. Every linter in an
+ *   editor shares one delay: the largest of the delays the configs set, or 750 when none sets one.
+ *   Leaving it `null` keeps this config out of that choice, as omitting upstream's `delay` does.
+ */
 data class LintConfig(
-    val delay: Long = 750,
+    val delay: Long? = null,
     val markerFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val tooltipFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val autoPanel: Boolean = false
-)
+) {
+    /**
+     * The 0.3.x constructor, kept for binary compatibility. A 0.3.x caller that omitted `delay`
+     * passes 750, which 0.3.x treated as unset, so 750 maps to `null` here.
+     */
+    @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+    constructor(
+        delay: Long = DEFAULT_DELAY_MS,
+        markerFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
+        tooltipFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
+        autoPanel: Boolean = false
+    ) : this(delay.takeIf { it != DEFAULT_DELAY_MS }, markerFilter, tooltipFilter, autoPanel)
+
+    /** The 0.3.x `getDelay(): Long`, kept for binary compatibility. */
+    @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+    @get:JvmName("getDelay")
+    val delayCompat: Long
+        get() = delay ?: DEFAULT_DELAY_MS
+}
+
+/** The delay linters use when no [LintConfig] sets one. */
+internal const val DEFAULT_DELAY_MS = 750L
 
 /** Configuration for the lint gutter. */
 data class LintGutterConfig(

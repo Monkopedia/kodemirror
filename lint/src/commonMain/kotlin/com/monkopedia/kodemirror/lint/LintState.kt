@@ -397,23 +397,18 @@ private fun combineFilters(a: DiagnosticFilter?, b: DiagnosticFilter?): Diagnost
         { diagnostics -> b(a(diagnostics)) }
     }
 
-private val defaultDelay = LintConfig().delay
-
 /**
  * Facet collecting every lint source and its configuration, so that all sources lint together and
  * their diagnostics are dispatched as one list (upstream `lintConfig`).
  *
- * Upstream combines only the options a config sets, taking the largest delay. [LintConfig] cannot
- * tell an explicit `delay = 750` from the default, so a config left at the default delay does not
- * take part, which keeps `linter(source)` from overriding another linter's shorter delay.
+ * Like upstream's `combineConfig`, only the configs that set a delay take part, and the largest
+ * one wins.
  */
 internal val lintConfig: Facet<LintConfigInput, CombinedLintConfig> = Facet.define(
     combine = { inputs ->
         CombinedLintConfig(
             sources = inputs.mapNotNull { it.source },
-            delay =
-            inputs.map { it.config.delay }.filter { it != defaultDelay }.maxOrNull()
-                ?: defaultDelay,
+            delay = inputs.mapNotNull { it.config.delay }.maxOrNull() ?: DEFAULT_DELAY_MS,
             markerFilter = inputs.fold(null as DiagnosticFilter?) { acc, input ->
                 combineFilters(acc, input.config.markerFilter)
             },

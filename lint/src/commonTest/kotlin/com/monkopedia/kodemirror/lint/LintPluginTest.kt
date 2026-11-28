@@ -195,6 +195,71 @@ class LintPluginTest {
         assertEquals("calls=1 count=2 [A@0-2,B@6-8]", "calls=$calls ${dump(view)}")
     }
 
+    /** Calls of a counting source at 400 ms and 1000 ms, as `probe401.mjs` reads them upstream. */
+    private fun TestScope.callsAt400And1000(vararg linters: (LintSource) -> Extension): String {
+        var calls = 0
+        val source: LintSource = { _ ->
+            calls++
+            listOf(d(0, 1, "x"))
+        }
+        session(*linters.map { it(source) }.toTypedArray())
+        wait(400)
+        val early = calls
+        wait(600)
+        return "@400:calls=$early @1000:calls=$calls"
+    }
+
+    @Test
+    fun explicitDefaultDelayTakesPartInTheCombine() = runTest {
+        // #401, upstream A: `delay: 750` set explicitly outweighs a shorter delay.
+        assertEquals(
+            "@400:calls=0 @1000:calls=2",
+            callsAt400And1000(
+                { linter(it, LintConfig(delay = 100)) },
+                { linter(it, LintConfig(delay = 750)) }
+            )
+        )
+    }
+
+    @Test
+    fun largestDelayWinsWhicheverLinterSetsIt() = runTest {
+        // #401, upstream A reversed: `Math.max` does not depend on the order of the configs.
+        assertEquals(
+            "@400:calls=0 @1000:calls=2",
+            callsAt400And1000(
+                { linter(it, LintConfig(delay = 750)) },
+                { linter(it, LintConfig(delay = 100)) }
+            )
+        )
+    }
+
+    @Test
+    fun unsetDelayDoesNotTakePartInTheCombine() = runTest {
+        // #401, upstream B: a linter with no delay leaves the other's shorter delay in place.
+        assertEquals(
+            "@400:calls=2 @1000:calls=2",
+            callsAt400And1000({ linter(it, LintConfig(delay = 100)) }, { linter(it) })
+        )
+    }
+
+    @Test
+    fun displayConfigDelayTakesPartInTheCombine() = runTest {
+        // #401, upstream C: `linter(null, {delay: 750})` beside `linter(source, {delay: 100})`.
+        assertEquals(
+            "@400:calls=0 @1000:calls=1",
+            callsAt400And1000(
+                { linter(it, LintConfig(delay = 100)) },
+                { lintDisplay(LintConfig(delay = 750)) }
+            )
+        )
+    }
+
+    @Test
+    fun delayDefaultsTo750WhenNoConfigSetsOne() = runTest {
+        // #401, upstream D.
+        assertEquals("@400:calls=0 @1000:calls=1", callsAt400And1000({ linter(it) }))
+    }
+
     @Test
     fun slowSourceDoesNotHoldBackTheOthersPastTheBatchTimeout() = runTest {
         val fast: SuspendLintSource = { _ ->

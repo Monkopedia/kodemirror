@@ -73,7 +73,7 @@ private val lintPluginExtension: Extension = lintPlugin.asExtension()
  *
  * @param config Linter configuration. It is combined with the configs of any [linter]s in the
  *   editor, as upstream's `linter(null, config)` is: its filters and [LintConfig.autoPanel] apply
- *   to the display, and a non-default [LintConfig.delay] applies to every linter.
+ *   to the display, and a [LintConfig.delay] it sets takes part in choosing every linter's delay.
  */
 fun lintDisplay(config: LintConfig = LintConfig()): Extension =
     ExtensionList(listOf(lintConfig.of(LintConfigInput(null, config)), lintExtensions))
