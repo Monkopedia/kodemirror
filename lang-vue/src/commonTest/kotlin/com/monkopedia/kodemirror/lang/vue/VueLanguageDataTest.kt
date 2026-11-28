@@ -89,4 +89,19 @@ class VueLanguageDataTest {
         ).state
         assertEquals("<div>\n  <p>x</p>\n</div>", next.doc.toString())
     }
+
+    @Test
+    fun dataAddedToVuesFacetReachesVueStates() {
+        // Upstream's configure shares the facet, so data given through `vueLanguage.data`
+        // reaches a vue() state; a fresh facet would be on no node and be ignored.
+        val st = EditorState.create(
+            EditorStateConfig(
+                doc = "<div></div>".asDoc(),
+                extensions = ExtensionList(
+                    listOf(vue().extension, vueLanguage.data.of(mapOf("x" to 1)))
+                )
+            )
+        )
+        assertEquals(listOf(1), st.languageDataAt<Int>("x", DocPos(0)))
+    }
 }

@@ -18,6 +18,16 @@
  */
 package com.monkopedia.kodemirror.language
 
+import com.monkopedia.kodemirror.lezer.common.Input
+import com.monkopedia.kodemirror.lezer.common.NestedParse
+import com.monkopedia.kodemirror.lezer.common.NodeType
+import com.monkopedia.kodemirror.lezer.common.NodeTypeSpec
+import com.monkopedia.kodemirror.lezer.common.Parser
+import com.monkopedia.kodemirror.lezer.common.PartialParse
+import com.monkopedia.kodemirror.lezer.common.TextRange
+import com.monkopedia.kodemirror.lezer.common.Tree
+import com.monkopedia.kodemirror.lezer.common.TreeFragment
+import com.monkopedia.kodemirror.lezer.common.parseMixed
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.CharCategory
 import com.monkopedia.kodemirror.state.DocPos
@@ -256,5 +266,118 @@ class LanguageDataTest {
             )
         ).state
         assertEquals("a {\n}", next.doc.toString())
+    }
+
+    // ── A nested language through a bracketed parseMixed mount ──
+    //
+    // Doc(0-20) > Element(0-20) > OpenTag(0-8) ScriptText(8-11) CloseTag(11-20), and ScriptText
+    // mounts an inner language: Script(8-11) > Var(8-9). The shape of lang-html's <script>.
+
+    private val outerData = defineLanguageFacet(mapOf("wordChars" to "-_"))
+    private val innerData = defineLanguageFacet(mapOf("wordChars" to "\$"))
+
+    private val outerTypes = listOf("Doc", "Element", "OpenTag", "ScriptText", "CloseTag")
+        .mapIndexed { i, name ->
+            NodeType.define(
+                NodeTypeSpec(
+                    name = name,
+                    id = i,
+                    top = i == 0,
+                    props = if (i == 0) listOf(languageDataProp to outerData) else emptyList()
+                )
+            )
+        }
+    private val innerTop = NodeType.define(
+        NodeTypeSpec(
+            name = "Script",
+            id = 0,
+            top = true,
+            props = listOf(
+                languageDataProp to innerData
+            )
+        )
+    )
+    private val innerVar = NodeType.define(NodeTypeSpec(name = "Var", id = 1))
+
+    private fun leaf(type: NodeType, length: Int) = Tree(type, emptyList(), emptyList(), length)
+
+    private fun finished(tree: Tree, length: Int) = object : PartialParse {
+        override val parsedPos: Int get() = length
+        override val stoppedAt: Int? get() = null
+        override fun stopAt(pos: Int) {}
+        override fun advance(): Tree = tree
+    }
+
+    private val innerParser = object : Parser() {
+        override fun createParse(
+            input: Input,
+            fragments: List<TreeFragment>,
+            ranges: List<TextRange>
+        ): PartialParse {
+            val length = ranges.last().to - ranges.first().from
+            return finished(Tree(innerTop, listOf(leaf(innerVar, 1)), listOf(0), length), length)
+        }
+    }
+
+    private fun outerLanguage(bracketed: Boolean) = Language(
+        object : Parser() {
+            override fun createParse(
+                input: Input,
+                fragments: List<TreeFragment>,
+                ranges: List<TextRange>
+            ): PartialParse {
+                val (doc, element, openTag, scriptText, closeTag) = outerTypes
+                val el = Tree(
+                    element,
+                    listOf(leaf(openTag, 8), leaf(scriptText, 3), leaf(closeTag, 9)),
+                    listOf(0, 8, 11),
+                    20
+                )
+                val base = finished(Tree(doc, listOf(el), listOf(0), 20), 20)
+                val nest = parseMixed { node, _ ->
+                    if (node.type ==
+                        scriptText
+                    ) {
+                        NestedParse(innerParser, bracketed = bracketed)
+                    } else {
+                        null
+                    }
+                }
+                return nest(base, input, fragments, ranges)
+            }
+        },
+        data = outerData
+    )
+
+    private fun wordCharsAround(bracketed: Boolean): List<List<String>> {
+        val st = EditorState.create(
+            EditorStateConfig(
+                doc = "<script>let</script>".asDoc(),
+                extensions = outerLanguage(bracketed).extension
+            )
+        )
+        return listOf(8 to -1, 8 to 1, 11 to -1, 11 to 1).map { (pos, side) ->
+            st.languageDataAt(LanguageDataKey.WORD_CHARS, DocPos(pos), side)
+        }
+    }
+
+    // Expected values: upstream topNodeAt's loop over the same tree with @lezer/common 1.5.3,
+    // /home/jmonk/km-health-20261015-npm/review-478-bracketed/probe.mjs. At 8/-1 the OpenTag
+    // sibling comes first, so the outer language applies there either way.
+
+    @Test
+    fun aBracketedMountIsEnteredAtItsEdges() {
+        // Upstream enters with IterMode.EnterBracketed, so a bracketed mount is also entered
+        // at its end from the outside (11/+1).
+        val outer = listOf("-_")
+        val inner = listOf("\$")
+        assertEquals(listOf(outer, inner, inner, inner), wordCharsAround(bracketed = true))
+    }
+
+    @Test
+    fun anUnbracketedMountIsEnteredOnlyFacingIntoIt() {
+        val outer = listOf("-_")
+        val inner = listOf("\$")
+        assertEquals(listOf(outer, inner, inner, outer), wordCharsAround(bracketed = false))
     }
 }

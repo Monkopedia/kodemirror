@@ -85,8 +85,9 @@ class HtmlLanguageDataTest {
     fun scriptContentUsesTheScriptsData() {
         // Inside the script body, on the side facing into it. npm also gives "$" at the outer
         // sides of both edges (8/-1 and 13/+1) by entering the mount with
-        // IterMode.EnterBracketed; that needs html's script mount marked bracketed (#474), so
-        // those two positions are left until it lands.
+        // IterMode.EnterBracketed; that needs html's script mount marked bracketed (#475), so
+        // those two positions are left until it lands. ENTER_BRACKETED itself is pinned by
+        // LanguageDataTest.aBracketedMountIsEnteredAtItsEdges.
         val st = EditorState.create(
             EditorStateConfig(doc = "<script>let a</script>".asDoc(), extensions = html().extension)
         )
