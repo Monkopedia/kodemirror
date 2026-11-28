@@ -24,7 +24,7 @@ import com.monkopedia.kodemirror.lezer.lr.ParserSpec
 val jsonParser: LRParser = LRParser.deserialize(
     ParserSpec(
         version = 14,
-        states = "\$bOVQPOOOOQO'#Cb'#CbOnQPO'#CeOvQPO'#ClOOQO'#Cr'#CrQOQPOO" +
+        states = "\$bOVAPOOOOQO'#Cb'#CbOnQPO'#CeOvQPO'#ClOOQO'#Cr'#CrQOQPOO" +
             "OOQO'#Cg'#CgO}QPO'#CfO!SQPO'#CtOOQO,59P,59PO![QPO,59PO!aQPO'#Cu" +
             "OOQO,59W,59WO!iQPO,59WOVQPO,59QOqQPO'#CmO!nQPO,59`OOQO1G.k1G.k" +
             "OVQPO'#CnO!vQPO,59aOOQO1G.r1G.rOOQO1G.l1G.lOOQO,59X,59XOOQO" +
