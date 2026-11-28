@@ -74,6 +74,12 @@ jobs:
         run: |
           python3 .github/scripts/test-check-async-test-shape.py
           python3 .github/scripts/check-async-test-shape.py
+      # The lang-* parser tables are transcribed from npm; a dropped or swapped character compiles
+      # and mostly runs. Offline: compares each table with the digest recorded from npm (#370).
+      - name: Check parser tables against upstream
+        run: |
+          python3 .github/scripts/test-parser-tables.py
+          python3 .github/scripts/parser_tables.py check
       # Memory samples for runs that finish (#423); a lost runner uploads nothing, not even its
       # job log, so this cannot explain a loss, only how close a passing run came to one.
       - name: Start memory sampler
