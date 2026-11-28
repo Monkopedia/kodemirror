@@ -86,7 +86,7 @@ class LintPluginTest {
 
     private fun dump(view: EditorSession): String {
         val parts = mutableListOf<String>()
-        forEachDiagnostic(view.state) { parts.add("${it.message}@${it.from.value}-${it.to.value}") }
+        forEachDiagnostic(view.state) { d, from, to -> parts.add("${d.message}@${from.value}-${to.value}") }
         return "count=${diagnosticCount(view.state)} [${parts.joinToString(",")}]"
     }
 

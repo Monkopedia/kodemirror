@@ -196,9 +196,9 @@ class LSPPluginTest {
         assertEquals(1, diagnosticCount(session.state))
         val collected = mutableListOf<String>()
         var severity: Severity? = null
-        forEachDiagnostic(session.state) {
-            collected.add(it.message)
-            severity = it.severity
+        forEachDiagnostic(session.state) { diagnostic, _, _ ->
+            collected.add(diagnostic.message)
+            severity = diagnostic.severity
         }
         assertEquals(listOf("unexpected token"), collected)
         assertEquals(Severity.ERROR, severity)

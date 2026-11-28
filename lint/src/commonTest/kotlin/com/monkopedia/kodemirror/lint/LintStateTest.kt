@@ -53,7 +53,7 @@ class LintStateTest {
 
     private fun collectDiags(state: EditorState): List<Diagnostic> {
         val result = mutableListOf<Diagnostic>()
-        forEachDiagnostic(state) { result.add(it) }
+        forEachDiagnostic(state) { d, from, to -> result.add(d.copy(from = from, to = to)) }
         return result
     }
 
@@ -131,7 +131,9 @@ class LintStateTest {
             Diagnostic(DocPos(3), DocPos(3), Severity.INFO, "point2")
         )
         val updated = setDiags(state, diags)
-        assertEquals(2, diagnosticCount(updated))
+        assertEquals(listOf("point1", "point2"), collectDiags(updated).map { it.message })
+        // Both share one piece, and upstream's diagnosticCount counts pieces (#428).
+        assertEquals(1, diagnosticCount(updated))
     }
 
     @Test
