@@ -364,6 +364,13 @@ private class HighlightBuilder(
         if (to > at && cls.isNotEmpty()) span(at, to, cls)
     }
 
+    /**
+     * Upstream's `highlightRange` recurses once per tree level. That leaves too little margin on
+     * small thread stacks (512 KB overflows at the ~2,800 levels `@lezer/lr`'s stack-depth cut
+     * allows), so the levels being walked are kept on lists instead (#535): each holds one
+     * upstream call's `cls`, inherited class and highlighters, and the spans are started in the
+     * same order.
+     */
     fun highlightRange(
         cursor: TreeCursor,
         from: Int,
@@ -371,10 +378,62 @@ private class HighlightBuilder(
         inheritedClass: String,
         highlighters: List<Highlighter>
     ) {
-        val start = cursor.from
-        val end = cursor.to
-        if (start >= to || end <= from) return
+        if (cursor.from >= to || cursor.to <= from) return
+        if (!enter(cursor, from, inheritedClass, highlighters)) return
+        // The innermost level's class and what its children inherit, then the enclosing levels'.
+        var cls = enteredCls
+        var inherited = enteredInherited
+        var levelHighlighters = enteredHighlighters
+        val outerCls = ArrayList<String>()
+        val outerInherited = ArrayList<String>()
+        val outerHighlighters = ArrayList<List<Highlighter>>()
+        while (true) {
+            // The cursor is on a child of the innermost level.
+            var advance = true
+            if (cursor.to <= from) {
+                // Before the range: skip it.
+            } else if (cursor.from >= to) {
+                advance = false
+            } else if (enter(cursor, from, inherited, levelHighlighters)) {
+                outerCls.add(cls)
+                outerInherited.add(inherited)
+                outerHighlighters.add(levelHighlighters)
+                cls = enteredCls
+                inherited = enteredInherited
+                levelHighlighters = enteredHighlighters
+                continue
+            } else {
+                startSpan(minOf(to, cursor.to), cls)
+            }
+            if (advance && cursor.nextSibling()) continue
+            // This level is done: back out to the first enclosing level with a next sibling.
+            while (true) {
+                cursor.parent()
+                if (outerCls.isEmpty()) return
+                cls = outerCls.removeAt(outerCls.lastIndex)
+                inherited = outerInherited.removeAt(outerInherited.lastIndex)
+                levelHighlighters = outerHighlighters.removeAt(outerHighlighters.lastIndex)
+                startSpan(minOf(to, cursor.to), cls)
+                if (cursor.nextSibling()) break
+            }
+        }
+    }
 
+    // What [enter] found for the node it entered.
+    private var enteredCls = ""
+    private var enteredInherited = ""
+    private var enteredHighlighters: List<Highlighter> = emptyList()
+
+    /**
+     * Styles the node at [cursor]. When it has children to walk, moves to the first one, records
+     * its class, inherited class and highlighters in the `entered` fields, and returns true.
+     */
+    private fun enter(
+        cursor: TreeCursor,
+        from: Int,
+        inheritedClass: String,
+        highlighters: List<Highlighter>
+    ): Boolean {
         var activeHighlighters = highlighters
         if (cursor.type.isTop) {
             activeHighlighters = this.highlighters.filter { h ->
@@ -393,17 +452,11 @@ private class HighlightBuilder(
             }
         }
 
-        startSpan(maxOf(from, start), cls)
-        if (rule.opaque) return
-
-        if (cursor.firstChild()) {
-            do {
-                if (cursor.to <= from) continue
-                if (cursor.from >= to) break
-                highlightRange(cursor, from, to, currentInherited, activeHighlighters)
-                startSpan(minOf(to, cursor.to), cls)
-            } while (cursor.nextSibling())
-            cursor.parent()
-        }
+        startSpan(maxOf(from, cursor.from), cls)
+        if (rule.opaque || !cursor.firstChild()) return false
+        enteredCls = cls
+        enteredInherited = currentInherited
+        enteredHighlighters = activeHighlighters
+        return true
     }
 }

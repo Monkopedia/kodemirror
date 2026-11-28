@@ -1244,42 +1244,47 @@ private fun hasChild(tree: Tree): Boolean = tree.children.any { ch ->
         (ch is Tree && (!ch.type.isAnonymous || hasChild(ch)))
 }
 
+/**
+ * Writes [tree] the way the port's `toString` always has, without recursing per tree level, so
+ * that printing a tree as deep as `@lezer/lr` allows cannot overflow a small thread stack (#535).
+ * [work] holds what is still to be written, last first: trees, buffers, and punctuation.
+ */
 private fun appendTreeString(tree: Tree, sb: StringBuilder) {
-    if (tree.type != NodeType.none) {
-        sb.append(tree.type.name)
-    }
-    val allVisibleChildren = mutableListOf<Pair<Int, Any>>()
-    collectVisibleChildren(tree, 0, allVisibleChildren)
-    if (allVisibleChildren.isNotEmpty()) {
-        if (tree.type != NodeType.none) sb.append("(")
-        var first = true
-        for ((_, child) in allVisibleChildren) {
-            if (!first) sb.append(",")
-            first = false
-            when (child) {
-                is Tree -> appendTreeString(child, sb)
-                is TreeBuffer -> sb.append(child.toString())
+    val work = mutableListOf<Any>(tree)
+    while (work.isNotEmpty()) {
+        when (val item = work.removeAt(work.lastIndex)) {
+            is String -> sb.append(item)
+            is TreeBuffer -> sb.append(item.toString())
+            is Tree -> {
+                val named = item.type != NodeType.none
+                if (named) sb.append(item.type.name)
+                val children = visibleChildren(item)
+                if (children.isEmpty()) continue
+                if (named) work.add(")")
+                for (i in children.indices.reversed()) {
+                    work.add(children[i])
+                    if (i > 0) work.add(",")
+                }
+                if (named) work.add("(")
             }
         }
-        if (tree.type != NodeType.none) sb.append(")")
     }
 }
 
-private fun collectVisibleChildren(tree: Tree, basePos: Int, result: MutableList<Pair<Int, Any>>) {
-    for (i in tree.children.indices) {
-        val child = tree.children[i]
-        val childPos = basePos + tree.positions[i]
-        when (child) {
-            is Tree -> {
-                if (child.type == NodeType.none) {
-                    collectVisibleChildren(child, childPos, result)
-                } else {
-                    result.add(childPos to child)
-                }
-            }
-            is TreeBuffer -> result.add(childPos to child)
+/** [tree]'s children, with those of nested [NodeType.none] trees in their place. */
+private fun visibleChildren(tree: Tree): List<Any> {
+    val result = mutableListOf<Any>()
+    // Children still to visit, last first.
+    val pending = tree.children.asReversed().toMutableList()
+    while (pending.isNotEmpty()) {
+        val child = pending.removeAt(pending.lastIndex)
+        if (child is Tree && child.type == NodeType.none) {
+            pending.addAll(child.children.asReversed())
+        } else if (child is Tree || child is TreeBuffer) {
+            result.add(child)
         }
     }
+    return result
 }
 
 // ---- resolveNode helper (handles overlay-mounted trees) ----
