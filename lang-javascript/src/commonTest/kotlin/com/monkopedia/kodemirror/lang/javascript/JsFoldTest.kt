@@ -25,6 +25,7 @@ import com.monkopedia.kodemirror.language.foldCode
 import com.monkopedia.kodemirror.language.foldEffect
 import com.monkopedia.kodemirror.language.foldable
 import com.monkopedia.kodemirror.language.foldedRanges
+import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentRange
 import com.monkopedia.kodemirror.language.indentUnit
 import com.monkopedia.kodemirror.language.matchBrackets
@@ -39,6 +40,7 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
+import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.allowMultipleSelections
@@ -225,6 +227,24 @@ class JsFoldTest {
     @Test
     fun indentRangeAlignsToReindentedBracketLine() {
         assertEquals("if (a) {\n  f(b,\n    c)\n}", reindentAll("if (a) {\nf(b,\nc)\n}"))
+    }
+
+    private fun lineIndents(doc: String): List<Int?> {
+        val s = state(doc)
+        return (1..s.doc.lines).map { getIndentation(s, s.doc.line(LineNumber(it)).from) }
+    }
+
+    /**
+     * On an empty last line, indentation starts from the innermost unfinished node before the
+     * position, which upstream splices in front of `resolveStack` (#471). npm 6.12.2
+     * (`/home/jmonk/km-040/langcore-npm/probe471b.mjs`).
+     */
+    @Test
+    fun indentsInsideUnfinishedNodesAtTheEndOfTheDocument() {
+        assertEquals(listOf<Int?>(0, 2), lineIndents("if (a) {\n"))
+        assertEquals(listOf<Int?>(0, 4), lineIndents("foo(a,\n"))
+        assertEquals(listOf<Int?>(0, 2, 4), lineIndents("function f() {\n  let x = [\n"))
+        assertEquals(listOf<Int?>(0, 2, 2, 4), lineIndents("x = {\n  a: 1,\n  b: (\n"))
     }
 
     @Test

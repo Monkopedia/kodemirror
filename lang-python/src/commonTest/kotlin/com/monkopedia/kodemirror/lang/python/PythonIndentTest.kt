@@ -288,4 +288,22 @@ def process(
     return -result
 """
     )
+
+    /**
+     * On an empty last line, indentation starts from the innermost unfinished node before the
+     * position (upstream `syntaxIndentation`'s `enterUnfinishedNodesBefore` splice, #471). npm
+     * @codemirror/language 6.12.2 + lang-python: `"def f(a,\n"` gives `[0, 6]`, and a simulated
+     * break at the end of line 2 gives 6 (`/home/jmonk/km-040/langcore-npm/probe471b.mjs`).
+     */
+    @Test
+    fun unfinishedNodeAtTheEndOfTheDocument() {
+        val state = EditorState.create(
+            EditorStateConfig(
+                doc = "def f(a,\n".asDoc(),
+                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of(2)))
+            )
+        )
+        assertEquals(6, getIndentation(state, DocPos(9)))
+        assertEquals(6, getIndentation(state, DocPos(9), simulateBreak = DocPos(9)))
+    }
 }
