@@ -791,4 +791,29 @@ class VimMultiSelectTest {
         main = 0,
         mode = "normal"
     )
+
+    // #530: Replace mode + `imap jk`, per cursor.
+    @Test
+    fun replace_imap_jk_2() = check(
+        threeLines,
+        listOf(2, 10),
+        listOf("R", "j", "k"),
+        doc = "foo bar\nbaz qux\nzed wix",
+        sel = "2,10",
+        main = 0,
+        mode = "normal",
+        setup = { Vim.map("jk", "<Esc>", "insert") }
+    )
+
+    @Test
+    fun replace_imap_a_jk_2() = check(
+        threeLines,
+        listOf(2, 10),
+        listOf("R", "a", "j", "k"),
+        doc = "foa bar\nbaa qux\nzed wix",
+        sel = "3,11",
+        main = 0,
+        mode = "normal",
+        setup = { Vim.map("jk", "<Esc>", "insert") }
+    )
 }

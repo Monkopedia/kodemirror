@@ -195,6 +195,56 @@ class VimMappingTest {
         assertFalse(h.vim.insertMode)
     }
 
+    // Replace mode + insert-mode mapping (#530). Values from @replit/codemirror-vim 6.4.0 in
+    // jsdom: completing the mapping restores the characters its keys overwrote.
+    @Test
+    fun replace_imap_jk_restores_overwritten_char() =
+        testVim(value = "foo bar\nbaz qux\nzed wix", cursor = LinePos(0, 2)) { h ->
+            Vim.map("jk", "<Esc>", "insert")
+            h.doKeys("R", "j", "k")
+            assertEquals("foo bar\nbaz qux\nzed wix", h.cm.getValue())
+            assertFalse(h.vim.insertMode)
+            h.assertCursorAt(0, 2)
+        }
+
+    @Test
+    fun replace_imap_a_jk_restores_overwritten_char() =
+        testVim(value = "foo bar\nbaz qux\nzed wix", cursor = LinePos(0, 2)) { h ->
+            Vim.map("jk", "<Esc>", "insert")
+            h.doKeys("R", "a", "j", "k")
+            assertEquals("foa bar\nbaz qux\nzed wix", h.cm.getValue())
+            assertFalse(h.vim.insertMode)
+            h.assertCursorAt(0, 3)
+        }
+
+    @Test
+    fun replace_imap_partial_then_other_key() =
+        testVim(value = "foo bar\nbaz qux\nzed wix", cursor = LinePos(0, 2)) { h ->
+            Vim.map("jk", "<Esc>", "insert")
+            h.doKeys("R", "j", "x", "<Esc>")
+            assertEquals("fojxbar\nbaz qux\nzed wix", h.cm.getValue())
+            assertFalse(h.vim.insertMode)
+            h.assertCursorAt(0, 3)
+        }
+
+    @Test
+    fun replace_imap_jk_last_char() = testVim(value = "ab\ncd", cursor = LinePos(0, 1)) { h ->
+        Vim.map("jk", "<Esc>", "insert")
+        h.doKeys("R", "j", "k")
+        assertEquals("ab\ncd", h.cm.getValue())
+        assertFalse(h.vim.insertMode)
+        h.assertCursorAt(0, 1)
+    }
+
+    @Test
+    fun replace_imap_jk_past_line_end() = testVim(value = "ab\ncd", cursor = LinePos(0, 1)) { h ->
+        Vim.map("jk", "<Esc>", "insert")
+        h.doKeys("R", "x", "y", "j", "k")
+        assertEquals("axy\ncd", h.cm.getValue())
+        assertFalse(h.vim.insertMode)
+        h.assertCursorAt(0, 2)
+    }
+
     @Test
     fun ex_imap_jj_escape() = testVim(value = "1234\n5678\nabcdefg") { h ->
         // Map 'jj' to Escape in insert mode

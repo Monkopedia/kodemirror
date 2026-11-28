@@ -435,7 +435,12 @@ object Vim : VimApiInterface {
                         for (i in selections.indices) {
                             val from = cursorMin(selections[i].anchor, selections[i].head)
                             val to = cursorMax(selections[i].anchor, selections[i].head)
-                            val text = cm.getRange(from, to)
+                            // In Replace mode the key will overwrite the next character, so
+                            // record that character too, for restoring if a mapping completes.
+                            val text = cm.getRange(
+                                from,
+                                if (vim.overwrite) offsetCursor(to, 0, 1) else to
+                            )
                             while (cq.removed.size <= i) cq.removed.add("")
                             cq.removed[i] = (cq.removed[i]) + text
                         }
