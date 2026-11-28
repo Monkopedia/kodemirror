@@ -278,6 +278,27 @@ class LintStateMappingTest {
     }
 
     @Test
+    fun equalButDistinctDiagnosticsAreBothReported() {
+        // Upstream tracks pending diagnostics by identity (`indexOf`), not by value.
+        assertEquals(
+            "count=1 [m0@1-4,m0@1-4]" to "count=1 [m0@3-6,m0@3-6]",
+            run("\n\nb ", listOf(d(1, 4, "m0"), d(1, 4, "m0")), insert(0, "yy"))
+        )
+    }
+
+    @Test
+    fun aDiagnosticStartsAtItsFirstPiece() {
+        assertEquals(
+            "count=3 [m1@2-2,m0@0-4]" to "count=3 [m1@2-2,m0@0-5]",
+            run(
+                "\n\nba",
+                listOf(d(0, 4, "m0"), Diagnostic(DocPos(2), DocPos(2), Severity.WARNING, "m1")),
+                insert(2, "\n")
+            )
+        )
+    }
+
+    @Test
     fun callbackGetsTheDiagnosticAsSetWithItsMappedRange() {
         val set = EditorState.create(
             EditorStateConfig(doc = "hello world".asDoc(), extensions = lintState)
