@@ -35,6 +35,7 @@ import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.ViewUpdate
 import com.monkopedia.lsp.BooleanOr
 import com.monkopedia.lsp.CompletionItem
 import com.monkopedia.lsp.CompletionList
@@ -90,6 +91,9 @@ class ServerPositionMappingTest {
     private var completionItems: List<CompletionItem> = emptyList()
     private var renameEdit = WorkspaceEdit()
 
+    /** What find-references answers, or just [target] when null. */
+    private var references: List<Location>? = null
+
     /** Each completion request, in order, waits on the next of these, if any. */
     private val completionGates = ArrayDeque<CompletableDeferred<Unit>>()
 
@@ -115,7 +119,7 @@ class ServerPositionMappingTest {
 
             override suspend fun textDocumentReferences(params: ReferenceParams): List<Location> {
                 gate.pass()
-                return listOf(target)
+                return references ?: listOf(target)
             }
 
             override suspend fun textDocumentRename(params: RenameParams): WorkspaceEdit {
@@ -528,6 +532,90 @@ class ServerPositionMappingTest {
         }
 
         assertEquals(4, other.state.selection.main.head.value)
+    }
+
+    // --- releasing the request's mappings ---
+
+    /** How many request mappings are still tracking edits to the file at [uri]. */
+    private fun LSPClient.liveMappings(uri: String = URI) = workspace.getFile(uri)!!.liveMappings
+
+    /** Dispatch [spec] and pass its update to [plugin], as the editor's plugin host does. */
+    private fun EditorSession.update(plugin: ReferencePanelLifecycle, spec: TransactionSpec) {
+        val tr = state.update(spec)
+        dispatchTransaction(tr)
+        plugin.update(ViewUpdate(this, state, listOf(tr)))
+    }
+
+    /** A session whose reference panel is open on a request that saw both files. */
+    private fun openPanel(client: LSPClient): EditorSession {
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+        assertEquals(1, client.liveMappings(URI))
+        assertEquals(1, client.liveMappings(OTHER_URI))
+        return session
+    }
+
+    @Test
+    fun closingTheReferencePanelReleasesItsMappings() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        val plugin = ReferencePanelLifecycle(session)
+        session.update(plugin, TransactionSpec(effects = listOf(setReferencePanel.of(null))))
+
+        assertEquals(0, client.liveMappings(URI))
+        assertEquals(0, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun replacingTheReferencePanelReleasesTheOldMappingsOnly() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        val plugin = ReferencePanelLifecycle(session)
+        val next =
+            ReferencePanelState(
+                listOf(ReferenceLocation(URI, target.range)),
+                RequestFiles(client.workspace)
+            )
+        session.update(plugin, TransactionSpec(effects = listOf(setReferencePanel.of(next))))
+
+        // Only the new panel's.
+        assertEquals(1, client.liveMappings(URI))
+        assertEquals(1, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun destroyingTheEditorReleasesTheOpenPanelsMappings() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        ReferencePanelLifecycle(session).destroy()
+
+        assertEquals(0, client.liveMappings(URI))
+        assertEquals(0, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun findReferencesWithNoResultsReleasesItsMappings() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        references = emptyList()
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+
+        assertEquals(null, session.state.field(referencePanel))
+        assertEquals(0, client.liveMappings())
+    }
+
+    @Test
+    fun aDefinitionJumpReleasesItsMappingsOnceItHasMoved() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        session.cursorOnUse()
+        duringRequest(client, { jumpToDefinition(session) }) {}
+
+        assertEquals(4, session.state.selection.main.head.value)
+        assertEquals(0, client.liveMappings())
     }
 
     // --- rename ---

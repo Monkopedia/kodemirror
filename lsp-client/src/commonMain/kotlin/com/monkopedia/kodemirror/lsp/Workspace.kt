@@ -77,6 +77,10 @@ class WorkspaceFile internal constructor(
     /** Live mappings handed out for in-flight requests against this file. */
     private val mappings = mutableListOf<WorkspaceMapping>()
 
+    /** How many mappings are still tracking this file's edits. */
+    internal val liveMappings: Int
+        get() = mappings.size
+
     /** Get the current document text, or null if no session is attached. */
     fun getText(): String? = session?.state?.doc?.toString()
 

@@ -332,7 +332,7 @@ val findReferencesKeymap: List<KeyBinding> = listOf(
  * Releases a reference panel's [RequestFiles] once the panel is closed or replaced,
  * or the editor goes away, as upstream destroys a panel's mapping with the panel.
  */
-private class ReferencePanelLifecycle(private val session: EditorSession) : PluginValue {
+internal class ReferencePanelLifecycle(private val session: EditorSession) : PluginValue {
     override fun update(update: ViewUpdate) {
         val before = update.startState.field(referencePanel, require = false)?.requestFiles
         val after = update.state.field(referencePanel, require = false)?.requestFiles
