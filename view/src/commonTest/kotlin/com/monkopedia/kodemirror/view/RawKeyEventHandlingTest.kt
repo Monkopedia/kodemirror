@@ -22,6 +22,7 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -66,21 +67,63 @@ class RawKeyEventHandlingTest {
 
     @Test
     fun shiftedLetterReachesItsShiftBinding() {
-        // Named "Shift-a", as the Compose key path and CodeMirror name it; the raw path used to
-        // build "Shift-A", which no binding spells, and typed an "A" instead (#234). A browser
-        // reports e.key "A" for Shift+a, Playwright reports "a".
+        // Named as @codemirror/view 6.39.16 `runHandlers` names it: "A" first, then "Shift-A",
+        // never "Shift-a" (#234). A browser reports e.key "A" for Shift+a, Playwright reports "a".
         for (key in listOf("A", "a")) {
-            var ran = false
+            for (name in listOf("A", "Shift-A")) {
+                var ran = false
+                val session = sessionWith(
+                    KeyBinding(key = name, run = {
+                        ran = true
+                        true
+                    })
+                )
+                assertTrue(handleRawKeyEvent(session, key, false, false, false, shift = true))
+                assertTrue(ran, "Shift+$key should run the $name binding")
+                assertEquals("hello", session.state.doc.toString(), "and insert nothing")
+            }
+            var lowerRan = false
             val session = sessionWith(
                 KeyBinding(key = "Shift-a", run = {
-                    ran = true
+                    lowerRan = true
                     true
                 })
             )
             assertTrue(handleRawKeyEvent(session, key, false, false, false, shift = true))
-            assertTrue(ran, "Shift+$key should run the Shift-a binding")
-            assertTrue(session.state.doc.toString() == "hello", "and insert nothing")
+            assertFalse(lowerRan, "Shift+$key must not reach Shift-a, as upstream's never does")
+            assertEquals("Ahello", session.state.doc.toString(), "an unbound Shift+$key types A")
         }
+    }
+
+    /** Whether [key] with the given modifiers runs a lone [binding] on [os]. */
+    private fun modFires(
+        os: String,
+        binding: String,
+        key: String,
+        ctrl: Boolean = false,
+        alt: Boolean = false,
+        meta: Boolean = false
+    ): Boolean = withOs(os) {
+        var ran = false
+        val session = sessionWith(
+            KeyBinding(key = binding, run = {
+                ran = true
+                true
+            })
+        )
+        handleRawKeyEvent(session, key, ctrl, alt, meta, shift = false)
+        ran
+    }
+
+    @Test
+    fun modResolvesToMetaOnMacAndCtrlElsewhere() {
+        // Expected values from @codemirror/view 6.39.16 runScopeHandlers, Mac and Linux.
+        assertTrue(modFires("Mac", "Mod-s", "s", meta = true), "Meta+s is Mod-s on Mac")
+        assertFalse(modFires("Linux", "Mod-s", "s", meta = true), "Meta+s is not Mod-s on Linux")
+        assertTrue(modFires("Linux", "Mod-s", "s", ctrl = true), "Ctrl+s is Mod-s on Linux")
+        assertFalse(modFires("Mac", "Mod-s", "s", ctrl = true), "Ctrl+s is not Mod-s on Mac")
+        assertTrue(modFires("Mac", "Mod-Alt-x", "x", alt = true, meta = true))
+        assertFalse(modFires("Linux", "Mod-Alt-x", "x", alt = true, meta = true))
     }
 
     @Test

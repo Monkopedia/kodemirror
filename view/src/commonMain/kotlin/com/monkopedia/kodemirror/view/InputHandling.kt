@@ -245,8 +245,21 @@ internal var currentOs: String = platformOsName()
  */
 internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
-    val name = keyEventToName(event)
     val isShift = event.isShiftPressed
+    val plainShiftChar = if (
+        isShift &&
+        !event.isCtrlPressed &&
+        !event.isAltPressed &&
+        !event.isMetaPressed &&
+        !isSpecialKey(event.key)
+    ) {
+        keyEventLayoutKey(event)?.takeIf { it.length == 1 && it != " " }
+    } else {
+        null
+    }
+    // A character typed with Shift alone is named as typed, without Shift ("A"), with "Shift-A"
+    // as the second name; see [runKeyBindings].
+    val name = plainShiftChar ?: keyEventToName(event)
 
     // Build the name without Shift for shift-variant matching
     val nameWithoutShift = if (isShift) {
@@ -286,7 +299,14 @@ internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
         null
     }
 
-    return runKeyBindings(view, name, nameWithoutShift, physicalKeyName, isShift) { binding ->
+    return runKeyBindings(
+        view,
+        name,
+        nameWithoutShift,
+        physicalKeyName,
+        isShift,
+        shiftedCharName = plainShiftChar?.let { "Shift-$it" }
+    ) { binding ->
         binding.any?.invoke(view, event) ?: false
     }
 }
@@ -307,6 +327,12 @@ internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
  * @param physicalKeyName Optional fallback name built from the *unshifted*
  *   base character (e.g. `"Ctrl-Shift-\"` for a `Ctrl-Shift-|` event).
  * @param isShift Whether Shift is held.
+ * @param shiftedCharName For a character typed with Shift and no other modifier, its name with
+ *   `Shift-` (`"Shift-A"`), tried against every binding once [name] (`"A"`) matched none.
+ *   This is `@codemirror/view`'s `runHandlers`: a character key is named first without `Shift-`
+ *   and then with it, as typed, so Shift+A reaches `A` and then `Shift-A`, and never `Shift-a`.
+ *   It lower-cases a letter only through `base[keyCode]`, when Ctrl, Alt or Meta is also held
+ *   (`Ctrl-Shift-k`), which is how both callers name those keys.
  * @param runAny Runs a binding's catch-all handler for this key: [KeyBinding.any]
  *   with the Compose event, or [KeyBinding.anyRaw] with the raw key. Called for
  *   bindings with no key, and for keyed bindings whose key matches [name].
@@ -318,6 +344,7 @@ internal fun runKeyBindings(
     nameWithoutShift: String?,
     physicalKeyName: String?,
     isShift: Boolean,
+    shiftedCharName: String? = null,
     runAny: (KeyBinding) -> Boolean = { false }
 ): Boolean {
     // Reverse so later extensions (higher precedence) are checked first,
@@ -358,6 +385,13 @@ internal fun runKeyBindings(
 
         // Any handler: called for every key event matching the base key
         if (bindingKey == name && runAny(binding)) return true
+    }
+    if (shiftedCharName != null) {
+        for (binding in bindings) {
+            if (resolveBindingKey(binding) != shiftedCharName) continue
+            if (binding.run?.invoke(view) == true) return true
+            if (runAny(binding)) return true
+        }
     }
     return false
 }
@@ -437,15 +471,28 @@ internal fun handleRawKeyEvent(
         key
     }
 
-    // Build the full key name with modifiers (e.g., "Ctrl-Shift-\"). A letter
-    // is named in lower case after Shift-, as handleKeyEvent names it and as
-    // CodeMirror's bindings spell it ("Shift-a"); "Shift-A" matched nothing (#234).
-    val fullName = buildString {
-        if (alt) append("Alt-")
-        if (ctrl) append("Ctrl-")
-        if (meta) append("Meta-")
-        if (shift) append("Shift-")
-        append(if (normalizedKey.length == 1) normalizedKey.lowercase() else normalizedKey)
+    // A character typed with Shift alone is named as typed ("A", "?"), with "Shift-A" as the
+    // second name, as handleKeyEvent names it; see [runKeyBindings].
+    val plainShiftChar = shift &&
+        !ctrl &&
+        !alt &&
+        !meta &&
+        normalizedKey.length == 1 &&
+        normalizedKey != " "
+
+    // Build the full key name with modifiers (e.g., "Ctrl-Shift-\"). With Ctrl, Alt or Meta
+    // held, a letter is named in lower case after Shift- ("Ctrl-Shift-k"), as handleKeyEvent
+    // names it and as upstream's base[keyCode] lookup does (#234).
+    val fullName = if (plainShiftChar) {
+        normalizedKey
+    } else {
+        buildString {
+            if (alt) append("Alt-")
+            if (ctrl) append("Ctrl-")
+            if (meta) append("Meta-")
+            if (shift) append("Shift-")
+            append(if (normalizedKey.length == 1) normalizedKey.lowercase() else normalizedKey)
+        }
     }
 
     // Also build a physical-key fallback name for shifted symbols with
@@ -485,7 +532,14 @@ internal fun handleRawKeyEvent(
         null
     }
 
-    val handled = runKeyBindings(view, fullName, nameWithoutShift, physicalName, shift) {
+    val handled = runKeyBindings(
+        view,
+        fullName,
+        nameWithoutShift,
+        physicalName,
+        shift,
+        shiftedCharName = if (plainShiftChar) "Shift-$normalizedKey" else null
+    ) {
         it.anyRaw?.invoke(view, normalizedKey, ctrl, alt, meta, shift) ?: false
     }
     if (handled) return true
