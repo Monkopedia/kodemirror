@@ -24,8 +24,8 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.SelectionSpec
-import com.monkopedia.kodemirror.state.allowMultipleSelections
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.allowMultipleSelections
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import kotlin.test.Test
@@ -148,12 +148,22 @@ class SnippetTest {
             "012plain3456789 3",
             apply("plain", "0123456789", 3).let { "${it.state.doc} ${it.selString()}" }
         )
-        assertEquals("  abplain 4", apply("plain", "  ab", 4).let { "${it.state.doc} ${it.selString()}" })
+        assertEquals(
+            "  abplain 4",
+            apply("plain", "  ab", 4).let {
+                "${it.state.doc} ${it.selString()}"
+            }
+        )
     }
 
     @Test
     fun withoutFieldsAReplacedRangeLeavesTheCursorAfterTheText() {
-        assertEquals("xplainz 6", apply("plain", "xyz", 1, 2).let { "${it.state.doc} ${it.selString()}" })
+        assertEquals(
+            "xplainz 6",
+            apply("plain", "xyz", 1, 2).let {
+                "${it.state.doc} ${it.selString()}"
+            }
+        )
     }
 
     @Test
@@ -164,7 +174,10 @@ class SnippetTest {
                     doc = "ab cd".asDoc(),
                     selection = SelectionSpec.EditorSelectionSpec(
                         EditorSelection.create(
-                            listOf(EditorSelection.cursor(DocPos(2)), EditorSelection.cursor(DocPos(5)))
+                            listOf(
+                                EditorSelection.cursor(DocPos(2)),
+                                EditorSelection.cursor(DocPos(5))
+                            )
                         )
                     ),
                     extensions = ExtensionList(listOf(allowMultipleSelections.of(true), snippets()))
