@@ -95,7 +95,9 @@ private fun config(state: EditorState, pos: DocPos): BracketConfig {
         ?.map { it to closing(codePointAt(it, 0)) }
         ?: defaultBrackets.pairs()
     val prefixes = (data["stringPrefixes"] as? List<*>)?.filterIsInstance<String>().orEmpty()
-    return BracketConfig(brackets, data["before"] as? String ?: defaultBrackets.before, prefixes)
+    // Upstream's `conf.before || defaults.before`: an empty string falls back too.
+    val before = (data["before"] as? String)?.ifEmpty { null } ?: defaultBrackets.before
+    return BracketConfig(brackets, before, prefixes)
 }
 
 private fun CloseBracketsConfig.pairs(): List<Pair<String, String>> =
