@@ -51,7 +51,6 @@ final enum class com.monkopedia.kodemirror.state/TouchesResult : kotlin/Enum<com
     final val entries // com.monkopedia.kodemirror.state/TouchesResult.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<com.monkopedia.kodemirror.state/TouchesResult> // com.monkopedia.kodemirror.state/TouchesResult.entries.<get-entries>|<get-entries>#static(){}[0]
 
-    final fun toBoolean(): kotlin/Boolean // com.monkopedia.kodemirror.state/TouchesResult.toBoolean|toBoolean(){}[0]
     final fun valueOf(kotlin/String): com.monkopedia.kodemirror.state/TouchesResult // com.monkopedia.kodemirror.state/TouchesResult.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<com.monkopedia.kodemirror.state/TouchesResult> // com.monkopedia.kodemirror.state/TouchesResult.values|values#static(){}[0]
 }
