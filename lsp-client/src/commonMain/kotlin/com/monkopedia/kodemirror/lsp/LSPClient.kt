@@ -196,8 +196,14 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
 
     /**
      * Send the changes queued up to [ticket], from [takeChanges], in the order
-     * they were taken. Later changes are left for a later sync, so they don't
-     * reach the server before the request this one precedes.
+     * they were taken. Changes taken later are left for their own sync, so this
+     * one doesn't send them ahead of the request it precedes.
+     *
+     * **Deviation from upstream:** upstream's `sync()` and `request()` queue their
+     * messages in one synchronous step, so a request always reaches the transport
+     * before any later `didChange`. Here the request is a separate suspend call
+     * made after the lock is released, so a sync waiting for the lock can still
+     * send its `didChange` before it, and the response then moves twice (#526).
      */
     internal suspend fun sendChanges(ticket: Long): Unit = syncMutex.withLock {
         while (sentChanges < ticket) {

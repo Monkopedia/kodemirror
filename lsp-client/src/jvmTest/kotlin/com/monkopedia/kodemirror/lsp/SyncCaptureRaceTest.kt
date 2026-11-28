@@ -46,10 +46,17 @@ import com.monkopedia.lsp.HoverContents
 import com.monkopedia.lsp.HoverParams
 import com.monkopedia.lsp.LanguageServer
 import com.monkopedia.lsp.Location
+import com.monkopedia.lsp.Position
 import com.monkopedia.lsp.Range
 import com.monkopedia.lsp.ReferenceParams
 import com.monkopedia.lsp.RenameParams
 import com.monkopedia.lsp.ServerCapabilities
+import com.monkopedia.lsp.SignatureHelp
+import com.monkopedia.lsp.SignatureHelpContext
+import com.monkopedia.lsp.SignatureHelpOptions
+import com.monkopedia.lsp.SignatureHelpParams
+import com.monkopedia.lsp.SignatureHelpTriggerKind
+import com.monkopedia.lsp.SignatureInformation
 import com.monkopedia.lsp.SingleOrArray
 import com.monkopedia.lsp.TextDocumentCompletionResult
 import com.monkopedia.lsp.TextDocumentContentChangeEventRange
@@ -61,6 +68,7 @@ import com.monkopedia.lsp.markdown
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -84,6 +92,9 @@ import kotlinx.coroutines.withTimeout
 class SyncCaptureRaceTest {
     /** The text the server has been sent, which it answers against. */
     private var serverDoc: Text = Text.empty
+
+    /** Where the last signature help request asked. */
+    private var signaturePosition: Position? = null
 
     /** Holds the first `didChange` until released, so the sync lock stays taken. */
     private val heldChange = CompletableDeferred<Unit>()
@@ -111,7 +122,8 @@ class SyncCaptureRaceTest {
                 referencesProvider = BooleanOr.BooleanValue(true),
                 renameProvider = BooleanOr.BooleanValue(true),
                 hoverProvider = BooleanOr.BooleanValue(true),
-                completionProvider = CompletionOptions()
+                completionProvider = CompletionOptions(),
+                signatureHelpProvider = SignatureHelpOptions()
             )
         )
         val server = object : LanguageServer by fixture.server {
@@ -148,6 +160,13 @@ class SyncCaptureRaceTest {
 
             override suspend fun textDocumentReferences(params: ReferenceParams): List<Location> =
                 listOf(location("a ="))
+
+            override suspend fun textDocumentSignatureHelp(
+                params: SignatureHelpParams
+            ): SignatureHelp {
+                signaturePosition = params.position
+                return SignatureHelp(signatures = listOf(SignatureInformation(label = "f(x)")))
+            }
 
             override suspend fun textDocumentHover(params: HoverParams): Hover =
                 Hover(contents = HoverContents.markdown("foo"), range = rangeOf("foo"))
@@ -219,12 +238,13 @@ class SyncCaptureRaceTest {
 
     /**
      * Type "// a" above everything and start sending it, held, so the sync lock is
-     * taken. Then run [request], which must wait to sync, type "// c" above it, and
+     * taken. Then run [request], which must wait to sync, type [typed] above it, and
      * let everything finish.
      */
     private fun whileASyncIsHeld(
         client: LSPClient,
         session: EditorSession,
+        typed: String = "// c\n",
         afterEdit: () -> Unit = {},
         request: suspend CoroutineScope.() -> Unit
     ) = runBlocking {
@@ -232,7 +252,7 @@ class SyncCaptureRaceTest {
         client.scope.launch { client.sync() }
         withTimeout(5000) { heldChange.await() }
         val requested = launch(start = CoroutineStart.UNDISPATCHED) { request() }
-        session.insert(0, "// c\n")
+        session.insert(0, typed)
         afterEdit()
         releaseChange.complete(Unit)
         withTimeout(5000) {
@@ -270,6 +290,88 @@ class SyncCaptureRaceTest {
         assertEquals("// c\n// a\nval bar = 1\nbar + bar", session.state.doc.toString())
         assertEquals("// c\n// a\nval foo = 1\nfoo + foo", serverDoc.toString())
     }
+
+    @Test
+    fun aSyncOfTheLaterEditQueuedBehindAHoverSendsItAfterward() {
+        val client = client()
+        // A line below, so a twice-moved line number doesn't clamp back onto "foo".
+        val session = session(client, "val foo = 1\nend", ExtensionList(emptyList()))
+        val later = QueuedDispatcher()
+        var anchor = -1
+        whileASyncIsHeld(client, session, afterEdit = {
+            CoroutineScope(later).launch(start = CoroutineStart.UNDISPATCHED) { client.sync() }
+        }) {
+            anchor = serverHoverSource(client, URI)(session, 10)!!.pos
+        }
+        later.runAll()
+
+        // "foo" at 4, below both comments.
+        assertEquals(14, anchor)
+        assertEquals("// c\n// a\nval foo = 1\nend", serverDoc.toString())
+    }
+
+    @Test
+    fun signatureHelpAsksAtThePositionInTheTextItsSyncSent() {
+        val client = client()
+        val session = session(client, "f(1)", signatureHelp(client, URI))
+        val plugin = SignatureHelpPlugin(session)
+        // Typed on the first line, so the cursor's offset falls on another line of the text.
+        whileASyncIsHeld(client, session, typed = "xyz") {
+            session.cursorAt(7)
+            plugin.startRequest(
+                SignatureHelpContext(
+                    triggerKind = SignatureHelpTriggerKind.INVOKED,
+                    isRetrigger = false
+                )
+            )
+        }
+
+        // After "f(" on the line below "// a".
+        assertEquals(Position(1u, 2u), signaturePosition)
+    }
+
+    /** Type "// a", run [command] with no sync held, and check it sent "// a" before returning. */
+    private fun sendsItsChangesBeforeReturning(
+        text: String,
+        extension: (LSPClient) -> Extension,
+        command: (EditorSession) -> Unit
+    ) {
+        val client = client()
+        val session = session(client, text, extension(client))
+        session.insert(0, "// a\n")
+        command(session)
+        // Queued for the sync lock in this call, ahead of any sync started after it.
+        val sentInline = heldChange.isCompleted
+        releaseChange.complete(Unit)
+        runBlocking {
+            withTimeout(5000) { client.scope.coroutineContext.job.children.forEach { it.join() } }
+        }
+        assertTrue(sentInline)
+    }
+
+    @Test
+    fun renameSendsItsChangesBeforeReturning() = sendsItsChangesBeforeReturning(
+        "val foo = 1",
+        { renameSymbolExtension(it, URI, false) }
+    ) { confirmRename(it, RenameState(9, 12, "foo"), "bar") }
+
+    @Test
+    fun formatSendsItsChangesBeforeReturning() = sendsItsChangesBeforeReturning(
+        "val x = 1\nval   y=2",
+        { formatDocumentExtension(it, URI) }
+    ) { formatDocument(it) }
+
+    @Test
+    fun definitionSendsItsChangesBeforeReturning() = sendsItsChangesBeforeReturning(
+        "val a = 1\nval b = a",
+        { definitionJumps(it, URI) }
+    ) { jumpToDefinition(it) }
+
+    @Test
+    fun referencesSendsItsChangesBeforeReturning() = sendsItsChangesBeforeReturning(
+        "val a = 1\nval b = a",
+        { findReferencesExtension(it, URI) }
+    ) { findReferences(it) }
 
     @Test
     fun formatEditsAreShiftedOnceByAnEditMadeBeforeTheSync() {
