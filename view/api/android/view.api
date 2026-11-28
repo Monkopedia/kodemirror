@@ -347,6 +347,10 @@ public final class com/monkopedia/kodemirror/view/HighlightWhitespaceKt {
 	public static final fun getHighlightWhitespace ()Lcom/monkopedia/kodemirror/state/Extension;
 }
 
+public final class com/monkopedia/kodemirror/view/InputHandlingKt {
+	public static final fun runKeymap (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)Z
+}
+
 public final class com/monkopedia/kodemirror/view/KeyBinding {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function6;ZZ)V

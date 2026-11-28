@@ -17,13 +17,8 @@ version = "0.3.7"
 // it needs no entry here, but it is the precedent for why this map exists.
 //
 // Remove an entry — one line — once the decision it is waiting on has been made.
-val bomExclusions = mapOf(
-    // #240: the published `kodemirror-test` fixture bypasses the keymap and has no tests and no
-    // consumers; the open question there is whether to delete the coordinate outright or rebuild
-    // the fixture. Constraining it in the BOM would answer that by the back door, so it is parked
-    // until #240 is decided. This is a deliberate parking place, not an oversight.
-    "kodemirror-test" to "#240 — undecided whether to delete or rebuild the published coordinate"
-)
+// Empty since #240 kept `kodemirror-test` as a supported fixture.
+val bomExclusions = emptyMap<String, String>()
 
 // The constraint list is DERIVED from the set of projects that actually publish to Maven Central
 // (minus `bomExclusions`) rather than hand-maintained. A hand-written list drifts from the

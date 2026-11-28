@@ -12,5 +12,8 @@ kotlin {
             api(kotlin("test"))
             implementation(compose.runtime)
         }
+        commonTest.dependencies {
+            implementation(project(":commands"))
+        }
     }
 }

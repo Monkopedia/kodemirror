@@ -11,7 +11,7 @@ public final class com/monkopedia/kodemirror/test/TestEditorSessionKt {
 }
 
 public final class com/monkopedia/kodemirror/test/TestInputKt {
-	public static final fun pressKey (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)V
+	public static final fun pressKey (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)Z
 	public static final fun typeText (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)V
 }
 
