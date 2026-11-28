@@ -64,12 +64,15 @@ data class FoldRange(val from: DocPos, val to: DocPos)
 /**
  * Facet for registering fold range providers.
  *
- * A fold service receives the state and a line-start position,
- * and returns a [FoldRange] if that line can be folded.
+ * A fold service receives the state and the start and end of a line block (`lineStart`,
+ * `lineEnd`), and returns a [FoldRange] if that block can be folded. The block is usually a
+ * single line, but may span several when lines are joined by a fold or replace decoration.
+ * Matches CodeMirror's `foldService` signature `(state, lineStart, lineEnd)`.
  */
-val foldService:
-    Facet<(EditorState, DocPos) -> FoldRange?, List<(EditorState, DocPos) -> FoldRange?>> =
-    Facet.define()
+val foldService: Facet<
+    (state: EditorState, lineStart: DocPos, lineEnd: DocPos) -> FoldRange?,
+    List<(state: EditorState, lineStart: DocPos, lineEnd: DocPos) -> FoldRange?>
+    > = Facet.define()
 
 /**
  * A node prop that attaches fold information to node types.
@@ -288,7 +291,7 @@ fun foldable(
     lineEnd: DocPos = state.doc.lineAt(lineStart).to
 ): FoldRange? {
     for (service in state.facet(foldService)) {
-        val range = service(state, lineStart)
+        val range = service(state, lineStart, lineEnd)
         if (range != null) return range
     }
     return syntaxFolding(state, lineStart.value, lineEnd.value)
