@@ -222,6 +222,18 @@ class LintPluginTest {
     }
 
     @Test
+    fun largestDelayWinsWhicheverLinterSetsIt() = runTest {
+        // #401, upstream A reversed: `Math.max` does not depend on the order of the configs.
+        assertEquals(
+            "@400:calls=0 @1000:calls=2",
+            callsAt400And1000(
+                { linter(it, LintConfig(delay = 750)) },
+                { linter(it, LintConfig(delay = 100)) }
+            )
+        )
+    }
+
+    @Test
     fun unsetDelayDoesNotTakePartInTheCombine() = runTest {
         // #401, upstream B: a linter with no delay leaves the other's shorter delay in place.
         assertEquals(

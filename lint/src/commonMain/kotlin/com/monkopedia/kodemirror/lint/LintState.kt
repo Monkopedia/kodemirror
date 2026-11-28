@@ -397,8 +397,6 @@ private fun combineFilters(a: DiagnosticFilter?, b: DiagnosticFilter?): Diagnost
         { diagnostics -> b(a(diagnostics)) }
     }
 
-private const val DEFAULT_DELAY_MS = 750L
-
 /**
  * Facet collecting every lint source and its configuration, so that all sources lint together and
  * their diagnostics are dispatched as one list (upstream `lintConfig`).
