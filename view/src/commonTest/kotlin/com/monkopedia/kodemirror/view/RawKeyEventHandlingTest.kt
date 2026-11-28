@@ -95,6 +95,27 @@ class RawKeyEventHandlingTest {
         }
     }
 
+    @Test
+    fun shiftedLetterTriesItsUnshiftedNameFirst() {
+        // Upstream tries "A" against the whole keymap before "Shift-A", whichever binding has
+        // precedence; "Shift-A" here is the later, higher-precedence one.
+        for (aResult in listOf(true, false)) {
+            val ran = mutableListOf<String>()
+            val session = sessionWith(
+                KeyBinding(key = "A", run = {
+                    ran += "A"
+                    aResult
+                }),
+                KeyBinding(key = "Shift-A", run = {
+                    ran += "Shift-A"
+                    true
+                })
+            )
+            handleRawKeyEvent(session, "A", false, false, false, shift = true)
+            assertEquals(if (aResult) listOf("A") else listOf("A", "Shift-A"), ran)
+        }
+    }
+
     /** Whether [key] with the given modifiers runs a lone [binding] on [os]. */
     private fun modFires(
         os: String,
