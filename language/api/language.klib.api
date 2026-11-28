@@ -255,7 +255,8 @@ final class com.monkopedia.kodemirror.language/TagStyleSpec { // com.monkopedia.
 }
 
 final class com.monkopedia.kodemirror.language/TreeIndentContext : com.monkopedia.kodemirror.language/IndentContext { // com.monkopedia.kodemirror.language/TreeIndentContext|null[0]
-    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ..., kotlin/Function1<com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>? = ...) // com.monkopedia.kodemirror.language/TreeIndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean;kotlin.Function1<com.monkopedia.kodemirror.state.DocPos,kotlin.Int?>?){}[0]
+    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ...) // com.monkopedia.kodemirror.language/TreeIndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean){}[0]
+    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ..., kotlin/Function1<com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>?) // com.monkopedia.kodemirror.language/TreeIndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean;kotlin.Function1<com.monkopedia.kodemirror.state.DocPos,kotlin.Int?>?){}[0]
 
     final val baseIndent // com.monkopedia.kodemirror.language/TreeIndentContext.baseIndent|{}baseIndent[0]
         final fun <get-baseIndent>(): kotlin/Int // com.monkopedia.kodemirror.language/TreeIndentContext.baseIndent.<get-baseIndent>|<get-baseIndent>(){}[0]
@@ -273,7 +274,8 @@ final class com.monkopedia.kodemirror.language/TreeIndentContext : com.monkopedi
 }
 
 open class com.monkopedia.kodemirror.language/IndentContext { // com.monkopedia.kodemirror.language/IndentContext|null[0]
-    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ..., kotlin/Function1<com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>? = ...) // com.monkopedia.kodemirror.language/IndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean;kotlin.Function1<com.monkopedia.kodemirror.state.DocPos,kotlin.Int?>?){}[0]
+    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ...) // com.monkopedia.kodemirror.language/IndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean){}[0]
+    constructor <init>(com.monkopedia.kodemirror.state/EditorState, com.monkopedia.kodemirror.state/DocPos? = ..., kotlin/Boolean = ..., kotlin/Function1<com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>?) // com.monkopedia.kodemirror.language/IndentContext.<init>|<init>(com.monkopedia.kodemirror.state.EditorState;com.monkopedia.kodemirror.state.DocPos?;kotlin.Boolean;kotlin.Function1<com.monkopedia.kodemirror.state.DocPos,kotlin.Int?>?){}[0]
 
     final val overrideIndentation // com.monkopedia.kodemirror.language/IndentContext.overrideIndentation|{}overrideIndentation[0]
         final fun <get-overrideIndentation>(): kotlin/Function1<com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>? // com.monkopedia.kodemirror.language/IndentContext.overrideIndentation.<get-overrideIndentation>|<get-overrideIndentation>(){}[0]

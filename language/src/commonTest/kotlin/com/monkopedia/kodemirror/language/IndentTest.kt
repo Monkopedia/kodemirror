@@ -300,4 +300,59 @@ class IndentTest {
         ensureSyntaxTree(state, state.doc.length, 5000)
         assertEquals("a{\n" + "  b\n".repeat(300) + "  c", reindentAll(state))
     }
+
+    /**
+     * The resume anchor is dropped once it lies more than 10,000 characters back
+     * (`MAX_INDENT_SCAN_DIST`), so far lines are scanned from a nearer cached state instead of
+     * giving up. npm 6.12.2 re-indents every line to `"  b"`
+     * (`/home/jmonk/km-040/langcore-npm/probe531.mjs`); without the reset the far lines are
+     * left unchanged.
+     */
+    @Test
+    fun indentRangeStreamParserDropsAFarResumeAnchor() {
+        val lang = StreamLanguage.define(prevIndentParser)
+        val doc = "a{\n" + List(2500) { if (it % 2 == 1) "      b" else "    b" }.joinToString("\n")
+        val state = createState(doc, lang.extension, indentUnit.of(2))
+        ensureSyntaxTree(state, state.doc.length, 5000)
+        val lines = reindentAll(state).split("\n")
+        assertEquals("  b", lines.last())
+        assertEquals(listOf("  b"), lines.drop(1).distinct())
+    }
+
+    private data class AnchorState(var anchor: Int = 0)
+
+    /**
+     * Remembers the indentation of the latest line starting with `a`; `a` lines indent to 0 and
+     * every other line one unit past the anchor. Its state depends on lines arbitrarily far back.
+     */
+    private val anchorParser = object : StreamParser<AnchorState> {
+        override fun startState(indentUnit: Int) = AnchorState()
+        override fun copyState(state: AnchorState) = state.copy()
+        override fun token(stream: StringStream, state: AnchorState): String? {
+            if (stream.sol() && stream.string.trimStart().startsWith("a")) {
+                state.anchor = stream.indentation()
+            }
+            stream.skipToEnd()
+            return null
+        }
+        override fun indent(state: AnchorState, textAfter: String, context: IndentContext): Int? =
+            if (textAfter.startsWith("a")) 0 else state.anchor + context.unit
+    }
+
+    /**
+     * The resume anchor is the FIRST line of the pass (upstream sets `IndentedFrom` only while
+     * it is unset). Re-anchoring on every line would let later lines resume from a cached
+     * parse-chunk state recorded before the re-indented `a` line was moved, reading its old
+     * indentation. npm 6.12.2 gives `"  b"` for every `b` line; with the guard removed from
+     * the npm package it gives `"      b"` past the first 512-character chunk
+     * (`probe531-mut.out`).
+     */
+    @Test
+    fun indentRangeStreamParserKeepsTheFirstResumeAnchor() {
+        val lang = StreamLanguage.define(anchorParser)
+        val state =
+            createState("    a\n" + "b\n".repeat(300) + "b", lang.extension, indentUnit.of(2))
+        ensureSyntaxTree(state, state.doc.length, 5000)
+        assertEquals(listOf("a", "  b"), reindentAll(state).split("\n").distinct())
+    }
 }

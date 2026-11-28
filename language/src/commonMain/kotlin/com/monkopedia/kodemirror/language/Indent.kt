@@ -95,8 +95,15 @@ open class IndentContext(
     val state: EditorState,
     val simulateBreak: DocPos? = null,
     val simulateDoubleBreak: Boolean = false,
-    val overrideIndentation: ((lineStart: DocPos) -> Int?)? = null
+    val overrideIndentation: ((lineStart: DocPos) -> Int?)?
 ) {
+    /** The 0.3.x constructor shape, kept for binary compatibility; no override. */
+    constructor(
+        state: EditorState,
+        simulateBreak: DocPos? = null,
+        simulateDoubleBreak: Boolean = false
+    ) : this(state, simulateBreak, simulateDoubleBreak, null)
+
     /**
      * The context [getIndentation] was called with, which outlives the [TreeIndentContext]
      * built per call; holds per-pass state such as [indentedFrom].
@@ -195,8 +202,16 @@ class TreeIndentContext(
     val pos: DocPos,
     simulateBreak: DocPos? = null,
     simulateDoubleBreak: Boolean = false,
-    overrideIndentation: ((lineStart: DocPos) -> Int?)? = null
+    overrideIndentation: ((lineStart: DocPos) -> Int?)?
 ) : IndentContext(state, simulateBreak, simulateDoubleBreak, overrideIndentation) {
+    /** The 0.3.x constructor shape, kept for binary compatibility; no override. */
+    constructor(
+        state: EditorState,
+        pos: DocPos,
+        simulateBreak: DocPos? = null,
+        simulateDoubleBreak: Boolean = false
+    ) : this(state, pos, simulateBreak, simulateDoubleBreak, null)
+
     internal var base: IndentContext? = null
 
     override val root: IndentContext get() = base?.root ?: this
