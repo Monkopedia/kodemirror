@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -566,6 +567,87 @@ private val SHIFTED_SYMBOLS = mapOf(
 // Used by the keymap fallback when Shift + modifier keys are pressed.
 private val UNSHIFTED_SYMBOLS: Map<Char, Char> =
     SHIFTED_SYMBOLS.entries.associate { (k, v) -> v to k }
+
+/**
+ * The keydowns the document-level key handler has run through [handleRawKeyEvent], each with
+ * its verdict, kept until the Compose [KeyEvent] for the same keystroke reaches the editor.
+ *
+ * On wasmJs every keydown passes that handler first, but Compose delivers only some of them,
+ * and those aimed at its hidden `<textarea>` not until the next animation frame: a typed
+ * character never arrives as a key event, while a Shift or a Backspace arrives a frame late,
+ * after the keys typed since. A single "the last keydown was handled" flag paired such a late
+ * key with whichever key came last, so a Shift ran the character typed after it, or a
+ * Backspace ran twice (#515). Matching by key finds the keystroke's own entry; the entries
+ * before it are keystrokes Compose skipped.
+ */
+internal class RawKeyLog {
+    private class Entry(
+        val key: String,
+        val ctrl: Boolean,
+        val alt: Boolean,
+        val meta: Boolean,
+        val shift: Boolean,
+        val handled: Boolean
+    )
+
+    private val entries = ArrayDeque<Entry>()
+
+    fun record(
+        key: String,
+        ctrl: Boolean,
+        alt: Boolean,
+        meta: Boolean,
+        shift: Boolean,
+        handled: Boolean
+    ) {
+        entries.addLast(Entry(key, ctrl, alt, meta, shift, handled))
+        // Typed characters are never claimed; drop the oldest rather than grow.
+        if (entries.size > CAPACITY) entries.removeFirst()
+    }
+
+    /**
+     * The document handler's verdict on [event]'s keystroke, or null when it never saw it
+     * (an event that did not come from the browser, such as a test's).
+     */
+    fun claim(event: KeyEvent): Boolean? {
+        val index = entries.indexOfFirst { it.isFor(event) }
+        if (index < 0) return null
+        repeat(index) { entries.removeFirst() }
+        return entries.removeFirst().handled
+    }
+
+    private fun Entry.isFor(event: KeyEvent): Boolean {
+        if (ctrl != event.isCtrlPressed ||
+            alt != event.isAltPressed ||
+            meta != event.isMetaPressed ||
+            shift != event.isShiftPressed
+        ) {
+            return false
+        }
+        // A one-character DOM key is a character, which Compose's event carries as its code
+        // point; anything longer is a named key ("Enter", "Shift").
+        return if (key.length == 1) {
+            (event.key == Key.Spacebar || !isSpecialKey(event.key)) &&
+                event.utf16CodePoint == key[0].code
+        } else {
+            domKeyName(event.key) == key
+        }
+    }
+
+    private companion object {
+        const val CAPACITY = 32
+    }
+}
+
+/** The DOM `KeyboardEvent.key` of a named [key], or null for a character key. */
+private fun domKeyName(key: Key): String? = when (key) {
+    Key.ShiftLeft, Key.ShiftRight -> "Shift"
+    Key.CtrlLeft, Key.CtrlRight -> "Control"
+    Key.AltLeft, Key.AltRight -> "Alt"
+    Key.MetaLeft, Key.MetaRight -> "Meta"
+    Key.CapsLock -> "CapsLock"
+    else -> if (isSpecialKey(key)) keyName(key) else null
+}
 
 /**
  * Handle a tap/click at the given document-space [offset].
