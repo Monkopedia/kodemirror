@@ -67,7 +67,6 @@ fun languageServerSupport(client: LSPClient, uri: String, languageId: String): E
             // returned edits as a single transaction; Shift-Alt-f keymap — see
             // #44.
             formatDocumentExtension(client, uri)
-            // TODO(#45): code actions
         )
     )
 }

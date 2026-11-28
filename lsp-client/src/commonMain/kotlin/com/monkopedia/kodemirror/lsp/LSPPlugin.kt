@@ -78,7 +78,6 @@ class LSPPlugin internal constructor(
                 client.sync()
             }
         }
-        // TODO(#37..#45): trigger feature updates (diagnostics, signature help, ...).
     }
 
     override fun destroy() {
