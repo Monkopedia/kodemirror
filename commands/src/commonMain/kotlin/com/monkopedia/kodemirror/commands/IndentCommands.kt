@@ -18,11 +18,13 @@
  */
 package com.monkopedia.kodemirror.commands
 
+import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentString
 import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
+import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
@@ -55,20 +57,19 @@ val indentLess: (EditorSession) -> Boolean = { view ->
  * Lines for which `getIndentation` returns `null` (no opinion) are left
  * untouched. When the cursor sits within a line's old indentation, it is
  * moved to the end of the new indentation, matching upstream
- * `@codemirror/commands` `indentSelection`.
- *
- * Note: unlike upstream, kodemirror's [getIndentation] does not yet support
- * the `overrideIndentation` option, so tree-based strategies see the
- * pre-change indentation of earlier lines when re-indenting a block. The
- * end result is applied in a single transaction with the selection remapped.
+ * `@codemirror/commands` `indentSelection`. Lines re-indented earlier in the
+ * same pass count with their new indentation (via
+ * [IndentContext.overrideIndentation]), so nested lines follow their parents.
  */
 val indentSelection: (EditorSession) -> Boolean = { view ->
     val state = view.state
     if (state.readOnly) {
         false
     } else {
+        val updated = mutableMapOf<DocPos, Int>()
+        val context = IndentContext(state, overrideIndentation = { updated[it] })
         val spec = changeBySelectedLine(state) { line, changes, range ->
-            indentLine(state, line, range, changes)
+            indentLine(context, updated, line, range, changes)
         }
         view.dispatch(spec.copy(userEvent = "indent"))
         true
@@ -80,16 +81,19 @@ val indentSelection: (EditorSession) -> Boolean = { view ->
  * per-line body of upstream's `indentSelection`.
  */
 private fun indentLine(
-    state: EditorState,
+    context: IndentContext,
+    updated: MutableMap<DocPos, Int>,
     line: Line,
     range: SelectionRange,
     changes: MutableList<ChangeSpec>
 ) {
-    var indent = getIndentation(state, line.from) ?: return
+    val state = context.state
+    var indent = getIndentation(context, line.from) ?: return
     if (line.text.none { !it.isWhitespace() }) indent = 0
     val cur = line.text.takeWhile { it == ' ' || it == '\t' }
     val norm = indentString(state, indent)
     if (cur != norm || range.from < line.from + cur.length) {
+        updated[line.from] = indent
         changes.add(
             ChangeSpec.Single(
                 line.from,

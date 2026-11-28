@@ -22,6 +22,7 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.ExtensionList
+import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -225,5 +226,133 @@ class IndentTest {
             )
         )
         assertEquals(6, getIndentation(state, DocPos.ZERO))
+    }
+
+    private fun reindentAll(state: EditorState): String {
+        val changes = indentRange(state, DocPos.ZERO, DocPos(state.doc.length))
+        return state.update(TransactionSpec(changes = changes)).state.doc.toString()
+    }
+
+    /**
+     * An indent service reading the previous line's indentation sees the indentation
+     * `indentRange` just gave it (#468). npm @codemirror/language 6.12.2 yields
+     * `"a\n b\n  c\n   d"` (`/home/jmonk/km-040/langcore-npm/probe468.mjs`).
+     */
+    @Test
+    fun indentRangeServiceSeesEarlierReindents() {
+        val service: (IndentContext, DocPos) -> Int? = { cx, pos ->
+            val line = cx.state.doc.lineAt(pos)
+            if (line.number.value == 1) {
+                null
+            } else {
+                cx.lineIndent(cx.state.doc.line(line.number - 1).from) + 1
+            }
+        }
+        assertEquals(
+            "a\n b\n  c\n   d",
+            reindentAll(createState("a\nb\nc\nd", indentService.of(service)))
+        )
+    }
+
+    private data class PrevIndentState(var prev: Int = 0, var open: Boolean = false)
+
+    /** Indents one unit past the previous line's `stream.indentation()` after a `{`. */
+    private val prevIndentParser = object : StreamParser<PrevIndentState> {
+        override fun startState(indentUnit: Int) = PrevIndentState()
+        override fun copyState(state: PrevIndentState) = state.copy()
+        override fun token(stream: StringStream, state: PrevIndentState): String? {
+            if (stream.sol()) {
+                state.prev = stream.indentation()
+                state.open = false
+            }
+            if (stream.eatSpace()) return null
+            if (stream.next() == "{") state.open = true
+            return null
+        }
+        override fun indent(
+            state: PrevIndentState,
+            textAfter: String,
+            context: IndentContext
+        ): Int? = state.prev + if (state.open) context.unit else 0
+    }
+
+    /**
+     * A stream parser's `stream.indentation()` reports the indentation lines were given earlier
+     * in the same `indentRange` pass (#468). npm 6.12.2: `"a{\n  b{\n    c{\n      d"`.
+     */
+    @Test
+    fun indentRangeStreamParserSeesEarlierReindents() {
+        val lang = StreamLanguage.define(prevIndentParser)
+        val state = createState("a{\nb{\nc{\nd", lang.extension, indentUnit.of(2))
+        assertEquals("a{\n  b{\n    c{\n      d", reindentAll(state))
+    }
+
+    /**
+     * Past the first re-indented line, states cached in the tree describe the old indentation,
+     * so a stream parser must not resume from them (upstream's `IndentedFrom`, #468). The doc
+     * spans several 512-char parse chunks. npm 6.12.2 re-indents every `b`/`c` line to 2.
+     */
+    @Test
+    fun indentRangeStreamParserIgnoresStaleCachedStates() {
+        val lang = StreamLanguage.define(prevIndentParser)
+        val doc = "a{\n" + "b\n".repeat(300) + "c"
+        val state = createState(doc, lang.extension, indentUnit.of(2))
+        ensureSyntaxTree(state, state.doc.length, 5000)
+        assertEquals("a{\n" + "  b\n".repeat(300) + "  c", reindentAll(state))
+    }
+
+    /**
+     * The resume anchor is dropped once it lies more than 10,000 characters back
+     * (`MAX_INDENT_SCAN_DIST`), so far lines are scanned from a nearer cached state instead of
+     * giving up. npm 6.12.2 re-indents every line to `"  b"`
+     * (`/home/jmonk/km-040/langcore-npm/probe531.mjs`); without the reset the far lines are
+     * left unchanged.
+     */
+    @Test
+    fun indentRangeStreamParserDropsAFarResumeAnchor() {
+        val lang = StreamLanguage.define(prevIndentParser)
+        val doc = "a{\n" + List(2500) { if (it % 2 == 1) "      b" else "    b" }.joinToString("\n")
+        val state = createState(doc, lang.extension, indentUnit.of(2))
+        ensureSyntaxTree(state, state.doc.length, 5000)
+        val lines = reindentAll(state).split("\n")
+        assertEquals("  b", lines.last())
+        assertEquals(listOf("  b"), lines.drop(1).distinct())
+    }
+
+    private data class AnchorState(var anchor: Int = 0)
+
+    /**
+     * Remembers the indentation of the latest line starting with `a`; `a` lines indent to 0 and
+     * every other line one unit past the anchor. Its state depends on lines arbitrarily far back.
+     */
+    private val anchorParser = object : StreamParser<AnchorState> {
+        override fun startState(indentUnit: Int) = AnchorState()
+        override fun copyState(state: AnchorState) = state.copy()
+        override fun token(stream: StringStream, state: AnchorState): String? {
+            if (stream.sol() && stream.string.trimStart().startsWith("a")) {
+                state.anchor = stream.indentation()
+            }
+            stream.skipToEnd()
+            return null
+        }
+        override fun indent(state: AnchorState, textAfter: String, context: IndentContext): Int? =
+            if (textAfter.startsWith("a")) 0 else state.anchor + context.unit
+    }
+
+    /**
+     * The resume anchor is the FIRST line of the pass (upstream sets `IndentedFrom` only while
+     * it is unset). Re-anchoring on every line would let later lines resume from a cached
+     * parse-chunk state recorded before the re-indented `a` line was moved, reading its old
+     * indentation. npm 6.12.2 gives `"  b"` for every `b` line; with the guard removed from
+     * the npm package it gives `"      b"` past the first 512-character chunk
+     * (`probe531-mut.out`).
+     */
+    @Test
+    fun indentRangeStreamParserKeepsTheFirstResumeAnchor() {
+        val lang = StreamLanguage.define(anchorParser)
+        val state =
+            createState("    a\n" + "b\n".repeat(300) + "b", lang.extension, indentUnit.of(2))
+        ensureSyntaxTree(state, state.doc.length, 5000)
+        assertEquals(listOf("a", "  b"), reindentAll(state).split("\n").distinct())
     }
 }

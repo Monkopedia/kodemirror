@@ -98,12 +98,21 @@ class StreamLanguage<State> private constructor(
     override val allowsNesting: Boolean get() = false
 
     internal fun getIndent(cx: TreeIndentContext): Int? {
+        // During an override-driven pass (indentRange/indentSelection), states cached in the
+        // tree past the first re-indented line describe the old indentation, so don't resume
+        // from them (upstream's `IndentedFrom`).
+        val overrideIndentation = cx.overrideIndentation
+        var from: Int? = null
+        if (overrideIndentation != null) {
+            from = cx.root.indentedFrom
+            if (from != null && from < cx.pos.value - MAX_INDENT_SCAN_DIST) from = null
+        }
         val startState = findState(
             this,
             cx.node.tree,
             cx.node.from,
             cx.node.from,
-            cx.pos.value
+            from ?: cx.pos.value
         )
         val state: State
         var statePos: Int
@@ -122,7 +131,8 @@ class StreamLanguage<State> private constructor(
                 val stream = StringStream(
                     line.text,
                     cx.state.tabSize,
-                    cx.unit
+                    cx.unit,
+                    overrideIndentation?.invoke(line.from)
                 )
                 while (stream.pos < end - line.from.value) {
                     readToken(streamParser, stream, state)
@@ -134,6 +144,7 @@ class StreamLanguage<State> private constructor(
             statePos = line.to.value + 1
         }
         val line = cx.lineAt(cx.pos)
+        if (overrideIndentation != null && from == null) cx.root.indentedFrom = line.from.value
         val textAfterMatch = Regex("""^\s*(.*)""").find(line.text)
         val textAfter = textAfterMatch?.groupValues?.get(1) ?: ""
         return streamParser.indent(state, textAfter, cx)

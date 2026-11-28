@@ -124,4 +124,27 @@ class IndentSelectionTest {
         // line 1 → 0, line 2 → 2, line 3 → null (unchanged), line 4 → 6.
         assertEquals("a\n  b\nc\n      d", v.state.doc.toString())
     }
+
+    /**
+     * A service reading the previous line's indentation sees the indentation that line was just
+     * given by this same pass (#468, upstream `overrideIndentation`). npm 6.12.2 (commands 6.10.2)
+     * yields `"a\n b\n  c\n   d"`.
+     */
+    @Test
+    fun serviceSeesEarlierReindentsInTheSamePass() {
+        val doc = "a\nb\nc\nd"
+        val v = viewWithIndent(
+            doc,
+            EditorSelection.single(DocPos(0), DocPos(doc.length)).asSpec()
+        ) { ctx, pos ->
+            val line = ctx.state.doc.lineAt(pos)
+            if (line.number.value == 1) {
+                null
+            } else {
+                ctx.lineIndent(ctx.state.doc.line(line.number - 1).from) + 1
+            }
+        }
+        indentSelection(v)
+        assertEquals("a\n b\n  c\n   d", v.state.doc.toString())
+    }
 }

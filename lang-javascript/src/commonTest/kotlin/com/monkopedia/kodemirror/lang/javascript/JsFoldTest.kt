@@ -201,6 +201,32 @@ class JsFoldTest {
         assertNull(foldable(partial, DocPos.ZERO))
     }
 
+    private fun reindentAll(doc: String): String {
+        val s = state(doc)
+        val changes = indentRange(s, DocPos.ZERO, DocPos(s.doc.length))
+        return s.update(TransactionSpec(changes = changes)).state.doc.toString()
+    }
+
+    /**
+     * Lines re-indented earlier in the same `indentRange` pass count with their new indentation,
+     * so nested lines follow their re-indented parents (#468). Expected values from
+     * @codemirror/language 6.12.2 (`/home/jmonk/km-040/langcore-npm/probe468.mjs`).
+     */
+    @Test
+    fun indentRangeFeedsEarlierReindentsForward() {
+        assertEquals(
+            "if (a) {\n  if (b) {\n    foo\n  }\n}",
+            reindentAll("if (a) {\nif (b) {\nfoo\n}\n}")
+        )
+        assertEquals("f(a,\n  b, [\n    c,\n    d])", reindentAll("f(a,\nb, [\nc,\nd])"))
+    }
+
+    /** Alignment to a bracket on a re-indented line uses that line's new column (#468). */
+    @Test
+    fun indentRangeAlignsToReindentedBracketLine() {
+        assertEquals("if (a) {\n  f(b,\n    c)\n}", reindentAll("if (a) {\nf(b,\nc)\n}"))
+    }
+
     @Test
     fun indentRangeLeavesCorrectIndentationAlone() {
         val s = state("if (a) {\n  foo\n}")
