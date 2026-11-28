@@ -370,14 +370,15 @@ private val strings = ExternalTokenizer({ input, stack ->
                 }
                 done = true
             } else if (input.next == newline) {
+                // Upstream ends the content token at every newline, consuming it first in a long
+                // string, so a triple-quoted string is one stringContent token per line.
                 if (long) {
                     input.advance()
                 } else if (input.pos == start) {
                     input.acceptToken(stringEnd)
                     return@ExternalTokenizer
-                } else {
-                    done = true
                 }
+                done = true
             } else {
                 input.advance()
             }
