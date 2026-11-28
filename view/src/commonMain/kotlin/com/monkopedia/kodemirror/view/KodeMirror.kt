@@ -259,11 +259,10 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
         focusRequester.requestFocus()
     }
 
-    // Track whether the platform callback already handled this keydown.
-    // The document-level listener fires in capture phase BEFORE Skiko
-    // processes the event. If the callback handled the key, onPreviewKeyEvent
-    // should skip to avoid double-handling.
-    val keyProcessedByCallback = remember { booleanArrayOf(false) }
+    // The keydowns the platform callback already ran, so that onPreviewKeyEvent skips
+    // them when Compose delivers them too. The document-level listener fires in capture
+    // phase BEFORE Compose processes the event, which may be a frame later.
+    val rawKeys = remember { RawKeyLog() }
 
     // The text a key-event path (document-level handler / onPreviewKeyEvent)
     // already entered for the keystroke in flight, whose echo through the hidden
@@ -281,17 +280,14 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
     // This is the primary input path on wasmJs because Playwright (and some
     // headless environments) dispatch key events to BODY rather than the
     // canvas in the shadow DOM, so Skiko never generates Compose KeyEvents.
-    // For real users (events targeting the canvas), both this callback AND
-    // onPreviewKeyEvent fire — the flag prevents double-handling.
+    // For real users, both this callback AND onPreviewKeyEvent may see a
+    // keydown — rawKeys prevents double-handling.
     DisposableEffect(session) {
         val token = platformRegisterKeyHandler handler@{ key, ctrl, alt, meta, shift ->
-            // Clear the flags at the start of each key event.
-            // keyProcessedByCallback is set true only if we handle this key.
-            keyProcessedByCallback[0] = false
             pendingEcho[0] = null
             val handled = handleRawKeyEvent(session, key, ctrl, alt, meta, shift)
+            rawKeys.record(key, ctrl, alt, meta, shift, handled)
             if (handled) {
-                keyProcessedByCallback[0] = true
                 // A plain printable char entered here still triggers an
                 // onValueChange echo on the hidden field even when onPreviewKeyEvent
                 // does NOT fire on the live wasmJs build — so arm echo suppression
@@ -855,7 +851,7 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
                     pendingLineLayouts = pendingLineLayouts,
                     editorCoordinates = editorCoordinates,
                     textLayoutResults = textLayoutResults,
-                    keyProcessedByCallback = keyProcessedByCallback,
+                    rawKeys = rawKeys,
                     pendingEcho = pendingEcho
                 )
                 // Visible horizontal scrollbar for no-wrap mode (#65). Only
@@ -944,7 +940,7 @@ private fun EditorContent(
     pendingLineLayouts: MutableMap<Int, PendingLineLayout>,
     editorCoordinates: LayoutCoordinates?,
     textLayoutResults: MutableMap<Int, TextLayoutResult>,
-    keyProcessedByCallback: BooleanArray,
+    rawKeys: RawKeyLog,
     pendingEcho: Array<String?>
 ) {
     val session = LocalEditorSession.current
@@ -1044,20 +1040,14 @@ private fun EditorContent(
                 impl.hasFocus = focusState.isFocused
             }
             .onPreviewKeyEvent { event ->
-                // If the document-level callback already handled this
-                // keydown, skip to avoid double-handling.
-                if (event.type == KeyEventType.KeyDown &&
-                    keyProcessedByCallback[0]
-                ) {
-                    keyProcessedByCallback[0] = false
-                    // The document-level handler already recorded this keydown's
-                    // echo (or cleared it); don't clobber it.
-                    return@onPreviewKeyEvent true
-                }
-                // Every keydown starts a fresh keystroke, so nothing is left to
-                // echo from the previous one. This runs on every target, which is
-                // what stops the suppression outliving its keystroke (#294).
                 if (event.type == KeyEventType.KeyDown) {
+                    // The document-level callback already ran this keydown (keymap and
+                    // typing both) and recorded its echo; running it again would repeat
+                    // it, so answer with the callback's verdict.
+                    rawKeys.claim(event)?.let { return@onPreviewKeyEvent it }
+                    // Every keydown starts a fresh keystroke, so nothing is left to
+                    // echo from the previous one. This runs on every target, which is
+                    // what stops the suppression outliving its keystroke (#294).
                     pendingEcho[0] = null
                 }
                 val consumed = handleKeyEvent(session, event)

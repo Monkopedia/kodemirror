@@ -20,6 +20,7 @@ package com.monkopedia.kodemirror.view
 
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.utf16CodePoint
 import kotlin.JsFun
 import kotlin.js.JsString
 
@@ -240,6 +241,11 @@ actual fun keyEventLayoutKey(event: KeyEvent): String? {
     // Browser's event.key is a single character for printable keys ("x", "z")
     // and a longer string for special keys ("Enter", "Tab").
     if (key.length != 1) return null
+    // The captured key is the latest keydown's, which is not this event's when Compose
+    // delivers the event a frame late (keys aimed at its hidden textarea): a Shift would read
+    // as the character typed after it, and be entered as that character again (#515). Compose
+    // gives a character key's event that character as its code point.
+    if (event.utf16CodePoint != key[0].code) return null
     // Playwright's keyboard.press("Shift+j") sends e.key="j" (not "J") and
     // keyboard.press("Shift+4") sends e.key="4" (not "$"). A real browser
     // would give the shifted character. Use Compose's isShiftPressed + a
