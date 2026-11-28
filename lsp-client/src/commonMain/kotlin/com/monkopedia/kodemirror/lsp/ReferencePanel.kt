@@ -124,10 +124,7 @@ internal fun ReferencePanelContent(view: EditorSession, panel: ReferencePanelSta
                         theme = theme,
                         onClick = {
                             selected = index
-                            // The panel's mapping as of now, not of the last composition.
-                            val mapping = view.state.field(referencePanel, require = false)
-                                ?.sourceMapping
-                            server?.let { showReference(it, entry, mapping) }
+                            server?.let { showReference(it, entry, panel.requestFiles) }
                         }
                     )
                 }

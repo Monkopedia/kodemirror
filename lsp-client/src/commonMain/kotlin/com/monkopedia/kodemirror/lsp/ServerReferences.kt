@@ -18,7 +18,6 @@
  */
 package com.monkopedia.kodemirror.lsp
 
-import com.monkopedia.kodemirror.state.ChangeDesc
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
@@ -33,9 +32,11 @@ import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.define
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.KeyBinding
+import com.monkopedia.kodemirror.view.PluginValue
+import com.monkopedia.kodemirror.view.ViewPlugin
+import com.monkopedia.kodemirror.view.ViewUpdate
 import com.monkopedia.kodemirror.view.keymap as keymapFacet
 import com.monkopedia.lsp.Location
-import com.monkopedia.lsp.Position
 import com.monkopedia.lsp.Range
 import com.monkopedia.lsp.ReferenceContext
 import com.monkopedia.lsp.ReferenceParams
@@ -79,19 +80,6 @@ internal val referenceServer: Facet<ReferenceServer?, ReferenceServer?> =
 data class ReferenceLocation(val uri: String, val range: Range)
 
 /**
- * The editor's document as a request saw it ([startDoc]) and the [changes] made
- * to it since, so a position the server returned for this file maps to now.
- */
-internal data class DocMapping(val startDoc: Text, val changes: ChangeDesc?) {
-    fun mapped(more: ChangeDesc): DocMapping = copy(changes = changes?.composeDesc(more) ?: more)
-
-    fun mapPosition(pos: Position, assoc: Int): Int {
-        val offset = fromPosition(pos, startDoc)
-        return changes?.mapPos(DocPos(offset), assoc)?.value ?: offset
-    }
-}
-
-/**
  * The per-editor reference-panel state: the [locations] to show, or null when no
  * panel is open.
  *
@@ -100,14 +88,14 @@ internal data class DocMapping(val startDoc: Text, val changes: ChangeDesc?) {
  * clears it via [setReferencePanel].
  *
  * Upstream keeps the request's `WorkspaceMapping` alive for as long as the panel
- * and maps a reference through it when it is shown. Here [sourceMapping] plays
- * that part for this editor's file: the [referencePanel] field maps it through
- * each transaction, so there is nothing to release. It is null when the file
- * wasn't open in the workspace.
+ * and maps a reference through it when it is shown. Here [requestFiles] plays that
+ * part, for every file open at request time, and the [ReferencePanelLifecycle]
+ * plugin releases it once the panel is closed or replaced. It is null for a panel
+ * opened with no request behind it.
  */
 internal data class ReferencePanelState(
     val locations: List<ReferenceLocation>,
-    val sourceMapping: DocMapping? = null
+    val requestFiles: RequestFiles? = null
 )
 
 /** Effect that replaces the reference-panel state (null closes the panel). */
@@ -118,11 +106,7 @@ internal val referencePanel: StateField<ReferencePanelState?> = StateField.defin
     StateFieldSpec(
         create = { null },
         update = { value, tr ->
-            var result = if (tr.docChanged) {
-                value?.copy(sourceMapping = value.sourceMapping?.mapped(tr.changes.desc))
-            } else {
-                value
-            }
+            var result = value
             for (effect in tr.effects) {
                 val asSet = effect.asType(setReferencePanel)
                 if (asSet != null) result = asSet.value
@@ -265,9 +249,9 @@ fun findReferences(session: EditorSession): Boolean {
     if (!binding.supportsReferences()) return false
     val client = binding.client
     val changes = client.takeChanges()
-    val startDoc = session.state.doc
-    val position = toPosition(session.state.selection.main.head.value, startDoc)
-    val mapping = client.workspace.getMapping(binding.uri)
+    val position = toPosition(session.state.selection.main.head.value, session.state.doc)
+    val requestFiles = RequestFiles(client.workspace)
+    var passedOn = false
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
@@ -285,11 +269,11 @@ fun findReferences(session: EditorSession): Boolean {
             } ?: return@launch
             val locations = toReferenceLocations(response)
             if (locations.isEmpty()) return@launch
-            val sourceMapping = mapping?.let { DocMapping(startDoc, it.changes) }
-            val panel = ReferencePanelState(locations, sourceMapping)
+            val panel = ReferencePanelState(locations, requestFiles)
             session.dispatch(TransactionSpec(effects = listOf(setReferencePanel.of(panel))))
+            passedOn = true
         } finally {
-            mapping?.let { client.workspace.releaseMapping(it) }
+            if (!passedOn) requestFiles.release()
         }
     }
     return true
@@ -317,12 +301,12 @@ fun closeReferencePanel(session: EditorSession): Boolean {
  * (same-file vs cross-file resolution, position mapping, scroll into view).
  *
  * Ports upstream's reference-panel `showReference`, which maps the position
- * with assoc 1 through the panel's mapping ([sourceMapping]).
+ * with assoc 1 through the panel's mapping ([requestFiles]).
  */
 internal fun showReference(
     binding: ReferenceServer,
     entry: ReferenceEntry,
-    sourceMapping: DocMapping?
+    requestFiles: RequestFiles?
 ) {
     navigateToLocation(
         client = binding.client,
@@ -330,7 +314,7 @@ internal fun showReference(
         targetUri = entry.location.uri,
         position = entry.location.range.start,
         userEvent = "select.reference",
-        mapSource = { sourceMapping?.mapPosition(it, assoc = 1) }
+        mapTarget = { requestFiles?.mapPosition(entry.location.uri, it, assoc = 1) }
     )
 }
 
@@ -343,6 +327,24 @@ val findReferencesKeymap: List<KeyBinding> = listOf(
     KeyBinding(key = "Shift-F12", run = ::findReferences, preventDefault = true),
     KeyBinding(key = "Escape", run = ::closeReferencePanel)
 )
+
+/**
+ * Releases a reference panel's [RequestFiles] once the panel is closed or replaced,
+ * or the editor goes away, as upstream destroys a panel's mapping with the panel.
+ */
+private class ReferencePanelLifecycle(private val session: EditorSession) : PluginValue {
+    override fun update(update: ViewUpdate) {
+        val before = update.startState.field(referencePanel, require = false)?.requestFiles
+        val after = update.state.field(referencePanel, require = false)?.requestFiles
+        if (before !== after) before?.release()
+    }
+
+    override fun destroy() {
+        session.state.field(referencePanel, require = false)?.requestFiles?.release()
+    }
+}
+
+private val referencePanelLifecycle = ViewPlugin.define(create = ::ReferencePanelLifecycle)
 
 /**
  * Build the editor [Extension] that enables LSP find-references for the file at
@@ -365,6 +367,7 @@ fun findReferencesExtension(client: LSPClient, uri: String, keymap: Boolean = tr
         add(referenceServer.of(ReferenceServer(client, uri)))
         add(referencePanel)
         add(referencePanelProvider())
+        add(referencePanelLifecycle.asExtension())
         if (keymap) add(Prec.high(keymapFacet.of(findReferencesKeymap)))
     }
     return ExtensionList(extensions)

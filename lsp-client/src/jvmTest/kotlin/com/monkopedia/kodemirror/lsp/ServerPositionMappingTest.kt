@@ -93,8 +93,8 @@ class ServerPositionMappingTest {
     /** Each completion request, in order, waits on the next of these, if any. */
     private val completionGates = ArrayDeque<CompletableDeferred<Unit>>()
 
-    /** The `a` declared at 4 in [navigationText]. */
-    private val target = Location(uri = URI, range = Range(Position(0u, 4u), Position(0u, 5u)))
+    /** The `a` declared at 4 in [navigationText], or in [OTHER_URI] when set there. */
+    private var target = Location(uri = URI, range = Range(Position(0u, 4u), Position(0u, 5u)))
 
     private fun client(capabilities: ServerCapabilities): LSPClient {
         val fixture = TestLanguageServer(capabilities = capabilities)
@@ -434,7 +434,7 @@ class ServerPositionMappingTest {
     private fun EditorSession.showTheReference() {
         val panel = state.field(referencePanel)!!
         val entry = buildReferenceEntries(panel.locations) { null }.single()
-        showReference(state.facet(referenceServer)!!, entry, panel.sourceMapping)
+        showReference(state.facet(referenceServer)!!, entry, panel.requestFiles)
     }
 
     @Test
@@ -470,6 +470,64 @@ class ServerPositionMappingTest {
         session.showTheReference()
 
         assertEquals(10, session.state.selection.main.head.value)
+    }
+
+    /** The navigation target is the `a` at 4 in another open file, with [navigationText]. */
+    private fun targetInAnotherFile(client: LSPClient): EditorSession {
+        target = target.copy(uri = OTHER_URI)
+        return session(client, navigationText, ExtensionList(emptyList()), uri = OTHER_URI)
+    }
+
+    @Test
+    fun definitionTargetInAnotherOpenFileIsMappedThroughItsEdits() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { jumpToDefinition(session) }) { other.editAroundTarget() }
+
+        assertEquals(9, other.state.selection.main.head.value)
+        assertEquals(18, session.state.selection.main.head.value)
+    }
+
+    @Test
+    fun referenceInAnotherOpenFileIsMappedThroughItsEdits() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) { other.editAroundTarget() }
+        session.showTheReference()
+
+        assertEquals(10, other.state.selection.main.head.value)
+    }
+
+    @Test
+    fun referenceInAnotherOpenFileIsMappedThroughItsEditsWhileThePanelIsOpen() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+        other.editAroundTarget()
+        session.showTheReference()
+
+        assertEquals(10, other.state.selection.main.head.value)
+    }
+
+    @Test
+    fun aDefinitionTargetInAFileOpenedDuringTheRequestIsReadAgainstItsText() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        target = target.copy(uri = OTHER_URI)
+        session.cursorOnUse()
+        lateinit var other: EditorSession
+        // Upstream has no mapping for it, so it reads the position against the file now.
+        duringRequest(client, { jumpToDefinition(session) }) {
+            other = session(client, "// c\n$navigationText", ExtensionList(emptyList()), OTHER_URI)
+        }
+
+        assertEquals(4, other.state.selection.main.head.value)
     }
 
     // --- rename ---
