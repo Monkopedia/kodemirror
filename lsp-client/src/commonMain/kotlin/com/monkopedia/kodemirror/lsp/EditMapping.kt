@@ -35,6 +35,17 @@ internal fun List<TextEdit>.toOffsetEdits(doc: Text): List<OffsetEdit> = map { e
     OffsetEdit(minOf(a, b), maxOf(a, b), edit.newText)
 }
 
+/**
+ * Resolve completion `additionalTextEdits` against [doc], dropping an edit whose
+ * range is outside it, as upstream's `serverCompletionSource` does with
+ * `fromPositionChecked` (#532).
+ */
+internal fun List<TextEdit>.toCheckedOffsetEdits(doc: Text): List<OffsetEdit> = mapNotNull { edit ->
+    val a = fromPositionChecked(edit.range.start, doc) ?: return@mapNotNull null
+    val b = fromPositionChecked(edit.range.end, doc) ?: return@mapNotNull null
+    OffsetEdit(minOf(a, b), maxOf(a, b), edit.newText)
+}
+
 internal fun OffsetEdit.toChangeSpec(): ChangeSpec =
     ChangeSpec.Single(DocPos(from), DocPos(to), InsertContent.StringContent(text))
 

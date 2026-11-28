@@ -270,8 +270,10 @@ internal fun mapCompletionItem(
     val type = kindToType(item.kind)
     val info = documentationText(item.documentation)
     fun eagerEdits(ctx: CompletionApplyContext): List<OffsetEdit> = when {
-        queryMapping != null -> extraEdits.toOffsetEdits(doc).mapThrough(queryMapping.changes)
-        ctx.session.state.doc == doc -> extraEdits.toOffsetEdits(doc)
+        queryMapping != null -> extraEdits.toCheckedOffsetEdits(
+            doc
+        ).mapThrough(queryMapping.changes)
+        ctx.session.state.doc == doc -> extraEdits.toCheckedOffsetEdits(doc)
         else -> emptyList()
     }
 
@@ -397,7 +399,7 @@ private fun resolveThenApply(
                     DocPos((changes?.mapPos(pos, assoc) ?: pos).value.coerceIn(0, doc.length))
                 val from = map(ctx.from, -1)
                 val at = ctx.copy(from = from, to = maxOf(from, map(ctx.to, 1)))
-                val edits = resolved.additionalTextEdits.orEmpty().toOffsetEdits(startDoc)
+                val edits = resolved.additionalTextEdits.orEmpty().toCheckedOffsetEdits(startDoc)
                     .mapThrough(changes)
                 apply(at, resolved, edits)
             }

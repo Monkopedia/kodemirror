@@ -181,6 +181,17 @@ class ResolveThenApplyTest {
     }
 
     @Test
+    fun aResolvedAutoImportOutsideTheDocIsDropped() {
+        val outside = TextEdit(range = Range(Position(9u, 0u), Position(9u, 0u)), newText = "x")
+        val client = client { resolvedItem.copy(additionalTextEdits = listOf(outside)) }
+        val session = session(client)
+        accept(session, client)
+
+        assertScopeSurvived()
+        assertEquals("package p\n\nval x = 1\nval y = transform", session.state.doc.toString())
+    }
+
+    @Test
     fun anAutoImportWhoseRangeWasEditedDuringResolveIsDropped() {
         val gate = CompletableDeferred<Unit>()
         val client = client {
