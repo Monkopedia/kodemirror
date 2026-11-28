@@ -571,17 +571,12 @@ internal class Parse(
                     tokenEnd++
                     tokenValue = Term.ERR
                 }
-                val deletedStack = stack.split()
-                deletedStack.recoverByDelete(tokenValue, tokenEnd)
-                pushStackDedup(deletedStack, newStacks)
+                stack.recoverByDelete(tokenValue, tokenEnd)
+                pushStackDedup(stack, newStacks)
             } else if (finished == null || finished.score < force.score) {
                 finished = force
             }
         }
-
-        // Check if any recovered stack has finished
-        val foundFinished = findFinished(newStacks)
-        if (foundFinished != null) finished = foundFinished
 
         return finished
     }
