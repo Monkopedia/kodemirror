@@ -1153,7 +1153,6 @@ public final class com/monkopedia/kodemirror/state/TouchesResult : java/lang/Enu
 	public static final field No Lcom/monkopedia/kodemirror/state/TouchesResult;
 	public static final field Yes Lcom/monkopedia/kodemirror/state/TouchesResult;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun toBoolean ()Z
 	public static fun valueOf (Ljava/lang/String;)Lcom/monkopedia/kodemirror/state/TouchesResult;
 	public static fun values ()[Lcom/monkopedia/kodemirror/state/TouchesResult;
 }

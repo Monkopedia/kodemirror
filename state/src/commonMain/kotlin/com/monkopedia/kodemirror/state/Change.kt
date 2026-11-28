@@ -295,9 +295,7 @@ open class ChangeDesc internal constructor(internal val sections: IntArray) {
 enum class TouchesResult {
     No,
     Yes,
-    Cover;
-
-    fun toBoolean(): Boolean = this != No
+    Cover
 }
 
 /**

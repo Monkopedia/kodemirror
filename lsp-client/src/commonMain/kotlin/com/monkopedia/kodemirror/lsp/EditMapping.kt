@@ -23,6 +23,7 @@ import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.Text
+import com.monkopedia.kodemirror.state.TouchesResult
 import com.monkopedia.lsp.TextEdit
 
 /** An LSP [TextEdit] resolved to `[from, to)` offsets in one document. */
@@ -39,7 +40,7 @@ internal fun OffsetEdit.toChangeSpec(): ChangeSpec =
 
 /** Whether [changes] touched [edit]'s range, inclusive at both ends as upstream's `touchesRange`. */
 internal fun ChangeDesc.touches(edit: OffsetEdit): Boolean =
-    touchesRange(DocPos(edit.from), DocPos(edit.to)).toBoolean()
+    touchesRange(DocPos(edit.from), DocPos(edit.to)) != TouchesResult.No
 
 /**
  * Move completion edits read against the document a request saw through [changes]
