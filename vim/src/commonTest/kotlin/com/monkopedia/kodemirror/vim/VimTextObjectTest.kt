@@ -163,6 +163,23 @@ class VimTextObjectTest {
             h.assertCursorAt(0, 5)
         }
 
+    // Upstream ignores a count on i( / a(: the innermost pair is still targeted.
+    @Test
+    fun c_count_ci_paren_ignores_count() =
+        testVim(value = "a (b (c) d) e", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "2", "i", "(", "X", "<Esc>")
+            assertEquals("a (b (X) d) e", h.cm.getValue())
+            h.assertCursorAt(0, 6)
+        }
+
+    @Test
+    fun d_count_di_paren_ignores_count() =
+        testVim(value = "a (b (c) d) e", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("d", "2", "i", "(")
+            assertEquals("a (b () d) e", h.cm.getValue())
+            h.assertCursorAt(0, 6)
+        }
+
     @Test
     fun da_paren_deletes_including_parens() =
         testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
