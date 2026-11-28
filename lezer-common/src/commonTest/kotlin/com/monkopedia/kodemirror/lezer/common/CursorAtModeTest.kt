@@ -45,7 +45,10 @@ class CursorAtModeTest {
 
     private fun path(cursor: TreeCursor): String {
         val out = mutableListOf<String>()
-        do out.add(cursor.name.ifEmpty { "anon" } + cursor.from + "," + cursor.to) while (cursor.parent())
+        do {
+            val name = cursor.name.ifEmpty { "anon" }
+            out.add("$name${cursor.from},${cursor.to}")
+        } while (cursor.parent())
         return out.joinToString(" < ")
     }
 
@@ -56,6 +59,8 @@ class CursorAtModeTest {
     }
 
     @Test
-    fun aModedCursorStillSeesAnonymousNodes() =
-        assertEquals("a0,2 < anon0,4 < T0,4", path(tree.cursor(IterMode.INCLUDE_ANONYMOUS).moveTo(1, 1)))
+    fun aModedCursorStillSeesAnonymousNodes() = assertEquals(
+        "a0,2 < anon0,4 < T0,4",
+        path(tree.cursor(IterMode.INCLUDE_ANONYMOUS).moveTo(1, 1))
+    )
 }
