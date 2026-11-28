@@ -41,6 +41,7 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.MapMode
+import com.monkopedia.kodemirror.state.SelectionRange
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.Transaction
@@ -281,7 +282,7 @@ class VimEditor(val session: EditorSession) {
     internal var curOp: Operation? = null
     internal val marks: MutableMap<Int, BookmarkMarker> = mutableMapOf()
     internal var markIdCounter = 0
-    internal var virtualSelection: EditorSelection? = null
+    internal var virtualSelection: VirtualSelection? = null
     internal var lastChangeEndOffset: DocPos = DocPos.ZERO
     internal var cm6Query: SearchQuery? = null
     internal var lineHandleChanges: MutableList<ViewUpdate>? = null
@@ -303,6 +304,19 @@ class VimEditor(val session: EditorSession) {
 }
 
 internal var isMac: Boolean = false
+
+/**
+ * The full selection held aside while [forEachSelection] runs a command against one range at a
+ * time. Upstream keeps a CM6 `EditorSelection` here and mutates its `ranges` array in place, so the
+ * ranges are never re-normalized mid-loop. A Kotlin [EditorSelection] normalizes (sorts and merges)
+ * on every construction, which would drop a range that a change collapsed onto its neighbour and
+ * shift every later index, so the ranges are kept as a plain list until the loop ends.
+ */
+internal class VirtualSelection(val ranges: MutableList<SelectionRange>, val mainIndex: Int) {
+    fun map(changes: ChangeDesc) {
+        for (i in ranges.indices) ranges[i] = ranges[i].map(changes)
+    }
+}
 
 internal data class BracketMatch(val to: LinePos?)
 internal data class ScanResult(val pos: LinePos, val ch: String)
@@ -586,12 +600,7 @@ internal fun VimEditor.onChange(update: ViewUpdate) {
     for ((_, m) in marks) {
         m.update(update.changes)
     }
-    virtualSelection?.let { vs ->
-        virtualSelection = EditorSelection.create(
-            vs.ranges.map { it.map(update.changes) },
-            vs.mainIndex
-        )
-    }
+    virtualSelection?.map(update.changes)
     val op = curOp ?: Operation().also { curOp = it }
     update.changes.iterChanges(
         f = { _: DocPos, _: DocPos, fromB: DocPos, toB: DocPos, text: Text ->
@@ -758,12 +767,7 @@ internal fun VimEditor.onChangeLight(update: ViewUpdate) {
     for ((_, m) in marks) {
         m.update(update.changes)
     }
-    virtualSelection?.let { vs ->
-        virtualSelection = EditorSelection.create(
-            vs.ranges.map { it.map(update.changes) },
-            vs.mainIndex
-        )
-    }
+    virtualSelection?.map(update.changes)
     update.changes.iterChanges(
         f = { _: DocPos, _: DocPos, _: DocPos, toB: DocPos, _: Text ->
             lastChangeEndOffset = toB
@@ -900,6 +904,50 @@ internal fun VimEditor.overWriteSelection(text: String) {
         )
     )
     replaceSelection(text)
+}
+
+// -- multiselect (upstream @replit/codemirror-vim `CodeMirror` adapter) ------
+
+internal fun VimEditor.isInMultiSelectMode(): Boolean = session.state.selection.ranges.size > 1
+
+internal fun VimEditor.virtualSelectionMode(): Boolean = virtualSelection != null
+
+/**
+ * Runs [command] once per selection range, with the editor's selection narrowed to that single
+ * range, then restores every (possibly moved) range at once. Ranges not yet visited are mapped
+ * through each change by [onChange] / [onChangeLight].
+ */
+internal fun VimEditor.forEachSelection(command: () -> Unit) {
+    val selection = session.state.selection
+    val virtual = VirtualSelection(selection.ranges.toMutableList(), selection.mainIndex)
+    virtualSelection = virtual
+    try {
+        for (i in virtual.ranges.indices) {
+            val range = virtual.ranges[i]
+            session.dispatch(
+                TransactionSpec(
+                    selection = SelectionSpec.EditorSelectionSpec(
+                        EditorSelection.create(listOf(range))
+                    )
+                )
+            )
+            command()
+            virtual.ranges[i] = session.state.selection.ranges[0]
+        }
+        // Upstream dispatches its in-place-mutated selection without normalizing it, so two
+        // cursors a change collapsed together (e.g. `dd` on adjacent lines) survive as duplicates
+        // until the next transaction maps the selection. Kotlin's EditorSelection always
+        // normalizes, so they merge here instead.
+        session.dispatch(
+            TransactionSpec(
+                selection = SelectionSpec.EditorSelectionSpec(
+                    EditorSelection.create(virtual.ranges, virtual.mainIndex)
+                )
+            )
+        )
+    } finally {
+        virtualSelection = null
+    }
 }
 
 internal fun <T> VimEditor.operation(fn: () -> T): T {

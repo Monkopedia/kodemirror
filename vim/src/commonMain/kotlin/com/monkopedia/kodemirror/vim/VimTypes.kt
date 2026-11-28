@@ -276,6 +276,23 @@ internal class InputState {
         repeatOverride = null
         changeQueueList = null
     }
+
+    /** Upstream `cloneVimState` applied to an `InputState`: arrays are sliced, class instances cloned. */
+    fun copy(): InputState = InputState().also { n ->
+        n.prefixRepeat.addAll(prefixRepeat)
+        n.motionRepeat.addAll(motionRepeat)
+        n.operator = operator
+        n.operatorArgs = operatorArgs
+        n.motion = motion
+        n.motionArgs = motionArgs
+        n.keyBuffer.addAll(keyBuffer)
+        n.registerName = registerName
+        n.changeQueue = changeQueue?.let { ChangeQueue(it.inserted, it.removed.toMutableList()) }
+        n.operatorShortcut = operatorShortcut
+        n.selectedCharacter = selectedCharacter
+        n.repeatOverride = repeatOverride
+        n.changeQueueList = changeQueueList?.toMutableList()
+    }
 }
 
 internal data class ChangeQueue(
@@ -321,6 +338,14 @@ internal class SearchState {
     fun setScrollbarAnnotate(query: Regex?) {
         this.scrollbarAnnotate = query
     }
+
+    fun copy(): SearchState = SearchState().also { n ->
+        n.reversed = reversed
+        n.query = query
+        n.highlightTimeout = highlightTimeout
+        n.overlay = overlay
+        n.scrollbarAnnotate = scrollbarAnnotate
+    }
 }
 
 data class SearchOverlay(val query: Regex)
@@ -349,7 +374,8 @@ internal class VimState {
     var sel: LinePosRange = LinePosRange(LinePos(0, 0), LinePos(0, 0))
     var insertModeReturn: Boolean = false
     var visualBlock: Boolean = false
-    val marks: MutableMap<String, Marker> = mutableMapOf()
+    var marks: MutableMap<String, Marker> = mutableMapOf()
+        private set
     var visualMode: Boolean = false
     var insertMode: Boolean = false
     var pasteFn: Any? = null
@@ -360,7 +386,8 @@ internal class VimState {
     var lastEditActionCommand: ActionCommand? = null
     var lastPastedText: String? = null
     var lastMotion: MotionFn? = null
-    val options: MutableMap<String, VimOption> = mutableMapOf()
+    var options: MutableMap<String, VimOption> = mutableMapOf()
+        private set
     var lastEditInputState: InputState? = null
     var inputState: InputState = InputState()
     var visualLine: Boolean = false
@@ -376,6 +403,45 @@ internal class VimState {
     var overwrite: Boolean = false
     var keyMap: String? = null
     var textwidth: Int? = null
+
+    /**
+     * Port of upstream `cloneVimState` (multiselect support). Upstream copies every own property:
+     * arrays are sliced, instances of non-`Object` classes (`InputState`, `SearchState`, ...) are
+     * cloned recursively, and plain objects are SHARED — so [marks], [options], [lastSelection]
+     * and [lastEditActionCommand] are shared with the original, while [inputState],
+     * [lastEditInputState], [searchState_] and [sel] are copied. `insertEnd` is deliberately
+     * dropped, as upstream does.
+     */
+    fun copy(): VimState = VimState().also { n ->
+        n.onPasteFn = onPasteFn
+        n.sel = LinePosRange(sel.anchor, sel.head)
+        n.insertModeReturn = insertModeReturn
+        n.visualBlock = visualBlock
+        n.marks = marks
+        n.visualMode = visualMode
+        n.insertMode = insertMode
+        n.pasteFn = pasteFn
+        n.lastSelection = lastSelection
+        n.searchState_ = searchState_?.copy()
+        n.lastEditActionCommand = lastEditActionCommand
+        n.lastPastedText = lastPastedText
+        n.lastMotion = lastMotion
+        n.options = options
+        n.lastEditInputState = lastEditInputState?.copy()
+        n.inputState = inputState.copy()
+        n.visualLine = visualLine
+        n.insertModeRepeat = insertModeRepeat
+        n.lastHSPos = lastHSPos
+        n.lastHPos = lastHPos
+        n.wasInVisualBlock = wasInVisualBlock
+        n.status = status
+        n.exMode = exMode
+        n.mode = mode
+        n.expectLiteralNext = expectLiteralNext
+        n.overwrite = overwrite
+        n.keyMap = keyMap
+        n.textwidth = textwidth
+    }
 }
 
 internal data class VimLastSelection(

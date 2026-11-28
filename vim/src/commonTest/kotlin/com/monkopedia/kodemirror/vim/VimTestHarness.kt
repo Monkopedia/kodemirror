@@ -146,7 +146,9 @@ private val keyNameToVim = mapOf(
 internal fun typeKey(cm: VimEditor, key: String) {
     // Normalize browser-style key names to vim notation
     val normalizedKey = keyNameToVim[key] ?: key
-    val handled = Vim.handleKey(cm, normalizedKey, "user")
+    // Route through the same entry point the editor uses (VimExtension.handleKey), as upstream's
+    // vim_test.js does by dispatching real key events, so multi-cursor handling is exercised.
+    val handled = Vim.multiSelectHandleKey(cm, normalizedKey, "user")
     if (!handled) {
         val vim = cm.vim
         if (vim != null && vim.insertMode) {
@@ -157,6 +159,9 @@ internal fun typeKey(cm: VimEditor, key: String) {
                     // inserted text (matching real EditorView input handling).
                     val selCount = cm.listSelections().size
                     cm.replaceSelection(key)
+                    // A live session already signals "change" from its own update
+                    // pipeline (onChange -> onBeforeEndOperation).
+                    if (cm.vimPlugin != null) return
                     // Record the change for macro/repeat tracking.
                     // With multi-cursor, create a chain of Changes (one per
                     // selection) so the ignoreCount logic works correctly.
@@ -200,6 +205,10 @@ internal fun typeKey(cm: VimEditor, key: String) {
 /**
  * Run a vim test with the given initial document and cursor position.
  *
+ * With [live], every transaction is fed through the same steps as `VimExtension.update`
+ * (`onChange`, `onSelectionChange`, ending a non-vim operation) instead of the lightweight
+ * headless tracking.
+ *
  * Usage:
  * ```kotlin
  * @Test fun myTest() = testVim(value = "hello\nworld", cursor = LinePos(0, 0)) { helpers ->
@@ -211,6 +220,7 @@ internal fun typeKey(cm: VimEditor, key: String) {
 internal fun testVim(
     value: String = DEFAULT_CODE,
     cursor: LinePos? = null,
+    live: Boolean = false,
     fn: (VimHelpers) -> Unit
 ) {
     // Create editor state
@@ -276,6 +286,21 @@ internal fun testVim(
         // lastChangeEndOffset in sync for the headless test environment
         // (no VimExtension plugin to call onChange).
         val editor = cm ?: return@EditorSession
+        if (live) {
+            // Do exactly what VimExtension.update does for each transaction, so the full
+            // onChange / cursorActivity pipeline runs as it does in the editor.
+            val update = ViewUpdate(
+                session = editor.session,
+                state = editor.session.state,
+                transactions = listOf(tr)
+            )
+            if (update.docChanged) editor.onChange(update)
+            if (update.selectionSet) editor.onSelectionChange()
+            if (editor.curOp != null && editor.curOp?.isVimOp != true) {
+                editor.onBeforeEndOperation()
+            }
+            return@EditorSession
+        }
         if (editor.vimPlugin != null) return@EditorSession
         if (tr.docChanged) {
             val update = ViewUpdate(
@@ -287,6 +312,8 @@ internal fun testVim(
         }
     }
     cm = VimEditor(session)
+    // A non-null plugin tells VimEditor that selection changes reach it through update().
+    if (live) cm.vimPlugin = Unit
 
     // Initialize vim mode
     val vim = Vim.maybeInitVimState_(cm)
