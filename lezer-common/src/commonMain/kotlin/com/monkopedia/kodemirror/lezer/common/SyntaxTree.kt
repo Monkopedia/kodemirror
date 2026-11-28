@@ -335,6 +335,9 @@ internal object SpecialRecord {
 
 private const val BALANCE_BRANCH_FACTOR = 8
 
+/** Upstream's `CutOff.Depth`: below this many levels, [buildTree] stores nodes flat (#495). */
+private const val CUT_OFF_DEPTH = 2500
+
 /**
  * A syntax tree. Immutable, constructed by parsers.
  * Children may be [Tree] or [TreeBuffer] instances.
@@ -1428,31 +1431,52 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
         return Tree(type, children, positions, length, props)
     }
 
+    // Nodes [copyToBuffer] has opened and not yet written, five ints each: id, start, end, the
+    // buffer index their children ended at, and the cursor position where their children end.
+    var open = IntArray(5 * 16)
+
+    /**
+     * Upstream recurses once per nested node. A buffer's nodes can nest arbitrarily deep (empty
+     * nodes take no room), so the open nodes are kept on [open] instead (#495).
+     */
     fun copyToBuffer(bufferStart: Int, buffer: IntArray, indexIn: Int): Int {
-        var idx = indexIn
-        val id = cursor.id
-        val start = cursor.start
-        val end = cursor.end
-        val size = cursor.size
-        cursor.next()
-        if (size >= 0 && id < minRepeatType) {
-            val startIndex = idx
-            if (size > 4) {
-                val endPos = cursor.pos - (size - 4)
-                while (cursor.pos > endPos) {
-                    idx = copyToBuffer(bufferStart, buffer, idx)
+        var index = indexIn
+        var top = 0
+        do {
+            val id = cursor.id
+            val start = cursor.start
+            val end = cursor.end
+            val size = cursor.size
+            cursor.next()
+            if (size >= 0 && id < minRepeatType) {
+                if (size > 4) {
+                    if (top == open.size) open = open.copyOf(open.size * 2)
+                    open[top++] = id
+                    open[top++] = start
+                    open[top++] = end
+                    open[top++] = index
+                    open[top++] = cursor.pos - (size - 4)
+                } else {
+                    val startIndex = index
+                    buffer[--index] = startIndex
+                    buffer[--index] = end - bufferStart
+                    buffer[--index] = start - bufferStart
+                    buffer[--index] = id
                 }
+            } else if (size == SpecialRecord.CONTEXT_CHANGE) {
+                contextHash = id
+            } else if (size == SpecialRecord.LOOK_AHEAD) {
+                lookAhead = id
             }
-            buffer[--idx] = startIndex
-            buffer[--idx] = end - bufferStart
-            buffer[--idx] = start - bufferStart
-            buffer[--idx] = id
-        } else if (size == SpecialRecord.CONTEXT_CHANGE) {
-            contextHash = id
-        } else if (size == SpecialRecord.LOOK_AHEAD) {
-            lookAhead = id
-        }
-        return idx
+            while (top > 0 && cursor.pos <= open[top - 1]) {
+                buffer[--index] = open[top - 2]
+                buffer[--index] = open[top - 3] - bufferStart
+                buffer[--index] = open[top - 4] - bufferStart
+                buffer[--index] = open[top - 5]
+                top -= 5
+            }
+        } while (top > 0)
+        return index
     }
 
     fun findBufferSize(maxSize: Int, inRepeat: Int): BufferSizeResult? {
@@ -1566,7 +1590,59 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
         positions.add(from - base)
     }
 
-    fun takeNode(
+    /**
+     * Upstream's `takeFlatNode`: below [CUT_OFF_DEPTH], take the leaves under the cursor (up to
+     * one buffer's length) into a flat buffer, dropping the nodes that contain them.
+     */
+    fun takeFlatNode(
+        parentStart: Int,
+        minPos: Int,
+        children: MutableList<Any>,
+        positions: MutableList<Int>
+    ) {
+        // Leaves found, as id, start, end, last in the document first
+        val nodes = mutableListOf<Int>()
+        var stopAt = -1
+        while (cursor.pos > minPos) {
+            val size = cursor.size
+            if (size > 4) {
+                cursor.next()
+            } else if (stopAt > -1 && cursor.start < stopAt) {
+                break
+            } else {
+                if (stopAt < 0) stopAt = cursor.end - maxBufferLength
+                nodes.add(cursor.id)
+                nodes.add(cursor.start)
+                nodes.add(cursor.end)
+                cursor.next()
+            }
+        }
+        if (nodes.isNotEmpty()) {
+            val buffer = IntArray(nodes.size / 3 * 4)
+            val start = nodes[nodes.size - 2]
+            var j = 0
+            var i = nodes.size - 3
+            while (i >= 0) {
+                buffer[j++] = nodes[i]
+                buffer[j++] = nodes[i + 1] - start
+                buffer[j++] = nodes[i + 2] - start
+                buffer[j] = j + 1
+                j++
+                i -= 3
+            }
+            children.add(TreeBuffer(buffer, nodes[2] - start, nodeSet))
+            positions.add(start - parentStart)
+        }
+    }
+
+    // The nodes [takeNode] is inside, innermost last.
+    val pending = ArrayList<PendingNode>()
+
+    /**
+     * Takes the record at the cursor into [children]: a reused node, a buffer, or a node whose
+     * children [takeNode] goes on to take, which is pushed onto [pending].
+     */
+    fun startNode(
         parentStart: Int,
         minPos: Int,
         children: MutableList<Any>,
@@ -1586,23 +1662,12 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
                 SpecialRecord.REUSE -> {
                     children.add(reused[id])
                     positions.add(start - parentStart)
-                    return
                 }
-                SpecialRecord.CONTEXT_CHANGE -> {
-                    contextHash = id
-                    return
-                }
-                SpecialRecord.LOOK_AHEAD -> {
-                    lookAhead = id
-                    return
-                }
-                else -> return
+                SpecialRecord.CONTEXT_CHANGE -> contextHash = id
+                SpecialRecord.LOOK_AHEAD -> lookAhead = id
             }
+            return
         }
-
-        val type = types[id]
-        val node: Any
-        var startPos = start - parentStart
 
         val bufResult = if (end - start <= maxBufferLength) {
             findBufferSize(cursor.pos - minPos, inRepeat)
@@ -1617,88 +1682,110 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
             while (cursor.pos > endPos) {
                 bufIdx = copyToBuffer(bufResult.start, data, bufIdx)
             }
-            node = TreeBuffer(data, end - bufResult.start, nodeSet)
-            startPos = bufResult.start - parentStart
+            children.add(TreeBuffer(data, end - bufResult.start, nodeSet))
+            positions.add(bufResult.start - parentStart)
         } else {
             val endPos = cursor.pos - size
             cursor.next()
-            val localChildren = mutableListOf<Any>()
-            val localPositions = mutableListOf<Int>()
-            val localInRepeat = if (id >= minRepeatType) id else -1
-            var lastGroup = 0
-            var lastEnd = end
-            while (cursor.pos > endPos) {
-                if (localInRepeat >= 0 &&
-                    cursor.id == localInRepeat &&
-                    cursor.size >= 0
-                ) {
-                    if (cursor.end <= lastEnd - maxBufferLength) {
-                        makeRepeatLeaf(
-                            localChildren, localPositions, start,
-                            lastGroup, cursor.end, lastEnd,
-                            localInRepeat, lookAheadAtStart, contextAtStart
-                        )
-                        lastGroup = localChildren.size
-                        lastEnd = cursor.end
-                    }
-                    cursor.next()
-                } else {
-                    takeNode(
-                        start,
-                        endPos,
-                        localChildren,
-                        localPositions,
-                        localInRepeat,
-                        depth + 1
-                    )
-                }
-            }
-            if (localInRepeat >= 0 &&
-                lastGroup > 0 &&
-                lastGroup < localChildren.size
-            ) {
-                makeRepeatLeaf(
-                    localChildren, localPositions, start,
-                    lastGroup, start, lastEnd,
-                    localInRepeat, lookAheadAtStart, contextAtStart
+            pending.add(
+                PendingNode(
+                    id, start, end, endPos, depth, if (id >= minRepeatType) id else -1,
+                    lookAheadAtStart, contextAtStart, children, positions, start - parentStart
                 )
-            }
-            localChildren.reverse()
-            localPositions.reverse()
+            )
+        }
+    }
 
-            if (localInRepeat > -1 && lastGroup > 0) {
-                val make = makeBalanced(type, contextAtStart)
-                node = balanceRange(
-                    type, localChildren, localPositions,
-                    0, localChildren.size, 0, end - start, make, make
-                )
+    /** Builds [node] once its children are taken, and adds it to its parent's children. */
+    fun finishNode(node: PendingNode) {
+        val localChildren = node.localChildren
+        val localPositions = node.localPositions
+        val localInRepeat = node.inRepeat
+        if (localInRepeat >= 0 &&
+            node.lastGroup > 0 &&
+            node.lastGroup < localChildren.size
+        ) {
+            makeRepeatLeaf(
+                localChildren, localPositions, node.start,
+                node.lastGroup, node.start, node.lastEnd,
+                localInRepeat, node.lookAheadAtStart, node.contextAtStart
+            )
+        }
+        localChildren.reverse()
+        localPositions.reverse()
+
+        val type = types[node.id]
+        val length = node.end - node.start
+        val tree = if (localInRepeat > -1 && node.lastGroup > 0) {
+            val make = makeBalanced(type, node.contextAtStart)
+            balanceRange(
+                type, localChildren, localPositions,
+                0, localChildren.size, 0, length, make, make
+            )
+        } else {
+            makeTree(
+                type,
+                localChildren,
+                localPositions,
+                length,
+                node.lookAheadAtStart - node.end,
+                node.contextAtStart
+            )
+        }
+        node.children.add(tree)
+        node.positions.add(node.startPos)
+    }
+
+    /**
+     * Upstream's `takeNode`, which recurses once per tree level. That overflows a default JVM
+     * thread stack well before [CUT_OFF_DEPTH] (#495), so the nodes it is inside are kept on
+     * [pending] instead, and each loop step does what one upstream call level would do next.
+     */
+    fun takeNode(
+        parentStart: Int,
+        minPos: Int,
+        children: MutableList<Any>,
+        positions: MutableList<Int>
+    ) {
+        startNode(parentStart, minPos, children, positions, -1, 0)
+        while (pending.isNotEmpty()) {
+            val node = pending[pending.lastIndex]
+            if (cursor.pos <= node.endPos) {
+                pending.removeAt(pending.lastIndex)
+                finishNode(node)
+            } else if (node.inRepeat >= 0 &&
+                cursor.id == node.inRepeat &&
+                cursor.size >= 0
+            ) {
+                if (cursor.end <= node.lastEnd - maxBufferLength) {
+                    makeRepeatLeaf(
+                        node.localChildren, node.localPositions, node.start,
+                        node.lastGroup, cursor.end, node.lastEnd,
+                        node.inRepeat, node.lookAheadAtStart, node.contextAtStart
+                    )
+                    node.lastGroup = node.localChildren.size
+                    node.lastEnd = cursor.end
+                }
+                cursor.next()
+            } else if (node.depth > CUT_OFF_DEPTH) {
+                takeFlatNode(node.start, node.endPos, node.localChildren, node.localPositions)
             } else {
-                node = makeTree(
-                    type,
-                    localChildren,
-                    localPositions,
-                    end - start,
-                    lookAheadAtStart - end,
-                    contextAtStart
+                startNode(
+                    node.start,
+                    node.endPos,
+                    node.localChildren,
+                    node.localPositions,
+                    node.inRepeat,
+                    node.depth + 1
                 )
             }
         }
-
-        children.add(node)
-        positions.add(startPos)
     }
 
     val children = mutableListOf<Any>()
     val positions = mutableListOf<Int>()
     while (cursor.pos > 0) {
-        takeNode(
-            spec.start,
-            spec.bufferStart,
-            children,
-            positions,
-            -1,
-            0
-        )
+        takeNode(spec.start, spec.bufferStart, children, positions)
     }
     val length = spec.length ?: if (children.isNotEmpty()) {
         positions[0] + childLength(children[0])
@@ -1714,6 +1801,29 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
 }
 
 private class BufferSizeResult(var size: Int, var start: Int, var skip: Int)
+
+/** A node [buildTree]'s `takeNode` is inside: upstream's locals for one `takeNode` call level. */
+private class PendingNode(
+    val id: Int,
+    val start: Int,
+    val end: Int,
+    /** The cursor position where this node's children end. */
+    val endPos: Int,
+    val depth: Int,
+    /** This node's type id if it is a repeat type, else -1. */
+    val inRepeat: Int,
+    val lookAheadAtStart: Int,
+    val contextAtStart: Int,
+    /** The parent's children, which this node is added to when finished, at [startPos]. */
+    val children: MutableList<Any>,
+    val positions: MutableList<Int>,
+    val startPos: Int
+) {
+    val localChildren = mutableListOf<Any>()
+    val localPositions = mutableListOf<Int>()
+    var lastGroup = 0
+    var lastEnd = end
+}
 
 /**
  * Upstream memoises this in a module-level `WeakMap`. Without weak maps on every target, [sizes]
