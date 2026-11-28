@@ -20,6 +20,7 @@ package com.monkopedia.kodemirror.vim
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class VimTextObjectTest {
 
@@ -40,6 +41,126 @@ class VimTextObjectTest {
         testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
             h.doKeys("d", "i", "(")
             assertEquals("foo () qux", h.cm.getValue())
+        }
+
+    // ci( and friends (#227). Expected values come from @replit/codemirror-vim 6.4.0 driven in
+    // jsdom with the same document, cursor and keys.
+    @Test
+    fun ci_paren_enters_insert_with_parens_emptied() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "(")
+            assertEquals("foo () qux", h.cm.getValue())
+            assertTrue(h.vim.insertMode)
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_paren_changes_inner_parens() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_close_paren_changes_inner_parens() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", ")", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun cib_changes_inner_parens() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "b", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_paren_on_open_paren() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 4)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_paren_on_close_paren() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 12)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_paren_before_parens_targets_next_pair() =
+        testVim(value = "foo (bar baz) qux", cursor = LinePos(0, 1)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("foo (X) qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_paren_empty_parens() = testVim(value = "foo () qux", cursor = LinePos(0, 4)) { h ->
+        h.doKeys("c", "i", "(", "X", "<Esc>")
+        assertEquals("foo (X) qux", h.cm.getValue())
+        h.assertCursorAt(0, 5)
+    }
+
+    @Test
+    fun ci_paren_nested_changes_innermost() =
+        testVim(value = "a (b (c) d) e", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("a (b (X) d) e", h.cm.getValue())
+            h.assertCursorAt(0, 6)
+        }
+
+    @Test
+    fun ci_paren_nested_from_outer_level() =
+        testVim(value = "a (b (c) d) e", cursor = LinePos(0, 3)) { h ->
+            h.doKeys("c", "i", "(", "X", "<Esc>")
+            assertEquals("a (X) e", h.cm.getValue())
+            h.assertCursorAt(0, 3)
+        }
+
+    @Test
+    fun ci_paren_multiline() = testVim(value = "f(\n  a,\n  b\n)", cursor = LinePos(1, 2)) { h ->
+        h.doKeys("c", "i", "(", "X", "<Esc>")
+        assertEquals("f(X)", h.cm.getValue())
+        h.assertCursorAt(0, 2)
+    }
+
+    @Test
+    fun ci_paren_dot_repeat() = testVim(value = "x (a) y (b)", cursor = LinePos(0, 3)) { h ->
+        h.doKeys("c", "i", "(", "Z", "<Esc>", "f", "b", ".")
+        assertEquals("x (Z) y (Z)", h.cm.getValue())
+        h.assertCursorAt(0, 9)
+    }
+
+    @Test
+    fun ci_brace_changes_inner_braces() =
+        testVim(value = "foo {bar baz} qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "{", "X", "<Esc>")
+            assertEquals("foo {X} qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_capital_b_changes_inner_braces() =
+        testVim(value = "foo {bar baz} qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "B", "X", "<Esc>")
+            assertEquals("foo {X} qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
+        }
+
+    @Test
+    fun ci_bracket_changes_inner_brackets() =
+        testVim(value = "foo [bar baz] qux", cursor = LinePos(0, 6)) { h ->
+            h.doKeys("c", "i", "[", "X", "<Esc>")
+            assertEquals("foo [X] qux", h.cm.getValue())
+            h.assertCursorAt(0, 5)
         }
 
     @Test
