@@ -21,6 +21,7 @@ package com.monkopedia.kodemirror.test
 import com.monkopedia.kodemirror.commands.indentWithTab
 import com.monkopedia.kodemirror.commands.standardKeymap
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.view.KeyBinding
 import com.monkopedia.kodemirror.view.keymap
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,5 +81,25 @@ class PressKeyTest {
         assertEquals(false, session.pressKey("Enter"))
         assertEquals(false, session.pressKey("Ctrl-x"))
         session.assertDoc("ax b")
+    }
+
+    @Test
+    fun modResolvesAsItDoesInABinding() {
+        var ran = 0
+        val session = testEditorSession(
+            extensions = keymap.of(
+                listOf(
+                    KeyBinding(
+                        key = "Mod-k",
+                        run = {
+                            ran++
+                            true
+                        }
+                    )
+                )
+            )
+        )
+        assertEquals(true, session.pressKey("Mod-k"))
+        assertEquals(1, ran)
     }
 }
