@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.vim
 
+import com.monkopedia.kodemirror.commands.cursorCharLeft
 import com.monkopedia.kodemirror.commands.history
 import com.monkopedia.kodemirror.language.indentService
 import com.monkopedia.kodemirror.state.DocPos
@@ -148,9 +149,24 @@ internal fun typeKey(cm: VimEditor, key: String) {
     val normalizedKey = keyNameToVim[key] ?: key
     // Route through the same entry point the editor uses (VimExtension.handleKey), as upstream's
     // vim_test.js does by dispatching real key events, so multi-cursor handling is exercised.
+    // VimPluginValue.handleKey appends every key to vim.status before dispatching; the
+    // "vim-command-done" / "vim-mode-change" listeners registered by testVim reset it.
+    cm.vim?.let { it.status += normalizedKey }
     val handled = Vim.multiSelectHandleKey(cm, normalizedKey, "user")
     if (!handled) {
         val vim = cm.vim
+        if (vim != null && vim.insertMode && vim.overwrite) {
+            // VimPluginValue.handleKey's overwrite (Replace mode) branch.
+            if (key.length == 1 && key != "\n") {
+                val selCount = cm.listSelections().size
+                cm.overWriteSelection(key)
+                if (cm.vimPlugin == null) signalTypedChange(cm, key, selCount)
+                return
+            } else if (key == "Backspace" || normalizedKey == "<BS>") {
+                cursorCharLeft(cm.session)
+                return
+            }
+        }
         if (vim != null && vim.insertMode) {
             when {
                 key.length == 1 -> {
@@ -162,21 +178,7 @@ internal fun typeKey(cm: VimEditor, key: String) {
                     // A live session already signals "change" from its own update
                     // pipeline (onChange -> onBeforeEndOperation).
                     if (cm.vimPlugin != null) return
-                    // Record the change for macro/repeat tracking.
-                    // With multi-cursor, create a chain of Changes (one per
-                    // selection) so the ignoreCount logic works correctly.
-                    val first = Change(text = listOf(key))
-                    var last = first
-                    for (i in 1 until selCount) {
-                        val next = Change(text = listOf(key))
-                        last.next = next
-                        last = next
-                    }
-                    // Drive recording through the registered "change" handlers,
-                    // exactly as the editor's operation pipeline does, rather
-                    // than calling the recorder directly. Calling onChange here
-                    // masked the missing change-event wiring behind #21.
-                    cm.events.getHandlers("change")?.forEach { it(arrayOf(cm, first)) }
+                    signalTypedChange(cm, key, selCount)
                 }
                 key == "Enter" || key == "Return" -> {
                     // Simulate Enter in insert mode: insert newline with
@@ -200,6 +202,28 @@ internal fun typeKey(cm: VimEditor, key: String) {
             }
         }
     }
+}
+
+/**
+ * Records a typed [key] (inserted at [selCount] selections) through the registered "change"
+ * handlers, as the headless session has no update pipeline to do it.
+ */
+private fun signalTypedChange(cm: VimEditor, key: String, selCount: Int) {
+    // Record the change for macro/repeat tracking.
+    // With multi-cursor, create a chain of Changes (one per
+    // selection) so the ignoreCount logic works correctly.
+    val first = Change(text = listOf(key))
+    var last = first
+    for (i in 1 until selCount) {
+        val next = Change(text = listOf(key))
+        last.next = next
+        last = next
+    }
+    // Drive recording through the registered "change" handlers,
+    // exactly as the editor's operation pipeline does, rather
+    // than calling the recorder directly. Calling onChange here
+    // masked the missing change-event wiring behind #21.
+    cm.events.getHandlers("change")?.forEach { it(arrayOf(cm, first)) }
 }
 
 /**
@@ -319,6 +343,9 @@ internal fun testVim(
     val vim = Vim.maybeInitVimState_(cm)
     Vim.resetVimGlobalState_()
     resetVimContext(cm)
+    // VimPluginValue resets the status line on these events.
+    cm.on("vim-command-done") { cm.vim?.status = "" }
+    cm.on("vim-mode-change") { cm.vim?.status = "" }
 
     val helpers = VimHelpers(cm, vim)
 

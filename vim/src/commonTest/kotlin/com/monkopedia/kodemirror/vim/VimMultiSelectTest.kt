@@ -45,8 +45,9 @@ class VimMultiSelectTest {
         doc: String,
         sel: String,
         main: Int,
-        mode: String
-    ) = checkRanges(value, cursors.map { it to it }, keys, doc, sel, main, mode)
+        mode: String,
+        setup: (VimHelpers) -> Unit = {}
+    ) = checkRanges(value, cursors.map { it to it }, keys, doc, sel, main, mode, setup)
 
     private fun checkRanges(
         value: String,
@@ -55,10 +56,11 @@ class VimMultiSelectTest {
         doc: String,
         sel: String,
         main: Int,
-        mode: String
+        mode: String,
+        setup: (VimHelpers) -> Unit = {}
     ) {
-        checkRangesIn(live = false, value, ranges, keys, doc, sel, main, mode)
-        checkRangesIn(live = true, value, ranges, keys, doc, sel, main, mode)
+        checkRangesIn(live = false, value, ranges, keys, doc, sel, main, mode, setup)
+        checkRangesIn(live = true, value, ranges, keys, doc, sel, main, mode, setup)
     }
 
     private fun checkRangesIn(
@@ -69,7 +71,8 @@ class VimMultiSelectTest {
         doc: String,
         sel: String,
         main: Int,
-        mode: String
+        mode: String,
+        setup: (VimHelpers) -> Unit
     ) = testVim(value = value, live = live) { h ->
         h.cm.session.dispatch(
             TransactionSpec(
@@ -86,6 +89,7 @@ class VimMultiSelectTest {
             h.cm.onSelectionChange()
             h.cm.onBeforeEndOperation()
         }
+        setup(h)
         h.doKeys(*keys.toTypedArray())
         val vim = h.cm.vim!!
         val s = h.cm.session.state.selection
@@ -430,8 +434,8 @@ class VimMultiSelectTest {
             threeLines,
             listOf(0, 8),
             listOf("R", "x", "<Esc>"),
-            doc = "xfoo bar\nxbaz qux\nzed wix",
-            sel = "0,9",
+            doc = "xoo bar\nxaz qux\nzed wix",
+            sel = "0,8",
             main = 0,
             mode = "normal"
         )
@@ -733,6 +737,57 @@ class VimMultiSelectTest {
         listOf("y", "P"),
         doc = "bazfoo bar\nbazbaz qux\nzed wix",
         sel = "3,14",
+        main = 0,
+        mode = "normal"
+    )
+
+    // Insert-mode mapping prefix: each cursor keeps its own changeQueue between keys, so the
+    // `j` typed before `k` completes `jk` is removed at every cursor.
+    @Test
+    fun imap_jk_2() = check(
+        threeLines,
+        listOf(0, 8),
+        listOf("i", "j", "k"),
+        doc = "foo bar\nbaz qux\nzed wix",
+        sel = "0,8",
+        main = 0,
+        mode = "normal",
+        setup = { Vim.map("jk", "<Esc>", "insert") }
+    )
+
+    @Test
+    fun imap_x_jk_2() = check(
+        threeLines,
+        listOf(0, 8),
+        listOf("i", "X", "j", "k"),
+        doc = "Xfoo bar\nXbaz qux\nzed wix",
+        sel = "0,9",
+        main = 0,
+        mode = "normal",
+        setup = { Vim.map("jk", "<Esc>", "insert") }
+    )
+
+    // <CR> only dismisses an open notification; the next key acts normally.
+    @Test
+    fun notification_cr_then_x_2() = check(
+        threeLines,
+        listOf(0, 8),
+        listOf("<CR>", "x"),
+        doc = "oo bar\naz qux\nzed wix",
+        sel = "0,7",
+        main = 0,
+        mode = "normal",
+        setup = { h -> Vim.handleEx(h.cm, "registers") }
+    )
+
+    // Marks are shared by the per-cursor state clones: the second cursor's `ma` wins.
+    @Test
+    fun mark_shared_between_cursors_2() = check(
+        threeLines,
+        listOf(0, 8),
+        listOf("m", "a", "$", "`", "a", "x"),
+        doc = "foo bar\naz qux\nzed wix",
+        sel = "8",
         main = 0,
         mode = "normal"
     )

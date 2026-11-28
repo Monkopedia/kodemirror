@@ -134,7 +134,12 @@ object Vim : VimApiInterface {
         ) {
             // allow editor to exit multiselect
             clearInputState(cm)
-        } else if (visualBlock || !wasMultiselect || cm.virtualSelectionMode()) {
+        } else if (
+            // Upstream tests `cm.inVirtualSelectionMode`, which its adapter never defines (always
+            // false). virtualSelectionMode() is only true on re-entry from inside forEachSelection,
+            // which nothing currently does.
+            visualBlock || !wasMultiselect || cm.virtualSelectionMode()
+        ) {
             isHandled = handleKey(cm, key, origin)
         } else {
             val old = vim.copy()
@@ -338,6 +343,9 @@ object Vim : VimApiInterface {
     // (`.`) and macros can replay the text typed during a change/insert command.
     // The recorder itself only acts while in insert mode (see onChange), so the
     // handler can stay registered for the lifetime of vim mode.
+    // Deliberately registered once per editor. Upstream adds its listener in enterInsertMode, once
+    // per cursor under multiSelectHandleKey, so with N cursors it records every typed key N times
+    // and `.` replays the insert N-fold (#452). kodemirror does not reproduce that.
     internal fun registerChangeHandler(cm: VimEditor) {
         if (changeHandlers.containsKey(cm)) return
         val handler: (Array<out Any?>) -> Unit = { args ->
