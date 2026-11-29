@@ -36,7 +36,11 @@ import kotlin.test.assertEquals
  * `LintPanel.update`'s collection loop over its mapped decoration set.
  */
 class LintTooltipPanelTest {
-    private class Case(val doc: String, val diagnostics: List<Diagnostic>, val change: ChangeSpec? = null)
+    private class Case(
+        val doc: String,
+        val diagnostics: List<Diagnostic>,
+        val change: ChangeSpec? = null
+    )
 
     private fun d(from: Int, to: Int, message: String) =
         Diagnostic(DocPos(from), DocPos(to), Severity.ERROR, message)
@@ -52,7 +56,9 @@ class LintTooltipPanelTest {
         Case("hello world", listOf(d(0, 5, "a"), d(3, 8, "b"))),
         Case("hello world", listOf(d(6, 8, "late"), d(0, 2, "early"), d(3, 3, "pt"))),
         Case("hello world", listOf(d(2, 4, "gone"), d(6, 8, "kept")), delete(1, 5)),
-        Case("ab\ncd", listOf(d(1, 4, "multi")))
+        Case("ab\ncd", listOf(d(1, 4, "multi"))),
+        Case("hello world", listOf(d(3, 8, "rng"), d(3, 3, "pt"))),
+        Case("hello world", listOf(d(0, 3, "l"), d(3, 6, "r"), d(3, 3, "p")))
     )
 
     private val expected = listOf(
@@ -61,7 +67,9 @@ class LintTooltipPanelTest {
         "panel=a,b | 0-:null:- 0+:0-3:a 1-:0-3:a 1+:0-3:a 2-:0-3:a 2+:0-3:a 3-:0-3:a 3+:3-5:a+b 4-:3-5:a+b 4+:3-5:a+b 5-:3-5:a+b 5+:5-8:b 6-:5-8:b 6+:5-8:b 7-:5-8:b 7+:5-8:b 8-:5-8:b 8+:null:- 9-:null:- 9+:null:- 10-:null:- 10+:null:- 11-:null:- 11+:null:-",
         "panel=early,pt,late | 0-:null:- 0+:0-2:early 1-:0-2:early 1+:0-2:early 2-:0-2:early 2+:null:- 3-:3-3:pt 3+:3-3:pt 4-:null:- 4+:null:- 5-:null:- 5+:null:- 6-:null:- 6+:6-8:late 7-:6-8:late 7+:6-8:late 8-:6-8:late 8+:null:- 9-:null:- 9+:null:- 10-:null:- 10+:null:- 11-:null:- 11+:null:-",
         "panel=kept | 0-:null:- 0+:null:- 1-:null:- 1+:null:- 2-:null:- 2+:2-4:kept 3-:2-4:kept 3+:2-4:kept 4-:2-4:kept 4+:null:- 5-:null:- 5+:null:- 6-:null:- 6+:null:- 7-:null:- 7+:null:-",
-        "panel=multi | 0-:null:- 0+:null:- 1-:null:- 1+:1-4^:multi 2-:1-4^:multi 2+:1-4^:multi 3-:1-4^:multi 3+:1-4^:multi 4-:1-4^:multi 4+:null:- 5-:null:- 5+:null:-"
+        "panel=multi | 0-:null:- 0+:null:- 1-:null:- 1+:1-4^:multi 2-:1-4^:multi 2+:1-4^:multi 3-:1-4^:multi 3+:1-4^:multi 4-:1-4^:multi 4+:null:- 5-:null:- 5+:null:-",
+        "panel=pt,rng | 0-:null:- 0+:null:- 1-:null:- 1+:null:- 2-:null:- 2+:null:- 3-:3-3:pt+rng 3+:3-3:pt+rng 4-:3-8:rng 4+:3-8:rng 5-:3-8:rng 5+:3-8:rng 6-:3-8:rng 6+:3-8:rng 7-:3-8:rng 7+:3-8:rng 8-:3-8:rng 8+:null:- 9-:null:- 9+:null:- 10-:null:- 10+:null:- 11-:null:- 11+:null:-",
+        "panel=l,p,r | 0-:null:- 0+:0-3:l 1-:0-3:l 1+:0-3:l 2-:0-3:l 2+:0-3:l 3-:0-3:l 3+:3-3:p+r 4-:3-6:r 4+:3-6:r 5-:3-6:r 5+:3-6:r 6-:3-6:r 6+:null:- 7-:null:- 7+:null:- 8-:null:- 8+:null:- 9-:null:- 9+:null:- 10-:null:- 10+:null:- 11-:null:- 11+:null:-"
     )
 
     private fun dump(case: Case): String {
@@ -69,7 +77,9 @@ class LintTooltipPanelTest {
             EditorStateConfig(doc = case.doc.asDoc(), extensions = lintState)
         ).update(TransactionSpec(effects = listOf(setDiagnosticsEffect.of(case.diagnostics)))).state
         case.change?.let { state = state.update(TransactionSpec(changes = it)).state }
-        val panel = panelDiagnostics(state.field(lintState).pieceSet).joinToString(",") { it.message }
+        val panel = panelDiagnostics(state.field(lintState).pieceSet).joinToString(",") {
+            it.message
+        }
         val tips = (0..state.doc.length).flatMap { pos ->
             listOf(-1, 1).map { side ->
                 val t = lintTooltipAt(state, pos, side)
