@@ -262,13 +262,12 @@ final class com.monkopedia.kodemirror.language/TreeIndentContext : com.monkopedi
         final fun <get-baseIndent>(): kotlin/Int // com.monkopedia.kodemirror.language/TreeIndentContext.baseIndent.<get-baseIndent>|<get-baseIndent>(){}[0]
     final val baseIndentFor // com.monkopedia.kodemirror.language/TreeIndentContext.baseIndentFor|{}baseIndentFor[0]
         final fun <get-baseIndentFor>(): kotlin/Function1<com.monkopedia.kodemirror.lezer.common/SyntaxNode, kotlin/Int> // com.monkopedia.kodemirror.language/TreeIndentContext.baseIndentFor.<get-baseIndentFor>|<get-baseIndentFor>(){}[0]
+    final val node // com.monkopedia.kodemirror.language/TreeIndentContext.node|{}node[0]
+        final fun <get-node>(): com.monkopedia.kodemirror.lezer.common/SyntaxNode // com.monkopedia.kodemirror.language/TreeIndentContext.node.<get-node>|<get-node>(){}[0]
     final val pos // com.monkopedia.kodemirror.language/TreeIndentContext.pos|{}pos[0]
         final fun <get-pos>(): com.monkopedia.kodemirror.state/DocPos // com.monkopedia.kodemirror.language/TreeIndentContext.pos.<get-pos>|<get-pos>(){}[0]
     final val textAfter // com.monkopedia.kodemirror.language/TreeIndentContext.textAfter|{}textAfter[0]
         final fun <get-textAfter>(): kotlin/String // com.monkopedia.kodemirror.language/TreeIndentContext.textAfter.<get-textAfter>|<get-textAfter>(){}[0]
-
-    final var node // com.monkopedia.kodemirror.language/TreeIndentContext.node|{}node[0]
-        final fun <get-node>(): com.monkopedia.kodemirror.lezer.common/SyntaxNode // com.monkopedia.kodemirror.language/TreeIndentContext.node.<get-node>|<get-node>(){}[0]
 
     final fun continueAt(): kotlin/Int? // com.monkopedia.kodemirror.language/TreeIndentContext.continueAt|continueAt(){}[0]
 }

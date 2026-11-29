@@ -18,8 +18,10 @@
  */
 package com.monkopedia.kodemirror.language
 
+import com.monkopedia.kodemirror.lezer.common.NodeIterator
 import com.monkopedia.kodemirror.lezer.common.NodeProp
 import com.monkopedia.kodemirror.lezer.common.SyntaxNode
+import com.monkopedia.kodemirror.lezer.common.Tree
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
@@ -212,17 +214,24 @@ class TreeIndentContext(
         simulateDoubleBreak: Boolean = false
     ) : this(state, pos, simulateBreak, simulateDoubleBreak, null)
 
+    /** The context the tree indentation was requested with; [continueAt] resumes from it. */
     internal var base: IndentContext? = null
 
     override val root: IndentContext get() = base?.root ?: this
 
     /**
-     * The current context node. Initially the innermost node at the indent
-     * position, but updated by [indentFrom] to the node bearing the indent
-     * strategy before the strategy function is called.
+     * The entry of the layered node stack (see [Tree.resolveStack]) this context's strategy
+     * belongs to. A context built directly, rather than by [getIndentation], starts at the
+     * innermost entry for [pos].
      */
-    var node: SyntaxNode = syntaxTree(state).resolveInner(pos.value)
-        internal set
+    internal var context: NodeIterator? = null
+        get() = field ?: syntaxIndentationStack(syntaxTree(state), pos.value).also { field = it }
+
+    /**
+     * The syntax node the indentation strategy applies to. Inside a mounted overlay, the
+     * entries after it can be host-language nodes that do not structurally enclose it.
+     */
+    val node: SyntaxNode get() = context!!.node
 
     /** The text on the line after the indent position. */
     val textAfter: String
@@ -238,11 +247,12 @@ class TreeIndentContext(
     }
 
     /**
-     * Skip to parent node's indent strategy. Use this when a node's
-     * strategy doesn't want to handle the current case and defers to
-     * an ancestor.
+     * Continue looking for an indentation strategy in the nodes after [node] in the layered
+     * stack (its parents, crossing into host-language layers from an overlay) and return its
+     * result. Use this when a node's strategy defers to an enclosing one. Matches
+     * CodeMirror's `TreeIndentContext.continue`.
      */
-    fun continueAt(): Int? = indentFrom(node.parent, pos, this)
+    fun continueAt(): Int? = indentFor(context!!.next, base ?: this, pos)
 }
 
 /**
@@ -275,31 +285,61 @@ fun getIndentation(context: IndentContext, pos: DocPos): Int? {
     // Try tree-based indentation, when the tree reaches [pos]
     val tree = syntaxTree(state)
     return if (tree.length >= pos.value) {
-        val cx = TreeIndentContext(
-            state,
-            pos,
-            context.simulateBreak,
-            context.simulateDoubleBreak,
-            context.overrideIndentation
-        )
-        cx.base = context
-        getTreeIndent(cx)
+        indentFor(syntaxIndentationStack(tree, pos.value), context, pos)
     } else {
         null
     }
 }
 
-private fun getTreeIndent(cx: TreeIndentContext): Int? = indentFrom(cx.node, cx.pos, cx)
+/**
+ * The layered node stack that tree indentation walks at [pos]: [Tree.resolveStack], with the
+ * nodes between it and the innermost unfinished node before [pos] spliced in front. Matches
+ * CodeMirror's `syntaxIndentation`.
+ */
+private fun syntaxIndentationStack(ast: Tree, pos: Int): NodeIterator {
+    var stack = ast.resolveStack(pos)
+    val inner = ast.resolveInner(pos, -1).resolve(pos, 0).enterUnfinishedNodesBefore(pos)
+    if (inner != stack.node) {
+        val top = stack.node
+        val add = mutableListOf<SyntaxNode>()
+        var cur: SyntaxNode? = inner
+        while (cur != null &&
+            !(
+                cur.from < top.from ||
+                    cur.to > top.to ||
+                    cur.from == top.from &&
+                    cur.type == top.type
+                )
+        ) {
+            add += cur
+            cur = cur.parent
+        }
+        for (i in add.indices.reversed()) stack = NodeIterator(add[i], stack)
+    }
+    return stack
+}
 
-internal fun indentFrom(start: SyntaxNode?, pos: DocPos, cx: TreeIndentContext): Int? {
-    var node = start
-    while (node != null) {
-        val strategy = indentStrategy(node)
+/**
+ * Run the first indentation strategy found along [stack], each with a fresh
+ * [TreeIndentContext] on [base]. Matches CodeMirror's `indentFor`.
+ */
+private fun indentFor(stack: NodeIterator?, base: IndentContext, pos: DocPos): Int? {
+    var cur = stack
+    while (cur != null) {
+        val strategy = indentStrategy(cur.node)
         if (strategy != null) {
-            cx.node = node
+            val cx = TreeIndentContext(
+                base.state,
+                pos,
+                base.simulateBreak,
+                base.simulateDoubleBreak,
+                base.overrideIndentation
+            )
+            cx.base = base
+            cx.context = cur
             return strategy(cx)
         }
-        node = node.parent
+        cur = cur.next
     }
     return 0
 }
