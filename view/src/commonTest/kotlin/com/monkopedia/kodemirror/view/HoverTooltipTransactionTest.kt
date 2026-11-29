@@ -63,8 +63,9 @@ class HoverTooltipTransactionTest {
         return plugin.currentTooltip?.let { "${it.pos}-${it.end}" } ?: "none"
     }
 
-    private fun insert(at: Int, text: String) =
-        TransactionSpec(changes = ChangeSpec.Single(DocPos(at), insert = InsertContent.StringContent(text)))
+    private fun insert(at: Int, text: String) = TransactionSpec(
+        changes = ChangeSpec.Single(DocPos(at), insert = InsertContent.StringContent(text))
+    )
 
     private fun delete(from: Int, to: Int) =
         TransactionSpec(changes = ChangeSpec.Single(DocPos(from), DocPos(to)))
@@ -92,7 +93,10 @@ class HoverTooltipTransactionTest {
 
     @Test
     fun hideOnHidesForTheTransactionsItAccepts() {
-        assertEquals("none", after(TransactionSpec(effects = listOf(ping.of(Unit))), hideOn = pinged))
+        assertEquals(
+            "none",
+            after(TransactionSpec(effects = listOf(ping.of(Unit))), hideOn = pinged)
+        )
         assertEquals("3-6", after(insert(9, "z"), hideOn = pinged))
         assertEquals("none", after(insert(9, "z"), hideOn = { _, tooltip -> tooltip.end == 6 }))
     }

@@ -265,23 +265,22 @@ fun hoverTooltip(
     hideOn: ((Transaction, Tooltip) -> Boolean)? = null,
     hideOnChange: Boolean = false,
     source: suspend (EditorSession, Int) -> Tooltip?
-): Extension =
-    ViewPlugin.define(
-        create = { session ->
-            HoverTooltipPlugin(
-                session,
-                asyncSource = source,
-                hoverTime = hoverTime,
-                hideOn = hideOn,
-                hideOnChange = hideOnChange
-            )
-        },
-        configure = {
-            copy(
-                decorations = { _ -> RangeSet.empty() }
-            )
-        }
-    ).asExtension()
+): Extension = ViewPlugin.define(
+    create = { session ->
+        HoverTooltipPlugin(
+            session,
+            asyncSource = source,
+            hoverTime = hoverTime,
+            hideOn = hideOn,
+            hideOnChange = hideOnChange
+        )
+    },
+    configure = {
+        copy(
+            decorations = { _ -> RangeSet.empty() }
+        )
+    }
+).asExtension()
 
 /** The 0.3.x synchronous `hoverTooltip`, kept for binary compatibility. */
 @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
