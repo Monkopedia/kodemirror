@@ -26,6 +26,7 @@ import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Extension
+import com.monkopedia.kodemirror.state.Prec
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.MapMode
@@ -406,7 +407,9 @@ fun snippets(): Extension {
         listOf(
             snippetState,
             decoPlugin.asExtension(),
-            keymap.of(snippetKeymap)
+            // Highest precedence, as upstream's `addSnippetKeymap`, so Tab moves between fields
+            // ahead of other Tab bindings.
+            Prec.highest(keymap.of(snippetKeymap))
         )
     )
 }
