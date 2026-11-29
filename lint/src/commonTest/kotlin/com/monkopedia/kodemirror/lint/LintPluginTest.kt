@@ -394,7 +394,10 @@ class LintPluginTest {
     }
 
     /** Calls at 200 ms and 400 ms, sending [send] at 200 ms with no document change. */
-    private fun TestScope.callsAround(send: StateEffectType<Unit>, vararg configs: LintConfig): String {
+    private fun TestScope.callsAround(
+        send: StateEffectType<Unit>,
+        vararg configs: LintConfig
+    ): String {
         var calls = 0
         val source: LintSource = { _ ->
             calls++

@@ -461,7 +461,13 @@ internal val lintConfig: Facet<LintConfigInput, CombinedLintConfig> = Facet.defi
             autoPanel = inputs.any { it.config.autoPanel },
             needsRefresh = inputs.fold(null as ((ViewUpdate) -> Boolean)?) { acc, input ->
                 val next = input.config.needsRefresh
-                if (acc == null) next else if (next == null) acc else { u -> acc(u) || next(u) }
+                if (acc == null) {
+                    next
+                } else if (next == null) {
+                    acc
+                } else {
+                    { u -> acc(u) || next(u) }
+                }
             }
         )
     }
