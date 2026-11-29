@@ -52,14 +52,14 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Extension
-import com.monkopedia.kodemirror.state.Prec
-import com.monkopedia.kodemirror.state.asSlot
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.LanguageDataKey
+import com.monkopedia.kodemirror.state.Prec
 import com.monkopedia.kodemirror.state.Slot
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.asSlot
 import com.monkopedia.kodemirror.state.codePointAt
 import com.monkopedia.kodemirror.state.codePointSize
 import com.monkopedia.kodemirror.view.EditorSession
