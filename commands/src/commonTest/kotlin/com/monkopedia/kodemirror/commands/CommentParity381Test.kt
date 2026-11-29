@@ -506,4 +506,37 @@ class CommentParity381Test {
         }
         assertEquals(emptyList(), mismatches)
     }
+
+    /**
+     * The language data is read with side 1, as upstream's `getConfig` does: at a line start that
+     * is a region boundary, the region after it applies (`issue-381/comment611b.mjs`).
+     */
+    @Test
+    fun commentTokensAreReadWithSideOne() {
+        val boundary = 3
+        val bySide = languageData.of { _, pos, side ->
+            val before = pos.value < boundary || (pos.value == boundary && side < 0)
+            listOf(mapOf("commentTokens" to CommentTokens(line = if (before) "//" else "#")))
+        }
+        val view = EditorSession(
+            EditorState.create(
+                EditorStateConfig(
+                    doc = "ab\ncd".asDoc(),
+                    selection = SelectionSpec.EditorSelectionSpec(
+                        EditorSelection.single(DocPos(3))
+                    ),
+                    extensions = bySide
+                )
+            )
+        )
+        assertEquals(true, toggleComment(view))
+        assertEquals("ab\n# cd", view.state.doc.toString())
+        assertEquals(
+            listOf(5 to 5),
+            view.state.selection.ranges.map {
+                it.anchor.value to
+                    it.head.value
+            }
+        )
+    }
 }
