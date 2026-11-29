@@ -13,68 +13,26 @@
  * through onPreviewKeyEvent.
  */
 import { test as base, Page, expect } from "@playwright/test";
-
-const hasDisplay = !!process.env.DISPLAY;
-const KM_READY_TIMEOUT = parseInt(
-  process.env.KM_READY_TIMEOUT ?? (hasDisplay ? "30000" : "5000"),
-  10
-);
+import { openKmPage } from "../drivers/km-availability";
 
 interface KeyboardFixtures {
   kmPage: Page | null;
 }
 
-let kmAvailableChecked = false;
-let kmAvailable = false;
-
 const test = base.extend<KeyboardFixtures>({
-  kmPage: async ({ context }, use) => {
-    if (kmAvailableChecked && !kmAvailable) {
-      await use(null);
-      return;
-    }
-
-    let page: Page | null = null;
-    try {
-      page = await context.newPage();
-      await page.goto("http://localhost:8081/?test=vim", {
-        timeout: KM_READY_TIMEOUT,
-        waitUntil: "domcontentloaded",
-      });
-      await page.waitForFunction(
-        () => {
-          const km = (globalThis as any).__kodemirror;
-          return km && km.ready === true && km.state !== null;
-        },
-        undefined,
-        { timeout: KM_READY_TIMEOUT }
-      );
-      await page.waitForFunction(
-        () => typeof (globalThis as any).__kodemirror.sendKey === "function",
-        undefined,
-        { timeout: 5000 }
-      );
-      kmAvailable = true;
-    } catch {
-      if (page) {
-        try {
-          await page.close();
-        } catch {
-          // ignore
-        }
-      }
-      page = null;
-      kmAvailable = false;
-    }
-    kmAvailableChecked = true;
+  kmPage: async ({ context }, use, testInfo) => {
+    // Fails the test if Kodemirror is expected but does not load (#245).
+    const page = await openKmPage(context, "http://localhost:8081/?test=vim", testInfo, (p) =>
+      p
+        .waitForFunction(
+          () => typeof (globalThis as any).__kodemirror.sendKey === "function",
+          undefined,
+          { timeout: 5000 }
+        )
+        .then(() => {})
+    );
     await use(page);
-    if (page) {
-      try {
-        await page.close();
-      } catch {
-        // ignore
-      }
-    }
+    if (page) await page.close().catch(() => {});
   },
 });
 

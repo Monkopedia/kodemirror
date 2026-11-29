@@ -2,6 +2,7 @@ import { test, expect, Page } from "@playwright/test";
 import * as path from "path";
 import * as fs from "fs";
 import { PNG } from "pngjs";
+import { openKmPage } from "../drivers/km-availability";
 
 /**
  * #111 — verify the completion popup label actually PAINTS on Compose-wasmJs.
@@ -18,36 +19,12 @@ import { PNG } from "pngjs";
  * region, then count light-grey label pixels within it.
  *
  * In headless environments (no DISPLAY) Skiko/Compose-wasmJs cannot render, so
- * the editor never becomes ready; like the rest of the gap-analysis suite this
- * spec then skips gracefully. It is meaningful only under Xvfb.
+ * this spec skips. With a DISPLAY (or GAP_REQUIRE_KM=1) a page that never becomes ready
+ * fails the test (#245).
  */
 
 const screenshotDir = path.join(__dirname, "..", "screenshots");
-const hasDisplay = !!process.env.DISPLAY;
-const KM_READY_TIMEOUT = parseInt(
-  process.env.KM_READY_TIMEOUT ?? (hasDisplay ? "30000" : "5000"),
-  10
-);
 
-async function openCompletionPage(page: Page): Promise<boolean> {
-  try {
-    await page.goto("http://localhost:8081/?test=completion", {
-      timeout: KM_READY_TIMEOUT,
-      waitUntil: "domcontentloaded",
-    });
-    await page.waitForFunction(
-      () => {
-        const km = (globalThis as any).__kodemirror;
-        return km && km.ready === true && km.state !== null;
-      },
-      undefined,
-      { timeout: KM_READY_TIMEOUT }
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** A light-grey label pixel: bright and roughly desaturated (text color ~#ABB2BF). */
 function isLabelPixel(r: number, g: number, b: number): boolean {
@@ -61,12 +38,14 @@ test.describe("Completion popup paint (#111)", () => {
     fs.mkdirSync(screenshotDir, { recursive: true });
   });
 
-  test("popup label text paints (not a blank label)", async ({ page }) => {
-    const ready = await openCompletionPage(page);
+  test("popup label text paints (not a blank label)", async ({ context }, testInfo) => {
+    // Skips only when Kodemirror is not expected (no DISPLAY); a load failure fails (#245).
+    const kmPage = await openKmPage(context, "http://localhost:8081/?test=completion", testInfo);
     test.skip(
-      !ready,
+      !kmPage,
       "Kodemirror wasmJs not renderable (needs Xvfb/DISPLAY); skipping live paint check."
     );
+    const page = kmPage!;
 
     // Focus the canvas so the editor is interactive, then capture the baseline
     // (popup closed) for the before/after diff.

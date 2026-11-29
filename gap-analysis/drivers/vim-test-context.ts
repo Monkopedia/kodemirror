@@ -3,6 +3,7 @@ import { CM6Driver } from "./cm6-driver";
 import { KodemirrorDriver } from "./kodemirror-driver";
 import { EditorDriver, EditorStateSnapshot } from "./types";
 import * as path from "path";
+import { openKmPage } from "./km-availability";
 
 export interface VimStateSnapshot extends EditorStateSnapshot {
   vimMode?: string;
@@ -332,15 +333,6 @@ const cm6VimFixturePath = path.join(
   "cm6-vim-test.html"
 );
 
-const hasDisplay = !!process.env.DISPLAY;
-const KM_READY_TIMEOUT = parseInt(
-  process.env.KM_READY_TIMEOUT ?? (hasDisplay ? "30000" : "5000"),
-  10
-);
-
-let kmAvailableChecked = false;
-let kmAvailable = false;
-
 export const test = base.extend<VimTestFixtures>({
   cm6: async ({ context }, use) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -357,59 +349,23 @@ export const test = base.extend<VimTestFixtures>({
     await page.close();
   },
 
-  km: async ({ context }, use) => {
-    if (kmAvailableChecked && !kmAvailable) {
+  km: async ({ context }, use, testInfo) => {
+    // Null only when Kodemirror is not expected (no DISPLAY); otherwise a failure to load
+    // fails the test instead of turning into a green skip (#245).
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const page = await openKmPage(context, "http://localhost:8081/?test=vim", testInfo);
+    if (!page) {
       await use(null);
       return;
     }
-
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    let driver: VimKodemirrorDriver | null = null;
-    let page: Page | null = null;
-    try {
-      page = await context.newPage();
-      // Load KM with vim test mode
-      await page.goto("http://localhost:8081/?test=vim", {
-        timeout: KM_READY_TIMEOUT,
-        waitUntil: "domcontentloaded",
-      });
-      const kmDriver = new VimKodemirrorDriver(page);
-      await page.waitForFunction(
-        () => {
-          const km = (globalThis as any).__kodemirror;
-          return km && km.ready === true && km.state !== null;
-        },
-        undefined,
-        { timeout: KM_READY_TIMEOUT }
-      );
-      driver = kmDriver;
-      kmAvailable = true;
-
-      // Normalize cursor to line 1, col 0 via the bridge
-      await driver.press("Escape");
-      await driver.press("g");
-      await driver.press("g");
-      await driver.press("0");
-    } catch {
-      if (page) {
-        try {
-          await page.close();
-        } catch {
-          // ignore close errors
-        }
-      }
-      page = null;
-      kmAvailable = false;
-    }
-    kmAvailableChecked = true;
+    const driver = new VimKodemirrorDriver(page);
+    // Normalize cursor to line 1, col 0 via the bridge
+    await driver.press("Escape");
+    await driver.press("g");
+    await driver.press("g");
+    await driver.press("0");
     await use(driver);
-    if (driver && page) {
-      try {
-        await page.close();
-      } catch {
-        // ignore close errors
-      }
-    }
+    await page.close().catch(() => {});
   },
 });
 
