@@ -622,6 +622,23 @@ class ServerPositionMappingTest {
         assertEquals(" = 1", entry.after)
     }
 
+    @Test
+    fun textTypedAtTheEndOfAReferenceStaysOutOfItsPreviewMatch() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        // "yz" right after the "a" at 4..5: the end maps with assoc -1, before it.
+        duringRequest(client, { findReferences(session) }) { other.edit(5, 5, "yz") }
+        val panel = session.state.field(referencePanel)!!
+        val entry = buildReferenceEntries(panel.locations, panel.requestFiles) {
+            other.state.doc
+        }.single()
+
+        assertEquals("a", entry.matched)
+        assertEquals("yz = 1", entry.after)
+    }
+
     // --- releasing the request's mappings ---
 
     /** How many request mappings are still tracking edits to the file at [uri]. */
