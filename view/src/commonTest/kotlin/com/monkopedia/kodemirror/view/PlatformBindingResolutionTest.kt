@@ -114,10 +114,23 @@ class PlatformBindingResolutionTest {
      */
     @Test
     fun standardKeymapCutFollowsTheSameMapping() {
-        val binding = standardKeymap.single { it.key == "Ctrl-x" }
+        val binding = standardKeymap.single { it.key == "Mod-x" }
         assertEquals("Meta-x", resolveBindingKey(binding, "Mac"), "standard cut on Mac")
         assertEquals("Meta-x", resolveBindingKey(binding, "iOS"), "standard cut on iOS")
         assertEquals("Ctrl-x", resolveBindingKey(binding, "Linux"), "standard cut on Linux")
         assertEquals("Ctrl-x", resolveBindingKey(binding, "Windows"), "standard cut on Windows")
+    }
+
+    /** Upstream's `normalizeKeyName` reads `Cmd` as `Meta`; `standardKeymap` binds `Cmd-ArrowLeft` (#381). */
+    @Test
+    fun cmdIsMeta() {
+        assertEquals(
+            "Meta-ArrowLeft",
+            resolveBindingKey(KeyBinding(mac = "Cmd-ArrowLeft"), "Mac OS X")
+        )
+        assertEquals(
+            "Alt-Meta-ArrowUp",
+            resolveBindingKey(KeyBinding(key = "Cmd-Alt-ArrowUp"), "Linux")
+        )
     }
 }

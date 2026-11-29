@@ -123,6 +123,8 @@ final val com.monkopedia.kodemirror.commands/emacsStyleKeymap // com.monkopedia.
     final fun <get-emacsStyleKeymap>(): kotlin.collections/List<com.monkopedia.kodemirror.view/KeyBinding> // com.monkopedia.kodemirror.commands/emacsStyleKeymap.<get-emacsStyleKeymap>|<get-emacsStyleKeymap>(){}[0]
 final val com.monkopedia.kodemirror.commands/historyField // com.monkopedia.kodemirror.commands/historyField|{}historyField[0]
     final fun <get-historyField>(): com.monkopedia.kodemirror.state/StateField<*> // com.monkopedia.kodemirror.commands/historyField.<get-historyField>|<get-historyField>(){}[0]
+final val com.monkopedia.kodemirror.commands/historyKeymap // com.monkopedia.kodemirror.commands/historyKeymap|{}historyKeymap[0]
+    final fun <get-historyKeymap>(): kotlin.collections/List<com.monkopedia.kodemirror.view/KeyBinding> // com.monkopedia.kodemirror.commands/historyKeymap.<get-historyKeymap>|<get-historyKeymap>(){}[0]
 final val com.monkopedia.kodemirror.commands/indentLess // com.monkopedia.kodemirror.commands/indentLess|{}indentLess[0]
     final fun <get-indentLess>(): kotlin/Function1<com.monkopedia.kodemirror.view/EditorSession, kotlin/Boolean> // com.monkopedia.kodemirror.commands/indentLess.<get-indentLess>|<get-indentLess>(){}[0]
 final val com.monkopedia.kodemirror.commands/indentMore // com.monkopedia.kodemirror.commands/indentMore|{}indentMore[0]

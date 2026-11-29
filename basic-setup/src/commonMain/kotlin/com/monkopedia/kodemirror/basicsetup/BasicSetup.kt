@@ -24,6 +24,7 @@ import com.monkopedia.kodemirror.autocomplete.closeBracketsKeymap
 import com.monkopedia.kodemirror.autocomplete.completionKeymap
 import com.monkopedia.kodemirror.commands.defaultKeymap
 import com.monkopedia.kodemirror.commands.history
+import com.monkopedia.kodemirror.commands.historyKeymap
 import com.monkopedia.kodemirror.language.bracketMatching
 import com.monkopedia.kodemirror.language.defaultHighlightStyle
 import com.monkopedia.kodemirror.language.foldGutter
@@ -86,7 +87,7 @@ val minimalSetup: Extension = extensionListOf(
     history(),
     drawSelection,
     syntaxHighlighting(defaultHighlightStyle, fallback = true),
-    keymapOf(defaultKeymap)
+    keymapOf(defaultKeymap + historyKeymap)
 )
 
 /**
@@ -130,6 +131,7 @@ val basicSetup: Extension = extensionListOf(
     keymapOf(
         defaultKeymap +
             searchKeymap +
+            historyKeymap +
             foldKeymap +
             completionKeymap +
             lintKeymap +

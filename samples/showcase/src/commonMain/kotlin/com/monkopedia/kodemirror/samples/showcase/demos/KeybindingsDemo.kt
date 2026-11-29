@@ -44,6 +44,7 @@ import com.monkopedia.kodemirror.autocomplete.completionKeymap
 import com.monkopedia.kodemirror.commands.defaultKeymap
 import com.monkopedia.kodemirror.commands.emacsStyleKeymap
 import com.monkopedia.kodemirror.commands.history
+import com.monkopedia.kodemirror.commands.historyKeymap
 import com.monkopedia.kodemirror.commands.standardKeymap
 import com.monkopedia.kodemirror.lang.javascript.javascript
 import com.monkopedia.kodemirror.language.bracketMatching
@@ -107,6 +108,7 @@ private val baseExtensions = extensionListOf(
     highlightSpecialChars,
     tabRendering,
     history(),
+    keymapOf(historyKeymap),
     foldGutter(),
     drawSelection,
     dropCursor,
