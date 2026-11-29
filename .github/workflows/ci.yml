@@ -154,6 +154,7 @@ jobs:
           :lang-python:wasmJsTest
           :lang-rust:wasmJsTest
           :lang-sass:wasmJsTest
+          :lang-sql:wasmJsTest
           :lang-xml:wasmJsTest
           :lang-yaml:wasmJsTest
           :language:wasmJsTest
