@@ -306,4 +306,33 @@ def process(
         assertEquals(6, getIndentation(state, DocPos(9)))
         assertEquals(6, getIndentation(state, DocPos(9), simulateBreak = DocPos(9)))
     }
+
+    private fun lineIndents(doc: String): List<Int?> {
+        val state = EditorState.create(
+            EditorStateConfig(
+                doc = doc.asDoc(),
+                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of(2)))
+            )
+        )
+        val starts = doc.split("\n").runningFold(0) { acc, l -> acc + l.length + 1 }.dropLast(1)
+        return starts.map { getIndentation(state, DocPos(it)) }
+    }
+
+    /**
+     * A deindenting keyword (`else:`, `elif `, `except `...) indented deeper than the block is
+     * left to the next level up, as upstream's `lineIndent > base` check says (#538). npm
+     * @codemirror/lang-python 6.2.1 (`/home/jmonk/km-040/langcore-npm/probe538.mjs`).
+     */
+    @Test
+    fun deindentKeywordAboveTheBlockDefersToTheNextLevel() {
+        assertEquals(
+            listOf<Int?>(0, 2, 0, 2),
+            lineIndents("if a:\n    x\n        else:\n            y")
+        )
+        assertEquals(
+            listOf<Int?>(0, 2, 6, 4, 8),
+            lineIndents("def f():\n    if a:\n        x\n      elif b:\n        y")
+        )
+        assertEquals(listOf<Int?>(0, 2, 0, 2), lineIndents("try:\n  x\n    except E:\n  y"))
+    }
 }
