@@ -44,7 +44,8 @@ version = "0.3.7"
 
 android {
     namespace = "com.monkopedia.kodemirror.${project.name.replace("-", ".")}"
-    compileSdk = 36
+    // 37: Compose 1.12's AARs require it of every module that depends on them (#445).
+    compileSdk = 37
     defaultConfig {
         minSdk = 24
     }
@@ -71,8 +72,8 @@ kotlin {
     // flag and `java/util/List.removeLast` without it.
     //
     // It does NOT guard the android compilation, and #258 was an Android bug. `androidTarget`
-    // resolves against `compileSdk 36`'s `android.jar` rather than the JDK's `ct.sym`, and that
-    // `android.jar` exports `removeLast`/`removeFirst`/`reversed`, so the same line still emits
+    // resolves against the `compileSdk` `android.jar` (36 when measured) rather than the JDK's
+    // `ct.sym`, and that `android.jar` exports `removeLast`/`removeFirst`/`reversed`, so the same line still emits
     // `java/util/List.removeLast` for Android with the flag present — measured, and
     // `jvmToolchain(11)` has the identical blind spot. The Android-side guard for that class is
     // `NewApi` in Android Lint, which reads `commonMain` at all only because of the source
