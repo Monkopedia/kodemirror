@@ -53,16 +53,21 @@ val closeLintPanel: (EditorSession) -> Boolean = { view ->
 }
 
 /**
- * Upstream `findDiagnostic`: the first piece reaching [after], extended over the pieces visited
- * after it while they carry the same diagnostic.
+ * Upstream `findDiagnostic`: the first piece reaching [after] that carries [diagnostic] (any
+ * diagnostic when null), extended over the pieces visited after it while they carry the same one.
  */
-private fun findDiagnostic(pieces: RangeSet<LintPiece>, after: DocPos): Pair<DocPos, DocPos>? {
+internal fun findDiagnostic(
+    pieces: RangeSet<LintPiece>,
+    after: DocPos,
+    diagnostic: Diagnostic? = null
+): Pair<DocPos, DocPos>? {
     var found: Triple<Int, Int, Diagnostic>? = null
     pieces.between(after, DocPos(1_000_000_000)) { from, to, piece ->
         val current = found
         when {
+            diagnostic != null && !piece.carries(diagnostic) -> null
             current == null -> {
-                found = Triple(from, to, piece.diagnostics.first())
+                found = Triple(from, to, diagnostic ?: piece.diagnostics.first())
                 null
             }
             !piece.carries(current.third) -> false
