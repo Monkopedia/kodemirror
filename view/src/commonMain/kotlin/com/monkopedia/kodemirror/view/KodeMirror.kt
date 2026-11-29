@@ -287,6 +287,11 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
     // keydown — rawKeys prevents double-handling.
     DisposableEffect(session) {
         val token = platformRegisterKeyHandler handler@{ key, ctrl, alt, meta, shift ->
+            // The handler sees every keydown on the page, but only the focused editor's
+            // are this editor's, as upstream only listens on its own content element.
+            // Otherwise the first editor registered took every key, wherever the focus
+            // was (#557).
+            if (!impl.hasFocus) return@handler false
             pendingEcho[0] = null
             val handled = handleRawKeyEvent(session, key, ctrl, alt, meta, shift)
             rawKeys.record(key, ctrl, alt, meta, shift, handled)
