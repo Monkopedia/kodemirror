@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "com.monkopedia.kodemirror"
-version = "0.3.7"
+// `version` comes from the root gradle.properties, shared with every module (#317).
 
 // Published coordinates deliberately kept OUT of the BOM. A BOM entry is a statement that the
 // coordinate is supported and intended for consumption, so anything whose status is unsettled is
@@ -54,13 +54,12 @@ dependencies {
 //  1. the set of constrained artifactIds not matching the set of published modules (#244);
 //  2. a constrained `<version>` not matching the BOM's own version (#300).
 //
-// (2) exists because the project version is written out twice, as two independent string
-// literals — `convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts` (which sets the
-// version of all library modules, and therefore of every constraint here) and the `version =`
-// line above (the BOM's own coordinate). The release process instructs a human to edit both.
-// Editing only one publishes a BOM at X whose constraints all say Y: it resolves cleanly and
-// silently hands consumers the *previous* release, which is worse than #244's hard resolution
-// failure because nothing surfaces it.
+// (2) exists because the project version used to be written out twice, as two independent
+// string literals (the library modules' and the BOM's own). Editing only one published a BOM at
+// X whose constraints all said Y: it resolves cleanly and silently hands consumers the *previous*
+// release, which is worse than #244's hard resolution failure because nothing surfaces it. Since
+// #317 the version has a single source, `version=` in the root gradle.properties; the check
+// stays so a second literal reintroduced anywhere is still caught on the POM that ships.
 val expectedBomModules = provider {
     rootProject.subprojects
         .filter {
@@ -155,10 +154,8 @@ val verifyBomCoverage = tasks.register("verifyBomCoverage") {
                         )
                     }
                 appendLine(
-                    "  The project version is two independent literals: " +
-                        "convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts " +
-                        "(every library module) and kodemirror-bom/build.gradle.kts (the BOM " +
-                        "itself). Set both to the same value."
+                    "  The project version's single source is `version=` in the root " +
+                        "gradle.properties (#317); something is overriding it for some modules."
                 )
             }
         }

@@ -197,8 +197,8 @@ class ChangelogAgainstBase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         version_file = self.root / changelog.VERSION_FILE
-        version_file.parent.mkdir(parents=True)
-        version_file.write_text('version = "2.0.0"\n', encoding="utf-8")
+        version_file.parent.mkdir(parents=True, exist_ok=True)
+        version_file.write_text("version=2.0.0\n", encoding="utf-8")
 
     def assembled(self, version="2.0.0"):
         return BASE.replace(
@@ -307,19 +307,19 @@ class VersionDerivation(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.file = self.root / changelog.VERSION_FILE
-        self.file.parent.mkdir(parents=True)
+        self.file.parent.mkdir(parents=True, exist_ok=True)
 
     def test_reads_the_version_from_the_build(self):
-        self.file.write_text('plugins { }\nversion = "9.9.9"\n', encoding="utf-8")
+        self.file.write_text("kotlin.code.style=official\nversion=9.9.9\n", encoding="utf-8")
         self.assertEqual(changelog.derive_version(self.root), "9.9.9")
 
     def test_refuses_a_snapshot_rather_than_stamping_one(self):
-        self.file.write_text('version = "9.9.9-SNAPSHOT"\n', encoding="utf-8")
+        self.file.write_text("version=9.9.9-SNAPSHOT\n", encoding="utf-8")
         with self.assertRaises(changelog.Failure):
             changelog.derive_version(self.root)
 
     def test_a_failed_derivation_is_loud_not_empty(self):
-        self.file.write_text("plugins { }\n", encoding="utf-8")
+        self.file.write_text("kotlin.code.style=official\n", encoding="utf-8")
         with self.assertRaises(changelog.Failure):
             changelog.derive_version(self.root)
 
