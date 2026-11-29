@@ -64,7 +64,7 @@ val cppHighlighting = styleTags(
         "CharLiteral" to t.character,
         "EscapeSequence" to t.escape,
         "UserDefinedLiteral/Identifier" to t.literal,
-        "PreProcArg" to t.meta,
+        "PreprocArg" to t.meta,
         "PreprocDirectiveName #include #ifdef #ifndef #if #define #else #endif #elif" to
             t.processingInstruction,
         "MacroName" to t.special(t.name),
