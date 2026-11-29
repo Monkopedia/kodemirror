@@ -129,9 +129,12 @@ Each `:lang-*` module's Lezer parser tables (`states`, `stateData`, `goto`, `nod
 `.github/parser-tables.json` records the version and the SHA-256 of every table as found in that
 package's `dist/index.js`. CI's `parser_tables.py check` finds every module with a `ParserSpec(` from
 the sources, and fails if one has no manifest entry, if an entry lacks a table, or if a Kotlin table
-no longer matches (#370). The only way to skip a module is a commented `EXCLUDED` entry in the script. When the tables come from a `@lezer/*` grammar, the version that npm resolves for
-the pinned `@codemirror/lang-*` package is the target. A module whose tables are behind that
-version lacks upstream's later grammar fixes, even though its own tests pass.
+no longer matches (#370). The only way to skip a module is a commented `EXCLUDED` entry in the
+script.
+
+When the tables come from a `@lezer/*` grammar, the target is the version that npm resolves for
+the pinned `@codemirror/lang-*` package. A module whose tables are behind that version lacks
+upstream's later grammar fixes, even though its own tests pass.
 
 To regenerate a module from a new version, run `python3 .github/scripts/parser_tables.py apply
 <module> <package> <version>`. It rewrites the tables and the manifest. Term constants,
