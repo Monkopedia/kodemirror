@@ -18,19 +18,24 @@
  */
 package com.monkopedia.kodemirror.lang.markdown
 import com.monkopedia.kodemirror.lang.css.cssLanguage
+import com.monkopedia.kodemirror.lang.html.html
 import com.monkopedia.kodemirror.lang.javascript.javascriptLanguage
 import com.monkopedia.kodemirror.language.LanguageSupport
 import com.monkopedia.kodemirror.language.ensureSyntaxTree
 import com.monkopedia.kodemirror.lezer.common.IterMode
 import com.monkopedia.kodemirror.lezer.common.IterateSpec
 import com.monkopedia.kodemirror.lezer.common.NodeProp
+import com.monkopedia.kodemirror.lezer.common.SyntaxNode
 import com.monkopedia.kodemirror.lezer.common.Tree
 import com.monkopedia.kodemirror.lezer.common.TreeCursor
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.state.ExtensionList
+import com.monkopedia.kodemirror.state.Facet
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * `markdown()` chooses code parsers as upstream's `getCodeParser` does and parses HTML with
@@ -366,4 +371,45 @@ class MarkdownCodeParserTest {
             "# Mixed\n\n```\nno info\n```\n\n    indented\n\n> ```js\n> quoted()\n> ```\n\n- <span>in list</span>\n"
         )
     )
+
+    /**
+     * `htmlTagLanguage` is the language HTML is parsed with, and its support is included: with
+     * `html()`, whose close tags must match, `</span>` after `<div>` is a `MismatchedCloseTag`
+     * (the default, without matching, gives `CloseTag`). Expected paths are npm's
+     * (`nested-trees/md590.mjs`).
+     */
+    @Test
+    fun htmlTagLanguageParsesHtmlAndAddsItsSupport() {
+        val marker = Facet.define<Boolean, Boolean>(combine = { values -> values.any { it } })
+        val htmlSupport = html()
+        val withMatching = LanguageSupport(
+            htmlSupport.language,
+            ExtensionList(listOfNotNull(htmlSupport.support, marker.of(true)))
+        )
+        val text = "<div>\n</span>\n"
+        fun innerPath(support: LanguageSupport): Pair<String, EditorState> {
+            val state = EditorState.create(
+                EditorStateConfig(doc = text.asDoc(), extensions = support.extension)
+            )
+            val path = mutableListOf<String>()
+            var node: SyntaxNode? = ensureSyntaxTree(state, text.length)!!.resolveInner(8, 1)
+            while (node != null) {
+                path.add("${node.name}:${node.from}-${node.to}")
+                node = node.parent
+            }
+            return path.joinToString(" < ") to state
+        }
+        assertEquals(
+            "TagName:8-12 < CloseTag:6-13 < Element:0-13 < Document:0-13 < HTMLBlock:0-13 < Document:0-14",
+            innerPath(markdown()).first
+        )
+        val (path, state) = innerPath(
+            markdown(MarkdownSupportConfig(htmlTagLanguage = withMatching))
+        )
+        assertEquals(
+            "TagName:8-12 < MismatchedCloseTag:6-13 < Element:0-13 < Document:0-13 < HTMLBlock:0-13 < Document:0-14",
+            path
+        )
+        assertTrue(state.facet(marker), "htmlTagLanguage's support is included")
+    }
 }

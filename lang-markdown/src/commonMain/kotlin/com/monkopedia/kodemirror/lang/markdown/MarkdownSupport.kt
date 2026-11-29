@@ -67,7 +67,34 @@ data class MarkdownSupportConfig(
     val base: Language = commonmarkLanguage,
     val extensions: MarkdownExtension? = null,
     val htmlTagLanguage: LanguageSupport? = null
-)
+) {
+    /** The 0.3.x constructor, kept for binary compatibility. */
+    @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+    constructor(
+        defaultCodeLanguage: Language? = null,
+        codeLanguages: ((info: String) -> Language?)? = null,
+        addKeymap: Boolean = true,
+        base: Language = commonmarkLanguage,
+        extensions: MarkdownExtension? = null
+    ) : this(defaultCodeLanguage, codeLanguages, addKeymap, base, extensions, null)
+
+    /** The 0.3.x `copy`, kept for binary compatibility. It keeps [htmlTagLanguage]. */
+    @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+    fun copy(
+        defaultCodeLanguage: Language? = this.defaultCodeLanguage,
+        codeLanguages: ((info: String) -> Language?)? = this.codeLanguages,
+        addKeymap: Boolean = this.addKeymap,
+        base: Language = this.base,
+        extensions: MarkdownExtension? = this.extensions
+    ): MarkdownSupportConfig = MarkdownSupportConfig(
+        defaultCodeLanguage,
+        codeLanguages,
+        addKeymap,
+        base,
+        extensions,
+        htmlTagLanguage
+    )
+}
 
 private val leadingNonSpace = Regex("""^\S*""")
 

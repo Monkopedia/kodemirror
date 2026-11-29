@@ -15,6 +15,8 @@ public final class com/monkopedia/kodemirror/lang/markdown/MarkdownKt {
 
 public final class com/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig {
 	public fun <init> ()V
+	public synthetic fun <init> (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;)V
+	public synthetic fun <init> (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun <init> (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;Lcom/monkopedia/kodemirror/language/LanguageSupport;)V
 	public synthetic fun <init> (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;Lcom/monkopedia/kodemirror/language/LanguageSupport;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/monkopedia/kodemirror/language/Language;
@@ -23,7 +25,9 @@ public final class com/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig
 	public final fun component4 ()Lcom/monkopedia/kodemirror/language/Language;
 	public final fun component5 ()Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;
 	public final fun component6 ()Lcom/monkopedia/kodemirror/language/LanguageSupport;
+	public final synthetic fun copy (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;)Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;
 	public final fun copy (Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;Lcom/monkopedia/kodemirror/language/LanguageSupport;)Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;
+	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;
 	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;Lcom/monkopedia/kodemirror/language/Language;Lkotlin/jvm/functions/Function1;ZLcom/monkopedia/kodemirror/language/Language;Lcom/monkopedia/kodemirror/lezer/markdown/MarkdownExtension;Lcom/monkopedia/kodemirror/language/LanguageSupport;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/lang/markdown/MarkdownSupportConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddKeymap ()Z
