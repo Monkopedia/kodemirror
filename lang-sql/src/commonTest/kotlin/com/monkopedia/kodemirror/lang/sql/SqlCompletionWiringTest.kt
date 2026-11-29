@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.lang.sql
 
+import com.monkopedia.kodemirror.autocomplete.Completion
 import com.monkopedia.kodemirror.autocomplete.CompletionContext
 import com.monkopedia.kodemirror.autocomplete.completionConfig
 import com.monkopedia.kodemirror.language.ensureSyntaxTree
@@ -85,6 +86,18 @@ class SqlCompletionWiringTest {
         assertEquals(
             listOf("0:2:orders,users", "0:831:abort,abs,absent"),
             results(SqlCompletionConfig(dialect = PostgreSQL, schema = schema), "SEL|")
+        )
+        // npm: a custom keywordCompletion builds every keyword option (probe574.mjs).
+        assertEquals(
+            listOf("0:295:absolute!,action!,add!"),
+            results(
+                SqlCompletionConfig(
+                    keywordCompletion = { label, type ->
+                        Completion(label = "$label!", type = type)
+                    }
+                ),
+                "SEL|"
+            )
         )
     }
 }
