@@ -140,6 +140,7 @@ jobs:
           :autocomplete:wasmJsTest
           :collab:wasmJsTest
           :commands:wasmJsTest
+          :lang-angular:wasmJsTest
           :lang-cpp:wasmJsTest
           :lang-css:wasmJsTest
           :lang-go:wasmJsTest
@@ -155,6 +156,7 @@ jobs:
           :lang-rust:wasmJsTest
           :lang-sass:wasmJsTest
           :lang-sql:wasmJsTest
+          :lang-vue:wasmJsTest
           :lang-xml:wasmJsTest
           :lang-yaml:wasmJsTest
           :language:wasmJsTest
