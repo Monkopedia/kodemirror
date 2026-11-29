@@ -165,10 +165,8 @@ class TextTest {
         val str = textList.joinToString("\n")
         val rng = Random(42)
         for (i in 0 until 400) {
-            var start = if (i == 0) 0 else rng.nextInt(doc.length)
-            var end = if (i == 399) doc.length else start + rng.nextInt(doc.length - start)
-            start = 4150
-            end = 4160
+            val start = if (i == 0) 0 else rng.nextInt(doc.length)
+            val end = if (i == 399) doc.length else start + rng.nextInt(doc.length - start)
             assertEquals(
                 str.substring(start, end),
                 doc.slice(DocPos(start), DocPos(end)).toString()

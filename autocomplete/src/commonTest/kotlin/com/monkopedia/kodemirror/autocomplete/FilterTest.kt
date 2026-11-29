@@ -105,16 +105,12 @@ class FilterTest {
 
     @Test
     fun alphabeticalTiebreak() {
-        val results = filterCompletions(
-            options("Banana", "Apple"),
-            "a"
-        )
-        val filtered = results.filter { it.score == results[0].score }
-        if (filtered.size > 1) {
-            assertTrue(
-                filtered[0].completion.label <= filtered[1].completion.label
-            )
-        }
+        // Both are prefix matches of the same length, so they tie on score and the order comes
+        // from the alphabetical tie-break alone (given in reverse order here).
+        val results = filterCompletions(options("apply", "apple"), "app")
+        assertEquals(2, results.size)
+        assertEquals(results[0].score, results[1].score)
+        assertEquals(listOf("apple", "apply"), results.map { it.completion.label })
     }
 
     @Test

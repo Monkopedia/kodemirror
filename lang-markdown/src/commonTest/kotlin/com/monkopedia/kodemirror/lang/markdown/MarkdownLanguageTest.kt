@@ -18,22 +18,29 @@
  */
 package com.monkopedia.kodemirror.lang.markdown
 
+import com.monkopedia.kodemirror.lezer.markdown.MarkdownParser
+import com.monkopedia.kodemirror.state.EditorState
+import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.view.keymap
 import kotlin.test.Test
-import kotlin.test.assertNotNull
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MarkdownLanguageTest {
 
     @Test
-    fun commonmarkLanguageExists() {
-        assertNotNull(commonmarkLanguage)
-        assertNotNull(commonmarkLanguage.parser)
+    fun commonmarkLanguageIsNamedMarkdownAndLacksGfm() {
+        assertEquals("markdown", commonmarkLanguage.name)
+        // CommonMark has no table syntax; the GFM-extended language does.
+        val result = treeToString(commonmarkLanguage.parser.parse("| a |\n| - |\n| b |"))
+        assertFalse(result.contains("Table"), "Expected no Table in: $result")
     }
 
     @Test
-    fun markdownLanguageExists() {
-        assertNotNull(markdownLanguage)
-        assertNotNull(markdownLanguage.parser)
+    fun markdownLanguageIsNamedMarkdown() {
+        assertEquals("markdown", markdownLanguage.name)
+        assertTrue(markdownLanguage.parser is MarkdownParser)
     }
 
     @Test
@@ -72,18 +79,23 @@ class MarkdownLanguageTest {
     }
 
     @Test
-    fun markdownSupportCreatesLanguageSupport() {
+    fun markdownSupportInstallsItsKeymap() {
         val support = markdown()
-        assertNotNull(support)
-        assertNotNull(support.language)
+        assertEquals("markdown", support.language.name)
+        val state = EditorState.create(EditorStateConfig(extensions = support.extension))
+        assertTrue(
+            state.facet(keymap).any {
+                it.key == "Enter" &&
+                    it.run === insertNewlineContinueMarkup
+            }
+        )
     }
 
     @Test
-    fun markdownSupportWithCustomConfig() {
-        val support = markdown(
-            MarkdownSupportConfig(addKeymap = false)
-        )
-        assertNotNull(support)
+    fun markdownSupportWithoutKeymap() {
+        val support = markdown(MarkdownSupportConfig(addKeymap = false))
+        val state = EditorState.create(EditorStateConfig(extensions = support.extension))
+        assertTrue(state.facet(keymap).none { it.run === insertNewlineContinueMarkup })
     }
 
     @Test

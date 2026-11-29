@@ -28,6 +28,7 @@ import com.monkopedia.kodemirror.lezer.common.Tree
 import com.monkopedia.kodemirror.lezer.common.TreeFragment
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.state.Facet
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,8 +65,9 @@ class LanguageTest {
     private val testLang = Language(testParser, "test")
 
     @Test
-    fun languageHasExtension() {
-        assertNotNull(testLang.extension)
+    fun languageExtensionInstallsTheLanguage() {
+        val state = EditorState.create(EditorStateConfig(extensions = testLang.extension))
+        assertSame(testLang, state.facet(language))
     }
 
     @Test
@@ -90,8 +92,17 @@ class LanguageTest {
     }
 
     @Test
-    fun languageSupportBundlesExtension() {
-        val support = LanguageSupport(testLang)
-        assertNotNull(support.extension)
+    fun languageSupportBundlesLanguageAndSupport() {
+        val marker = Facet.define<Int, List<Int>>()
+        val support = LanguageSupport(testLang, marker.of(7))
+        val state = EditorState.create(EditorStateConfig(extensions = support.extension))
+        assertSame(testLang, state.facet(language))
+        assertEquals(listOf(7), state.facet(marker))
+        assertSame(
+            testLang,
+            EditorState.create(
+                EditorStateConfig(extensions = LanguageSupport(testLang).extension)
+            ).facet(language)
+        )
     }
 }
