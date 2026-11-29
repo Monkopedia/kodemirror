@@ -68,7 +68,7 @@ class IndentEventParity618Test {
                 extensions = ExtensionList(
                     listOf(
                         allowMultipleSelections.of(true),
-                        indentUnit.of(unit.toInt()),
+                        indentUnit.of(" ".repeat(unit.toInt())),
                         EditorState.tabSize.of(tab.toInt()),
                         EditorState.readOnly.of(ro == "1")
                     )

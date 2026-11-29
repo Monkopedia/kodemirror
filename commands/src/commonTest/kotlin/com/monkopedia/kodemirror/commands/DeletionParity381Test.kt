@@ -84,7 +84,7 @@ class DeletionParity381Test {
                                     RangeSet.of(Atomic().range(DocPos(from), DocPos(to)))
                                 )
                             },
-                            case.unit?.let { indentUnit.of(it) }
+                            case.unit?.let { indentUnit.of(" ".repeat(it)) }
                         )
                     )
                 )

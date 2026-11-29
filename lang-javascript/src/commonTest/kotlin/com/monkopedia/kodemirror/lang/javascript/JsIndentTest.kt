@@ -37,7 +37,7 @@ class JsIndentTest {
             EditorStateConfig(
                 doc = stripped.asDoc(),
                 extensions = ExtensionList(
-                    listOf(lang.language.extension, indentUnit.of(2))
+                    listOf(lang.language.extension, indentUnit.of("  "))
                 )
             )
         )

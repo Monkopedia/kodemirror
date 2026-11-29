@@ -372,7 +372,7 @@ final val com.monkopedia.kodemirror.language/indentOnInput // com.monkopedia.kod
 final val com.monkopedia.kodemirror.language/indentService // com.monkopedia.kodemirror.language/indentService|{}indentService[0]
     final fun <get-indentService>(): com.monkopedia.kodemirror.state/Facet<kotlin/Function2<com.monkopedia.kodemirror.language/IndentContext, com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>, kotlin.collections/List<kotlin/Function2<com.monkopedia.kodemirror.language/IndentContext, com.monkopedia.kodemirror.state/DocPos, kotlin/Int?>>> // com.monkopedia.kodemirror.language/indentService.<get-indentService>|<get-indentService>(){}[0]
 final val com.monkopedia.kodemirror.language/indentUnit // com.monkopedia.kodemirror.language/indentUnit|{}indentUnit[0]
-    final fun <get-indentUnit>(): com.monkopedia.kodemirror.state/Facet<kotlin/Int, kotlin/Int> // com.monkopedia.kodemirror.language/indentUnit.<get-indentUnit>|<get-indentUnit>(){}[0]
+    final fun <get-indentUnit>(): com.monkopedia.kodemirror.state/Facet<kotlin/String, kotlin/String> // com.monkopedia.kodemirror.language/indentUnit.<get-indentUnit>|<get-indentUnit>(){}[0]
 final val com.monkopedia.kodemirror.language/language // com.monkopedia.kodemirror.language/language|{}language[0]
     final fun <get-language>(): com.monkopedia.kodemirror.state/Facet<com.monkopedia.kodemirror.language/Language, com.monkopedia.kodemirror.language/Language?> // com.monkopedia.kodemirror.language/language.<get-language>|<get-language>(){}[0]
 final val com.monkopedia.kodemirror.language/languageDataProp // com.monkopedia.kodemirror.language/languageDataProp|{}languageDataProp[0]
