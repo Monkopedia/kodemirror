@@ -27,8 +27,11 @@ import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.state.languageData
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.hostViewPlugins
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 /**
  * Completion sources come from the `autocomplete` language data at the cursor unless `override`
@@ -53,12 +56,14 @@ class LanguageDataCompletionTest {
         listOf(mapOf("autocomplete" to list))
     }
 
-    private fun open(cursor: Int, vararg extensions: Extension): String {
+    private fun open(cursor: Int, vararg extensions: Extension): String = open(cursor, cursor, *extensions)
+
+    private fun open(anchor: Int, head: Int, vararg extensions: Extension): String {
         val session = EditorSession(
             EditorState.create(
                 EditorStateConfig(
                     doc = "aa      ".asDoc(),
-                    selection = SelectionSpec.CursorSpec(DocPos(cursor)),
+                    selection = SelectionSpec.CursorSpec(DocPos(anchor), DocPos(head)),
                     extensions = ExtensionList(listOf(completionStateField) + extensions)
                 )
             )
@@ -92,5 +97,47 @@ class LanguageDataCompletionTest {
             "status=active [listed,obj]",
             open(6, listed, completionConfig.of(CompletionConfig()))
         )
+    }
+
+    // Review asks on #608, against 6.20.1 (review-608/probe608.mjs).
+
+    @Test
+    fun theDataIsReadAtTheMainSelectionsStart() {
+        // Upstream's `cur(state)` is `selection.main.from`: anchor 2, head 6 still gives A.
+        val default = completionConfig.of(CompletionConfig())
+        assertEquals("status=active [fromA]", open(2, 6, split, default))
+        assertEquals("status=active [fromA]", open(6, 2, split, default))
+    }
+
+    @Test
+    fun anEmptyOverrideStillReplacesTheLanguageData() {
+        // An empty array is truthy upstream, so no source runs: status null.
+        val config = completionConfig.of(CompletionConfig(override = emptyList()))
+        assertEquals("status=null []", open(6, split, config))
+    }
+
+    @Test
+    fun asyncOverrideAloneReplacesTheLanguageData() = runTest {
+        // The async path needs the session's scope; the async source answers nothing.
+        val session = EditorSession(
+            EditorState.create(
+                EditorStateConfig(
+                    doc = "aa      ".asDoc(),
+                    selection = SelectionSpec.CursorSpec(DocPos(6)),
+                    extensions = ExtensionList(
+                        listOf(
+                            completionStateField,
+                            split,
+                            completionConfig.of(CompletionConfig(asyncOverride = listOf { _ -> null }))
+                        )
+                    )
+                )
+            )
+        )
+        hostViewPlugins(session, backgroundScope)
+        startCompletion(session)
+        runCurrent()
+        assertEquals("status=null []", "status=${completionStatus(session.state)} " +
+            "[${currentCompletions(session.state).joinToString(",") { it.label }}]")
     }
 }

@@ -63,8 +63,11 @@ val completionConfig: Facet<CompletionConfig, CompletionConfig> = Facet.define(
             CompletionConfig()
         } else {
             values.last().copy(
-                override = values.flatMap { it.override.orEmpty() }.ifEmpty { null },
-                asyncOverride = values.flatMap { it.asyncOverride.orEmpty() }.ifEmpty { null }
+                // Null only when no config sets it: an explicit empty list still overrides the
+                // language data, as upstream's (truthy) empty `override` array does (#578).
+                override = values.mapNotNull { it.override }.takeIf { it.isNotEmpty() }?.flatten(),
+                asyncOverride = values.mapNotNull { it.asyncOverride }
+                    .takeIf { it.isNotEmpty() }?.flatten()
             )
         }
     }
