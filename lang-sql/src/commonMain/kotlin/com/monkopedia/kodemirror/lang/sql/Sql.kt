@@ -20,6 +20,8 @@
 
 package com.monkopedia.kodemirror.lang.sql
 
+import com.monkopedia.kodemirror.autocomplete.CompletionConfig
+import com.monkopedia.kodemirror.autocomplete.autocompletion
 import com.monkopedia.kodemirror.language.CommentTokens
 import com.monkopedia.kodemirror.language.LRLanguage
 import com.monkopedia.kodemirror.language.LanguageSupport
@@ -438,6 +440,14 @@ fun sql(config: SqlCompletionConfig = SqlCompletionConfig()): LanguageSupport {
             )
         )
     )
+    // Schema completion (only when a schema is given) and keyword completion, in upstream's
+    // order. Upstream registers them as `autocomplete` language data; the port's completion
+    // reads sources from the `autocompletion` config, so they are registered there (#453).
+    val sources = listOfNotNull(
+        if (config.schema != null) schemaCompletionSource(config) else null,
+        keywordCompletionSource(lang, config.upperCaseKeywords, config.keywordCompletion)
+    )
+    supportExtensions.add(autocompletion(CompletionConfig(override = sources)))
     return LanguageSupport(
         lang.language,
         support = ExtensionList(supportExtensions)
