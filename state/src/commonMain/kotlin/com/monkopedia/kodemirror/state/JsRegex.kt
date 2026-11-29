@@ -36,9 +36,22 @@ private const val JS_SPACE_CLASS =
  * `\s` contributes the same characters. A class holding both `\s` and `\S` (the `[\s\S]` "any
  * character" idiom) matches everything on every engine and is kept as written. `\S` inside a
  * class without `\s` cannot be expressed portably and is rejected.
+ *
+ * An unescaped `.` outside a class becomes "anything but a JavaScript line terminator" (`\n`,
+ * `\r`, U+2028, U+2029): Kotlin's `.` also excludes U+0085, which JavaScript's matches (#600).
  */
-fun jsRegexPattern(pattern: String): String {
-    if (!pattern.contains("\\s") && !pattern.contains("\\S")) return pattern
+fun jsRegexPattern(pattern: String): String = jsRegexPattern(pattern, dotAll = false)
+
+/** The JavaScript `.`: anything but a line terminator. */
+private const val JS_DOT = "[^\\n\\r\u2028\u2029]"
+
+private fun jsRegexPattern(pattern: String, dotAll: Boolean): String {
+    if (!pattern.contains("\\s") &&
+        !pattern.contains("\\S") &&
+        (dotAll || !pattern.contains('.'))
+    ) {
+        return pattern
+    }
     val out = StringBuilder(pattern.length + 32)
     var i = 0
     while (i < pattern.length) {
@@ -51,6 +64,10 @@ fun jsRegexPattern(pattern: String): String {
                     else -> out.append(ch).append(pattern[i + 1])
                 }
                 i += 2
+            }
+            ch == '.' && !dotAll -> {
+                out.append(JS_DOT)
+                i++
             }
             ch == '[' -> {
                 val end = classEnd(pattern, i)
@@ -116,8 +133,9 @@ private fun rewriteClass(cls: String): String {
 fun jsRegex(pattern: String): Regex = Regex(jsRegexPattern(pattern))
 
 /** A [Regex] for [pattern] with JavaScript's `\s`/`\S` semantics; see [jsRegexPattern]. */
-fun jsRegex(pattern: String, option: RegexOption): Regex = Regex(jsRegexPattern(pattern), option)
+fun jsRegex(pattern: String, option: RegexOption): Regex =
+    Regex(jsRegexPattern(pattern, option == RegexOption.DOT_MATCHES_ALL), option)
 
 /** A [Regex] for [pattern] with JavaScript's `\s`/`\S` semantics; see [jsRegexPattern]. */
 fun jsRegex(pattern: String, options: Set<RegexOption>): Regex =
-    Regex(jsRegexPattern(pattern), options)
+    Regex(jsRegexPattern(pattern, RegexOption.DOT_MATCHES_ALL in options), options)
