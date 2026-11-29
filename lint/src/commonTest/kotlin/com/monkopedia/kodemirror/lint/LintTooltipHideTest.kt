@@ -42,7 +42,14 @@ class LintTooltipHideTest {
     private val ping = StateEffect.define<Unit>()
     private val tooltip = Tooltip(pos = 6, end = 8) {}
 
-    private fun hides(spec: (EditorState) -> TransactionSpec, vararg configs: LintConfig): Boolean {
+    private fun hides(spec: (EditorState) -> TransactionSpec, vararg configs: LintConfig): Boolean =
+        hides(tooltip, spec, *configs)
+
+    private fun hides(
+        tooltip: Tooltip,
+        spec: (EditorState) -> TransactionSpec,
+        vararg configs: LintConfig
+    ): Boolean {
         val state = EditorState.create(
             EditorStateConfig(
                 doc = "hello world\nsecond line".asDoc(),
@@ -100,5 +107,12 @@ class LintTooltipHideTest {
         assertEquals(true, hides(select, hideOn(null), hideOn(true)))
         assertEquals(true, hides(insert(0), hideOn(false), hideOn(null)))
         assertEquals(false, hides(insert(0), hideOn(null), hideOn(false)))
+    }
+
+    @Test
+    fun aTooltipReachingPastItsLineHidesOnEditsUpToItsEnd() {
+        val multiLine = Tooltip(pos = 6, end = 15) {}
+        assertEquals(true, hides(multiLine, insert(14), LintConfig()))
+        assertEquals(false, hides(multiLine, insert(20), LintConfig()))
     }
 }
