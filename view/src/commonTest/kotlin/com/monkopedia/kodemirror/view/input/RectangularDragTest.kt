@@ -27,8 +27,11 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.ExtensionList
+import com.monkopedia.kodemirror.state.SelectionSpec
+import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.view.EditorSessionImpl
 import com.monkopedia.kodemirror.view.editorContentStyle
 import com.monkopedia.kodemirror.view.rectangularSelection
@@ -203,7 +206,15 @@ class RectangularDragTest {
         val contentStart = holder.session.coordsAtPos(0)!!.left
         val line1Y = holder.midY(0)
         val line3Y = holder.midY(3 + 300 + 1)
-        wheelScrollRightToEnd(holder, Offset(200f, holder.midY(3)))
+        // Scrolled with a scrollIntoView transaction rather than the wheel, which the test
+        // harness cannot deliver on macOS native (see view/build.gradle.kts).
+        holder.session.dispatch(
+            TransactionSpec(
+                selection = SelectionSpec.CursorSpec(DocPos(3 + 300)),
+                scrollIntoView = true
+            )
+        )
+        waitForIdle()
         val scroll = holder.horizontalScrollPx()
         val width = (holder.session as EditorSessionImpl).defaultCharacterWidth
         assertTrue(scroll > 10 * width, "scrolled well past the short lines: $scroll")
