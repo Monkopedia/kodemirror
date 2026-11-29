@@ -15,6 +15,7 @@ interface PlaywrightSuite {
     title: string;
     tests: Array<{
       results: PlaywrightTestResult[];
+      annotations?: Array<{ type: string; description?: string }>;
     }>;
   }>;
 }
@@ -29,6 +30,10 @@ interface GapEntry {
   status: "pass" | "fail" | "timeout" | "skip";
   error?: string;
   duration: number;
+  /** The test ran without the Kodemirror side (`km-unavailable` annotation, #245). */
+  kmUnavailable: boolean;
+  /** The reason given to `test.skip`, if any. */
+  skipReason?: string;
 }
 
 function collectTests(
@@ -59,6 +64,8 @@ function collectTests(
           status: statusMap[result.status] ?? "fail",
           error: result.errors?.[0]?.message,
           duration: result.duration,
+          kmUnavailable: (test.annotations ?? []).some((a) => a.type === "km-unavailable"),
+          skipReason: (test.annotations ?? []).find((a) => a.type === "skip")?.description,
         });
       }
     }
@@ -115,6 +122,22 @@ function generateReport(entries: GapEntry[]): string {
   );
   lines.push("");
 
+  // Kodemirror coverage (#245): a run where the subject never loaded must not read as clean.
+  const kmMissing = entries.filter((e) => e.kmUnavailable);
+  lines.push("## Kodemirror coverage");
+  lines.push("");
+  lines.push(
+    `Kodemirror ran in **${entries.length - kmMissing.length}** of ${entries.length} tests.`
+  );
+  if (kmMissing.length > 0) {
+    lines.push("");
+    lines.push(
+      `> **Warning:** ${kmMissing.length} tests ran without Kodemirror (no DISPLAY). Their ` +
+        "results compare nothing; set DISPLAY (Xvfb) or GAP_REQUIRE_KM=1 to run the Kodemirror side."
+    );
+  }
+  lines.push("");
+
   // Failures detail
   const failures = entries.filter(
     (e) => e.status === "fail" || e.status === "timeout"
@@ -167,6 +190,17 @@ function generateReport(entries: GapEntry[]): string {
     }
   }
 
+  // Skips, with their reasons, so they are visible rather than folded into a green total
+  const skips = entries.filter((e) => e.status === "skip");
+  if (skips.length > 0) {
+    lines.push("## Skipped Tests");
+    lines.push("");
+    for (const s of skips) {
+      lines.push(`- [ ] ${s.category} > ${s.test}${s.skipReason ? ` -- ${s.skipReason}` : ""}`);
+    }
+    lines.push("");
+  }
+
   // Pass detail (compact)
   const passes = entries.filter((e) => e.status === "pass");
   if (passes.length > 0) {
@@ -205,5 +239,6 @@ console.log(
   `  ${entries.filter((e) => e.status === "pass").length} pass, ` +
     `${entries.filter((e) => e.status === "fail").length} fail, ` +
     `${entries.filter((e) => e.status === "timeout").length} timeout, ` +
-    `${entries.filter((e) => e.status === "skip").length} skip`
+    `${entries.filter((e) => e.status === "skip").length} skip, ` +
+    `Kodemirror ran in ${entries.filter((e) => !e.kmUnavailable).length}/${entries.length}`
 );

@@ -123,6 +123,9 @@ tasks.register<Exec>("runGapAnalysis") {
     // index.html, so depending on it left every Kodemirror-side assertion silently skipped.
     dependsOn(":samples:showcase:wasmJsBrowserDevelopmentExecutableDistribution")
     workingDir = file("gap-analysis")
+    // This task exists to compare against Kodemirror, so require the Kodemirror side unless
+    // the caller opts out explicitly: a page that never loads fails instead of skipping (#245).
+    environment("GAP_REQUIRE_KM", System.getenv("GAP_REQUIRE_KM") ?: "1")
     commandLine("npx", "playwright", "test")
 }
 
