@@ -49,7 +49,9 @@ class LanguageDataCompletionTest {
     }
 
     private val list = listOf("listed", Completion(label = "obj"))
-    private val listed: Extension = languageData.of { _, _, _ -> listOf(mapOf("autocomplete" to list)) }
+    private val listed: Extension = languageData.of { _, _, _ ->
+        listOf(mapOf("autocomplete" to list))
+    }
 
     private fun open(cursor: Int, vararg extensions: Extension): String {
         val session = EditorSession(
@@ -68,8 +70,14 @@ class LanguageDataCompletionTest {
 
     @Test
     fun theLanguageDataAtTheCursorProvidesTheSources() {
-        assertEquals("status=active [fromA]", open(2, split, completionConfig.of(CompletionConfig())))
-        assertEquals("status=active [fromB]", open(6, split, completionConfig.of(CompletionConfig())))
+        assertEquals(
+            "status=active [fromA]",
+            open(2, split, completionConfig.of(CompletionConfig()))
+        )
+        assertEquals(
+            "status=active [fromB]",
+            open(6, split, completionConfig.of(CompletionConfig()))
+        )
     }
 
     @Test
@@ -80,6 +88,9 @@ class LanguageDataCompletionTest {
 
     @Test
     fun aListOfCompletionsOrStringsIsASource() {
-        assertEquals("status=active [listed,obj]", open(6, listed, completionConfig.of(CompletionConfig())))
+        assertEquals(
+            "status=active [listed,obj]",
+            open(6, listed, completionConfig.of(CompletionConfig()))
+        )
     }
 }
