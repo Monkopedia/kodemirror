@@ -70,6 +70,20 @@ fun fromPosition(pos: Position, doc: Text): Int {
     return line.from.value + character
 }
 
+/**
+ * Convert [pos] to an offset in [doc] as [fromPosition] does, or null when its
+ * line or character is outside the document. Ports upstream's
+ * `fromPositionChecked`.
+ */
+internal fun fromPositionChecked(pos: Position, doc: Text): Int? {
+    val line = pos.line.toInt()
+    if (line >= doc.lines) return null
+    val docLine = doc.line(LineNumber(line + 1))
+    val character = pos.character.toInt()
+    if (character > docLine.length) return null
+    return docLine.from.value + character
+}
+
 /** Build an LSP [Range] from two offsets in [doc]. */
 internal fun toRange(from: Int, to: Int, doc: Text): Range =
     Range(start = toPosition(from, doc), end = toPosition(to, doc))

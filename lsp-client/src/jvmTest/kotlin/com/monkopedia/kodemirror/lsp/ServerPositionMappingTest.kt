@@ -371,6 +371,74 @@ class ServerPositionMappingTest {
         )
     }
 
+    @Test
+    fun anAutoImportOnALineTheDocDoesNotHaveIsDropped() {
+        val client = completionClient()
+        val session = session(client, completionText, ExtensionList(emptyList()))
+        // Line 4 of a 4-line doc: upstream's fromPositionChecked drops it, rather than clamping.
+        completionItems = listOf(eagerItem.copy(additionalTextEdits = listOf(edit(4, 0, 0, "x"))))
+        session.accept(query(client, session), 29, 34)
+
+        assertEquals("package p\n\nval x = 1\nval y = transform", session.state.doc.toString())
+    }
+
+    @Test
+    fun anAutoImportPastTheEndOfItsLineIsDropped() {
+        val client = completionClient()
+        val session = session(client, completionText, ExtensionList(emptyList()))
+        // "package p" is 9 long; 10 is past its end, and the edit is not clamped to 9.
+        val edits = listOf(edit(0, 10, 10, " // x"), autoImport)
+        completionItems = listOf(eagerItem.copy(additionalTextEdits = edits))
+        session.accept(query(client, session), 29, 34)
+
+        assertEquals(
+            "package p\nimport foo.transform\n\nval x = 1\nval y = transform",
+            session.state.doc.toString()
+        )
+    }
+
+    @Test
+    fun anAutoImportWhoseEndIsPastItsLineIsDropped() {
+        val client = completionClient()
+        val session = session(client, completionText, ExtensionList(emptyList()))
+        // A valid start but an end past "package p" (9): upstream checks both ends.
+        val edits = listOf(edit(0, 0, 10, "package q"), autoImport)
+        completionItems = listOf(eagerItem.copy(additionalTextEdits = edits))
+        session.accept(query(client, session), 29, 34)
+
+        assertEquals(
+            "package p\nimport foo.transform\n\nval x = 1\nval y = transform",
+            session.state.doc.toString()
+        )
+    }
+
+    @Test
+    fun anAutoImportOutsideTheDocIsDroppedForAFileNotInTheWorkspace() {
+        // Not opened in the workspace, so there is no query mapping, and the
+        // edits are read against the unchanged doc.
+        val state = EditorState.create(EditorStateConfig(doc = completionText.asDoc()))
+        val session = TestSession(state)
+        val item = eagerItem.copy(additionalTextEdits = listOf(edit(4, 0, 0, "x"), autoImport))
+        val completion = mapCompletionItem(item, session.state.doc)
+        session.accept(completion, 29, 34)
+
+        assertEquals(
+            "package p\nimport foo.transform\n\nval x = 1\nval y = transform",
+            session.state.doc.toString()
+        )
+    }
+
+    @Test
+    fun anAutoImportEndingAtTheEndOfItsLineIsKept() {
+        val client = completionClient()
+        val session = session(client, completionText, ExtensionList(emptyList()))
+        completionItems =
+            listOf(eagerItem.copy(additionalTextEdits = listOf(edit(0, 9, 9, " // x"))))
+        session.accept(query(client, session), 29, 34)
+
+        assertEquals("package p // x\n\nval x = 1\nval y = transform", session.state.doc.toString())
+    }
+
     // --- snippets with additionalTextEdits ---
 
     private fun snippetItem(vararg edits: TextEdit) = CompletionItem(
