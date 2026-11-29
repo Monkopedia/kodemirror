@@ -90,7 +90,10 @@ class CompletionKeymapPrecedenceTest {
     @Test
     fun arrowsMoveTheCompletionSelectionWhateverTheOrder() = runTest {
         // Upstream: "help" 4-4 after ArrowDown, "hello" 5-5 after ArrowDown and ArrowUp.
-        for (order in listOf(listOf(arrows, enter, completion), listOf(completion, arrows, enter))) {
+        for (order in listOf(
+            listOf(arrows, enter, completion),
+            listOf(completion, arrows, enter)
+        )) {
             assertEquals("help 4-4", pressing("ArrowDown", "Enter", extensions = order))
             assertEquals("hello 5-5", pressing("ArrowDown", "ArrowUp", "Enter", extensions = order))
         }
@@ -131,7 +134,9 @@ class CompletionKeymapPrecedenceTest {
             ),
             backgroundScope
         )
-        snippet("\${a} \${b}")(CompletionApplyContext(session, Completion("x"), DocPos(0), DocPos(0)))
+        snippet(
+            "\${a} \${b}"
+        )(CompletionApplyContext(session, Completion("x"), DocPos(0), DocPos(0)))
         session.pressKey("Tab")
         val sel = session.state.selection.main
         assertEquals("a b 2-3", "${session.state.doc} ${sel.anchor.value}-${sel.head.value}")
