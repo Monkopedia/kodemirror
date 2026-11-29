@@ -37,4 +37,17 @@ class JsUpstreamVersionTest {
             ",TypeAnnotation(\":\",TypeName),\";\")),\"}\"))))",
         tsParser.parse("declare module \"foo\" { export const x: number; }").toString()
     )
+
+    // The vue and angular expression mounts parse with these tops; their state ids moved in 1.5.7.
+    @Test
+    fun singleExpressionTop() = assertEquals(
+        "SingleExpression(BinaryExpression(VariableName,ArithOp,VariableName))",
+        jsParser.configure(ParserConfig(top = "SingleExpression")).parse("a + b").toString()
+    )
+
+    @Test
+    fun singleClassItemTop() = assertEquals(
+        "SingleClassItem(PropertyDeclaration(PropertyDefinition,Equals,Number))",
+        jsParser.configure(ParserConfig(top = "SingleClassItem")).parse("x = 1").toString()
+    )
 }

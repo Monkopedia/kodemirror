@@ -26,7 +26,13 @@ val p = LRParser.deserialize(
         maxTerm = 12,
         repeatNodeCount = 2,
         tokenData = """r${'$'}aw""",
-        tokenPrec = 7
+        tokenPrec = 7,
+        topRules = mapOf("Top" to listOf(0, 3), "Other" to listOf(1, 9)),
+        skippedNodes = listOf(0, 4),
+        dynamicPrecedences = mapOf(5 to 1, 6 to -1),
+        nodeProps = listOf(
+            listOf("openedBy", 2, "(", 3, "\u26A0")
+        )
     )
 )
 '''
@@ -41,7 +47,13 @@ const parser = LRParser.deserialize({
   maxTerm: 12,
   repeatNodeCount: 2,
   tokenData: "r$aw",
-  tokenPrec: 7
+  tokenPrec: 7,
+  topRules: {"Top":[0,3],"Other":[1,9]},
+  skippedNodes: [0,4],
+  dynamicPrecedences: {"5":1,"6":-1},
+  nodeProps: [
+    ["openedBy", 2,"(",3,"\u26A0"]
+  ]
 });
 '''
 
@@ -62,6 +74,18 @@ class Extraction(unittest.TestCase):
         self.assertEqual(t["goto"], "g$h")
         self.assertEqual(t["tokenData"], "r$aw")
         self.assertEqual((t["maxTerm"], t["repeatNodeCount"], t["tokenPrec"]), (12, 2, 7))
+
+    def test_structured_fields_are_canonical(self):
+        t = self.kotlin()
+        self.assertEqual(t["topRules"], '{"Other":[1,9],"Top":[0,3]}')
+        self.assertEqual(t["dynamicPrecedences"], '{"5":1,"6":-1}')
+        self.assertEqual(t["nodeProps"], '[["openedBy",2,"(",3,"\u26a0"]]')
+
+    def test_absent_structured_fields_are_empty_on_both_sides(self):
+        k = self.kotlin(KOTLIN.replace("skippedNodes = listOf(0, 4),", ""))
+        j = pt.js_tables(JS.replace("skippedNodes: [0,4],", ""))
+        self.assertEqual(k["skippedNodes"], "[]")
+        self.assertEqual(k["skippedNodes"], j["skippedNodes"])
 
     def test_a_changed_character_is_seen(self):
         self.assertNotEqual(self.kotlin(KOTLIN.replace('"g$"', '"G$"')), pt.js_tables(JS))
@@ -103,6 +127,17 @@ class Check(unittest.TestCase):
     def test_a_corrupted_table_fails(self):
         self.write(KOTLIN.replace("ab\\$c", "ab\\$C"))
         self.assertEqual(self.check(), ["lang-x: states differs from @lezer/x@1.0.0"])
+
+    def test_a_one_id_top_rule_change_fails(self):
+        self.write(KOTLIN.replace('"Other" to listOf(1, 9)', '"Other" to listOf(1, 8)'))
+        self.assertEqual(self.check(), ["lang-x: topRules differs from @lezer/x@1.0.0"])
+
+    def test_a_changed_skipped_node_or_precedence_fails(self):
+        self.write(KOTLIN.replace("listOf(0, 4)", "listOf(0, 5)").replace("6 to -1", "6 to 1"))
+        self.assertEqual(self.check(), [
+            "lang-x: dynamicPrecedences differs from @lezer/x@1.0.0",
+            "lang-x: skippedNodes differs from @lezer/x@1.0.0",
+        ])
 
     def test_a_missing_table_fails(self):
         self.write(KOTLIN.replace("tokenPrec = 7", ""))
