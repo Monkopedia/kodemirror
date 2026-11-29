@@ -22,9 +22,11 @@ import com.monkopedia.kodemirror.state.CharCategory
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
+import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.SelectionRange
 import com.monkopedia.kodemirror.state.endPos
+import com.monkopedia.kodemirror.state.findClusterBreak
 
 /**
  * Find the character group (word/space/punctuation) at the given position.
@@ -266,3 +268,157 @@ fun moveVertically(
         EditorSelection.cursor(newPos, goalColumn = goalCol)
     }
 }
+
+// ---- Upstream's view-level character motion (`@codemirror/view` 6.39.16 `moveByChar`) ----
+
+/** Upstream's `BidiSpan.side`: the span's start or end in the line, in [dir] order. */
+private fun BidiSpan.side(end: Boolean, dir: Direction): Int = if ((this.dir == dir) ==
+    end
+) {
+    to
+} else {
+    from
+}
+
+/** Upstream's `BidiSpan.forward`: whether moving [forward] goes forward in the text here. */
+private fun BidiSpan.forward(forward: Boolean, dir: Direction): Boolean =
+    forward == (this.dir == dir)
+
+/** Upstream's `BidiSpan.find`: the span covering [index], preferring [level] and then [assoc]. */
+private fun findSpan(order: List<BidiSpan>, index: Int, level: Int, assoc: Int): Int {
+    var maybe = -1
+    for (i in order.indices) {
+        val span = order[i]
+        if (span.from <= index && span.to >= index) {
+            if (span.level == level) return i
+            if (maybe < 0 ||
+                (
+                    if (assoc != 0) {
+                        if (assoc < 0) span.from < index else span.to > index
+                    } else {
+                        order[maybe].level > span.level
+                    }
+                    )
+            ) {
+                maybe = i
+            }
+        }
+    }
+    require(maybe >= 0) { "Index out of range" }
+    return maybe
+}
+
+/** The position one step from [start] in [line], and the text stepped over; null at the line's edge. */
+private fun moveVisually(
+    line: Line,
+    order: List<BidiSpan>,
+    dir: Direction,
+    start: SelectionRange,
+    forward: Boolean
+): Pair<SelectionRange, String>? {
+    var startIndex = start.head - line.from
+    var spanI = findSpan(order, startIndex, start.bidiLevel ?: -1, start.assoc)
+    var span = order[spanI]
+    var spanEnd = span.side(forward, dir)
+    if (startIndex == spanEnd) {
+        val nextI = spanI + if (forward) 1 else -1
+        if (nextI < 0 || nextI >= order.size) return null
+        spanI = nextI
+        span = order[spanI]
+        startIndex = span.side(!forward, dir)
+        spanEnd = span.side(forward, dir)
+    }
+    var nextIndex = findClusterBreak(line.text, startIndex, span.forward(forward, dir))
+    if (nextIndex < span.from || nextIndex > span.to) nextIndex = spanEnd
+    val movedOver = line.text.substring(minOf(startIndex, nextIndex), maxOf(startIndex, nextIndex))
+    val nextSpan = if (spanI ==
+        (if (forward) order.size - 1 else 0)
+    ) {
+        null
+    } else {
+        order[spanI + if (forward) 1 else -1]
+    }
+    if (nextSpan != null &&
+        nextIndex == spanEnd &&
+        nextSpan.level + (if (forward) 0 else 1) < span.level
+    ) {
+        return EditorSelection.cursor(
+            line.from + nextSpan.side(!forward, dir),
+            if (nextSpan.forward(forward, dir)) 1 else -1,
+            nextSpan.level
+        ) to movedOver
+    }
+    return EditorSelection.cursor(
+        line.from + nextIndex,
+        if (span.forward(forward, dir)) -1 else 1,
+        span.level
+    ) to
+        movedOver
+}
+
+/** Upstream's `EditorView.visualLineSide`: the cursor at the visual start or end of [line]. */
+fun visualLineSide(view: EditorSession, line: Line, end: Boolean): SelectionRange {
+    val order = view.bidiSpans(line)
+    val dir = view.textDirectionAt(line.from.value)
+    val span = order[if (end) order.size - 1 else 0]
+    return EditorSelection.cursor(
+        line.from + span.side(end, dir),
+        if (span.forward(!end, dir)) 1 else -1
+    )
+}
+
+/**
+ * Upstream's `EditorView.moveByChar`: move [start] one character (grapheme cluster) in visual
+ * direction [forward], crossing to the next line at a line's end. With [by], keep moving while
+ * the predicate it returns for the first character moved over accepts the next one.
+ */
+fun moveByChar(
+    view: EditorSession,
+    start: SelectionRange,
+    forward: Boolean,
+    by: ((initial: String) -> (next: String) -> Boolean)? = null
+): SelectionRange {
+    val doc = view.state.doc
+    var line = doc.lineAt(start.head)
+    var spans = view.bidiSpans(line)
+    val direction = view.textDirectionAt(line.from.value)
+    var cur = start
+    var check: ((String) -> Boolean)? = null
+    while (true) {
+        val moved = moveVisually(line, spans, direction, cur, forward)
+        var next: SelectionRange
+        var char: String
+        if (moved == null) {
+            if (line.number.value == (if (forward) doc.lines else 1)) return cur
+            char = "\n"
+            line = doc.line(LineNumber(line.number.value + if (forward) 1 else -1))
+            spans = view.bidiSpans(line)
+            next = visualLineSide(view, line, !forward)
+        } else {
+            next = moved.first
+            char = moved.second
+        }
+        if (check == null) {
+            if (by == null) return next
+            check = by(char)
+        } else if (!check(char)) {
+            return cur
+        }
+        cur = next
+    }
+}
+
+/** Upstream's `byGroup`: accept characters of the first non-space category met. */
+private fun byGroup(view: EditorSession, pos: DocPos, start: String): (String) -> Boolean {
+    val categorize = view.state.charCategorizer(pos)
+    var cat = categorize(start)
+    return { next ->
+        val nextCat = categorize(next)
+        if (cat == CharCategory.Space) cat = nextCat
+        cat == nextCat
+    }
+}
+
+/** Upstream's `EditorView.moveByGroup`: move over one group of word, space or other characters. */
+fun moveByGroup(view: EditorSession, start: SelectionRange, forward: Boolean): SelectionRange =
+    moveByChar(view, start, forward) { initial -> byGroup(view, start.head, initial) }

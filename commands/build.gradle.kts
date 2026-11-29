@@ -18,6 +18,8 @@ kotlin {
             implementation(kotlin("test"))
             implementation(project(":state"))
             implementation(project(":view"))
+            // Syntax-motion tests need a language with brackets.
+            implementation(project(":lang-json"))
         }
     }
 }
