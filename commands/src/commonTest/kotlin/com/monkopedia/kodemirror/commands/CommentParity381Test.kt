@@ -28,6 +28,7 @@ import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.allowMultipleSelections
 import com.monkopedia.kodemirror.state.asDoc
+import com.monkopedia.kodemirror.state.languageData
 import com.monkopedia.kodemirror.view.EditorSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -414,6 +415,94 @@ class CommentParity381Test {
             } else {
                 "${case.name}: expected ${case.expected}, got $actual"
             }
+        }
+        assertEquals(emptyList(), mismatches)
+    }
+
+    /**
+     * Comment tokens come from the language data at each range, as upstream's `getConfig` reads
+     * them: `//` and `/* */` before position 4, `#` and `<!-- -->` from there on
+     * (`issue-381/comment611.mjs`).
+     */
+    @Test
+    fun commentTokensComeFromLanguageDataAtEachRange() {
+        val byPosition = languageData.of { _, pos, _ ->
+            listOf(
+                mapOf(
+                    "commentTokens" to if (pos.value < 4) {
+                        CommentTokens(line = "//", block = CommentTokens.BlockComment("/*", "*/"))
+                    } else {
+                        CommentTokens(line = "#", block = CommentTokens.BlockComment("<!--", "-->"))
+                    }
+                )
+            )
+        }
+        val cases = listOf(
+            Triple(
+                "toggleComment, two cursors in different regions",
+                Pair(
+                    "ab\ncd\nef",
+                    listOf(
+                        0 to 0,
+                        7 to 7
+                    )
+                ),
+                ::toggleComment.get()
+            ) to
+                Outcome(true, "// ab\ncd\n# ef", listOf(3 to 3, 12 to 12), 0),
+            Triple(
+                "toggleComment uncomments each region's token",
+                Pair(
+                    "// ab\ncd\n# ef",
+                    listOf(
+                        0 to 0,
+                        11 to 11
+                    )
+                ),
+                ::toggleComment.get()
+            ) to
+                Outcome(true, "ab\ncd\nef", listOf(0 to 0, 6 to 6), 0),
+            Triple(
+                "toggleBlockComment, two ranges in different regions",
+                Pair(
+                    "ab cd ef",
+                    listOf(
+                        0 to 2,
+                        6 to 8
+                    )
+                ),
+                ::toggleBlockComment.get()
+            ) to
+                Outcome(true, "/* ab */ cd <!-- ef -->", listOf(3 to 5, 17 to 19), 0)
+        )
+        val mismatches = cases.mapNotNull { (input, expected) ->
+            val (name, docAndRanges, cmd) = input
+            val (doc, ranges) = docAndRanges
+            val view = EditorSession(
+                EditorState.create(
+                    EditorStateConfig(
+                        doc = doc.asDoc(),
+                        selection = SelectionSpec.EditorSelectionSpec(
+                            EditorSelection.create(
+                                ranges.map { (a, h) ->
+                                    EditorSelection.range(DocPos(a), DocPos(h))
+                                },
+                                0
+                            )
+                        ),
+                        extensions = ExtensionList(
+                            listOf(allowMultipleSelections.of(true), byPosition)
+                        )
+                    )
+                )
+            )
+            val actual = Outcome(
+                cmd(view),
+                view.state.doc.toString(),
+                view.state.selection.ranges.map { it.anchor.value to it.head.value },
+                view.state.selection.mainIndex
+            )
+            if (actual == expected) null else "$name: expected $expected, got $actual"
         }
         assertEquals(emptyList(), mismatches)
     }

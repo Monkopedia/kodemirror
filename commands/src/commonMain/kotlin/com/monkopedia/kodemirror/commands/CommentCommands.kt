@@ -24,10 +24,12 @@ import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
+import com.monkopedia.kodemirror.state.LanguageDataKey
 import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.endPos
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.KeyBinding
 
@@ -113,28 +115,26 @@ private fun command(
     }
 }
 
+private val commentTokensData = LanguageDataKey<CommentTokens>("commentTokens")
+
 /**
- * Upstream reads `commentTokens` from the language data at [pos]. The port's comment tokens are a
- * single facet, so every position gets the same ones.
+ * Upstream's `getConfig`: the `commentTokens` language data at [pos]. Language packages don't
+ * publish that data yet (#612), so the [commentTokens] facet is the fallback.
  */
-@Suppress("UNUSED_PARAMETER")
-private fun getConfig(state: EditorState, pos: DocPos): CommentTokens? = state.facet(commentTokens)
+private fun getConfig(state: EditorState, pos: DocPos): CommentTokens? =
+    state.languageDataAt(commentTokensData, pos, 1).firstOrNull() ?: state.facet(commentTokens)
 
 private const val SEARCH_MARGIN = 50
 
-/** JavaScript's `\s`, which upstream's regular expressions here use. */
-private val jsSpace =
-    Regex(
-        "[\\t\\n\\u000b\\u000c\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
-    )
+private val leadingSpaceRegex = jsRegex("^\\s*")
+private val trailingSpaceRegex = jsRegex("\\s*$")
+private val spaceChar = jsRegex("\\s")
 
-private fun leadingSpace(text: String): Int = text.takeWhile {
-    jsSpace.matches(it.toString())
-}.length
+private fun leadingSpace(text: String): Int = leadingSpaceRegex.find(text)!!.value.length
 
-private fun trailingSpace(text: String): Int = text.takeLastWhile {
-    jsSpace.matches(it.toString())
-}.length
+private fun trailingSpace(text: String): Int = trailingSpaceRegex.find(text)!!.value.length
+
+private fun isSpace(c: Char?): Boolean = c != null && spaceChar.matches(c.toString())
 
 private class CommentEdge(val pos: DocPos, val margin: Int)
 
@@ -186,11 +186,11 @@ private fun findBlockComment(
         return BlockCommentAt(
             CommentEdge(
                 from + startSpace + open.length,
-                if (afterOpen != null && jsSpace.matches(afterOpen.toString())) 1 else 0
+                if (isSpace(afterOpen)) 1 else 0
             ),
             CommentEdge(
                 to - endSpace - close.length,
-                if (beforeClose != null && jsSpace.matches(beforeClose.toString())) 1 else 0
+                if (isSpace(beforeClose)) 1 else 0
             )
         )
     }
