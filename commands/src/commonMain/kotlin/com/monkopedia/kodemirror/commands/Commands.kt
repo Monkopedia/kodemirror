@@ -1170,36 +1170,29 @@ val addCursorBelow: (EditorSession) -> Boolean = { view ->
 val insertBlankLine: (EditorSession) -> Boolean = { view -> newlineAndIndent(view, atEof = true) }
 
 /**
- * Insert a newline and copy the leading whitespace from the current line
- * without any smart indentation logic.
+ * Replace the selection with a line break plus the leading whitespace of
+ * the line at the selection's start, without any smart indentation logic.
+ * Mirrors upstream `insertNewlineKeepIndent`, including its JS `\s`
+ * whitespace set and its lack of a read-only check.
  */
 val insertNewlineKeepIndent: (EditorSession) -> Boolean = { view ->
-    if (view.state.readOnly) {
-        false
-    } else {
-        val state = view.state
-        val spec = state.changeByRange { sel ->
-            val line = state.doc.lineAt(sel.head)
-            val indent = line.text.takeWhile { it == ' ' || it == '\t' }
-            val insert = state.lineBreak + indent
-            ChangeByRangeResult(
-                range = EditorSelection.cursor(sel.from + insert.length),
-                changes = ChangeSpec.Single(
-                    sel.from,
-                    sel.to,
-                    InsertContent.StringContent(insert)
-                )
-            )
-        }
-        view.dispatch(
-            spec.copy(
-                scrollIntoView = true,
-                userEvent = "input"
+    val state = view.state
+    val spec = state.changeByRange { range ->
+        val indent = leadingWhitespace.find(state.doc.lineAt(range.from).text)!!.value
+        ChangeByRangeResult(
+            range = EditorSelection.cursor(range.from + indent.length + 1),
+            changes = ChangeSpec.Single(
+                range.from,
+                range.to,
+                InsertContent.StringContent(state.lineBreak + indent)
             )
         )
-        true
     }
+    view.dispatch(spec.copy(scrollIntoView = true, userEvent = "input"))
+    true
 }
+
+private val leadingWhitespace = jsRegex("^\\s*")
 
 // --- Subword movement commands ---
 
