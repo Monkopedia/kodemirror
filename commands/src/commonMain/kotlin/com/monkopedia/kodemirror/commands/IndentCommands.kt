@@ -30,9 +30,9 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.SelectionRange
-import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.countColumn
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
 
 /**
@@ -142,20 +142,18 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
 
     val indentSize = getIndentUnit(state)
     val indent = " ".repeat(indentSize)
-    var changed = false
     val spec = changeBySelectedLine(state) { line, changes, _ ->
         if (add) {
             changes.add(
                 ChangeSpec.Single(line.from, line.from, InsertContent.StringContent(indent))
             )
-            changed = true
             return@changeBySelectedLine
         }
         // Match CM6's indentLess: compute the current column width of
         // leading whitespace, then generate the new (shorter) indent
         // string. Only replace the differing suffix so that the cursor
         // stays in place when it's within the common prefix.
-        val space = line.text.takeWhile { it == ' ' || it == '\t' }
+        val space = leadingSpace.find(line.text)!!.value
         if (space.isEmpty()) return@changeBySelectedLine
         val col = countColumn(space, state.tabSize)
         val newIndent = indentString(state, (col - indentSize).coerceAtLeast(0))
@@ -174,16 +172,10 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
                 InsertContent.StringContent(newIndent.substring(keep))
             )
         )
-        changed = true
     }
-    if (!changed) return false
-
-    view.dispatch(
-        spec.copy(
-            scrollIntoView = true,
-            userEvent = if (add) "indent.more" else "indent.less",
-            annotations = listOf(Transaction.addToHistory.of(true))
-        )
-    )
+    // Upstream dispatches even when no line changed, and always returns true.
+    view.dispatch(spec.copy(userEvent = if (add) "input.indent" else "delete.dedent"))
     return true
 }
+
+private val leadingSpace = jsRegex("^\\s*")
