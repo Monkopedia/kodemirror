@@ -69,6 +69,31 @@ private external fun documentKeyDown(key: String): Boolean
 private external fun pageInputKeyDown(key: String): Boolean
 
 /**
+ * Type [key] into a `<textarea>` inside a shadow root, as the browser does for Compose's own
+ * backing textarea, which lives in the shadow root holding its canvas. [withCanvas] false makes
+ * the shadow root someone else's (a web component's). Returns whether the keydown was
+ * `preventDefault`ed.
+ */
+@JsFun(
+    """(key, withCanvas) => {
+    var host = document.createElement('div');
+    document.documentElement.appendChild(host);
+    var root = host.attachShadow({ mode: 'open' });
+    if (withCanvas) root.appendChild(document.createElement('canvas'));
+    var area = document.createElement('textarea');
+    root.appendChild(area);
+    area.focus();
+    var e = new KeyboardEvent('keydown', {
+        key: key, bubbles: true, composed: true, cancelable: true
+    });
+    area.dispatchEvent(e);
+    host.remove();
+    return e.defaultPrevented;
+}"""
+)
+private external fun shadowTextareaKeyDown(key: String, withCanvas: Boolean): Boolean
+
+/**
  * The document-level key handler acts only for the editor that has focus, as CodeMirror listens
  * for keys on each editor's own content element (#557).
  */
@@ -119,6 +144,22 @@ class DocumentKeyFocusTest {
     fun keyTypedIntoAPageInputDoesNotReachTheEditor() = runEditorTest { holder ->
         assertTrue((holder.session as EditorSessionImpl).hasFocus, "the editor had focus")
         assertFalse(pageInputKeyDown("x"), "the page's input keeps its key")
+        waitForIdle()
+        assertEquals("", holder.session.state.doc.toString())
+    }
+
+    @Test
+    fun keyTypedIntoComposesOwnTextareaReachesTheEditor() = runEditorTest { holder ->
+        assertTrue((holder.session as EditorSessionImpl).hasFocus, "the editor had focus")
+        assertTrue(shadowTextareaKeyDown("x", withCanvas = true), "the editor took the key")
+        waitForIdle()
+        assertEquals("x", holder.session.state.doc.toString())
+    }
+
+    @Test
+    fun keyTypedIntoAnotherShadowRootsTextareaDoesNotReachTheEditor() = runEditorTest { holder ->
+        assertTrue((holder.session as EditorSessionImpl).hasFocus, "the editor had focus")
+        assertFalse(shadowTextareaKeyDown("x", withCanvas = false), "the component keeps its key")
         waitForIdle()
         assertEquals("", holder.session.state.doc.toString())
     }
