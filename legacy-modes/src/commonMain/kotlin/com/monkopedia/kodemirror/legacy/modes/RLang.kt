@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val rCommonAtoms = listOf(
     "NULL", "NA", "Inf", "NaN", "NA_integer_", "NA_real_",
     "NA_complex_", "NA_character_", "TRUE", "FALSE"
@@ -110,7 +110,7 @@ private fun rTokenBase(stream: StringStream, state: RState): String? {
         if (word in rAtoms) return "atom"
         if (word in rKeywords) {
             if (word in rBlockKeywords &&
-                stream.match(Regex("\\s*if(\\s+|\$)"), consume = false) == null
+                stream.match(jsRegex("\\s*if(\\s+|\$)"), consume = false) == null
             ) {
                 state.curPunc = "block"
             }

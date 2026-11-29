@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private data class SasWord(val style: String, val state: List<String>)
 
 private val sasWords: MutableMap<String, SasWord> = mutableMapOf()
@@ -265,7 +265,7 @@ private fun sasTokenize(stream: StringStream, state: SasState): String? {
     val wordLower = word.lowercase()
 
     if (state.inDataStep) {
-        if (wordLower == "run;" || stream.match(Regex("run\\s;")) != null) {
+        if (wordLower == "run;" || stream.match(jsRegex("run\\s;")) != null) {
             state.inDataStep = false
             return "builtin"
         }

@@ -20,8 +20,8 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
-private val solrIsStringChar = Regex("[^\\s|!+\\-*?~^&:()\\[\\]{}\"\\\\]")
+import com.monkopedia.kodemirror.state.jsRegex
+private val solrIsStringChar = jsRegex("[^\\s|!+\\-*?~^&:()\\[\\]{}\"\\\\]")
 private val solrIsOperatorChar = Regex("[|!+\\-*?~^&]")
 private val solrIsOperatorString = Regex("^(OR|AND|NOT|TO)$")
 

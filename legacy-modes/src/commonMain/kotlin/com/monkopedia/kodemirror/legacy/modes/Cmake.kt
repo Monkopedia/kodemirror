@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val cmakeVariableRegex = Regex("^(\\{)?[a-zA-Z0-9_]+(\\})?")
 
 data class CmakeState(
@@ -70,8 +70,8 @@ private fun cmakeTokenize(stream: StringStream, state: CmakeState): String? {
         stream.backUp(1)
         return cmakeTokenString(stream, state)
     }
-    if (stream.match(Regex("^(\\s+)?\\w+\\(")) != null ||
-        stream.match(Regex("^(\\s+)?\\w+ \\(")) != null
+    if (stream.match(jsRegex("^(\\s+)?\\w+\\(")) != null ||
+        stream.match(jsRegex("^(\\s+)?\\w+ \\(")) != null
     ) {
         stream.backUp(1)
         return "def"

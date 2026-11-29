@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val forthCoreWords = (
     "INVERT AND OR XOR " +
         "2* 2/ LSHIFT RSHIFT " +
@@ -89,14 +89,14 @@ val forth: StreamParser<ForthState> = object : StreamParser<ForthState> {
 
         if (state.state == "") {
             if (stream.match(
-                    Regex("^(]|:NONAME)(\\s|$)", RegexOption.IGNORE_CASE)
+                    jsRegex("^(]|:NONAME)(\\s|$)", RegexOption.IGNORE_CASE)
                 ) != null
             ) {
                 state.state = " compilation"
                 return "builtin"
             }
             val mat = stream.match(
-                Regex("^(:)\\s+(\\S+)(\\s|$)+")
+                jsRegex("^(:)\\s+(\\S+)(\\s|$)+")
             )
             if (mat != null) {
                 state.wordList.add(mat.groupValues[2].uppercase())
@@ -104,7 +104,7 @@ val forth: StreamParser<ForthState> = object : StreamParser<ForthState> {
                 return "def"
             }
             val mat2 = stream.match(
-                Regex(
+                jsRegex(
                     "^(VARIABLE|2VARIABLE|CONSTANT|2CONSTANT|CREATE|" +
                         "POSTPONE|VALUE|WORD)\\s+(\\S+)(\\s|$)+",
                     RegexOption.IGNORE_CASE
@@ -115,13 +115,13 @@ val forth: StreamParser<ForthState> = object : StreamParser<ForthState> {
                 return "def"
             }
             if (stream.match(
-                    Regex("^('|\\[']|)\\s+(\\S+)(\\s|$)+")
+                    jsRegex("^('|\\[']|)\\s+(\\S+)(\\s|$)+")
                 ) != null
             ) {
                 return "builtin"
             }
         } else {
-            if (stream.match(Regex("^(;|\\[)(\\s)")) != null) {
+            if (stream.match(jsRegex("^(;|\\[)(\\s)")) != null) {
                 state.state = ""
                 stream.backUp(1)
                 return "builtin"
@@ -131,14 +131,14 @@ val forth: StreamParser<ForthState> = object : StreamParser<ForthState> {
                 return "builtin"
             }
             if (stream.match(
-                    Regex("^(POSTPONE)\\s+\\S+(\\s|$)+")
+                    jsRegex("^(POSTPONE)\\s+\\S+(\\s|$)+")
                 ) != null
             ) {
                 return "builtin"
             }
         }
 
-        val mat = stream.match(Regex("^(\\S+)(\\s+|$)"))
+        val mat = stream.match(jsRegex("^(\\S+)(\\s+|$)"))
         if (mat != null) {
             val word = mat.groupValues[1]
             if (word.uppercase() in state.wordList.map { it.uppercase() }) {

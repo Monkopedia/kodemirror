@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class PythonConfig(
     val version: Int = 3,
     val singleLineStringErrors: Boolean = false,
@@ -147,7 +147,7 @@ fun mkPython(parserConf: PythonConfig = PythonConfig()): StreamParser<PythonStat
 
     fun pushBracketScope(stream: StringStream, state: PythonState, type: String) {
         val align = if (stream.match(
-                Regex("^[\\s\\[{(]*(?:#|$)"),
+                jsRegex("^[\\s\\[{(]*(?:#|$)"),
                 false
             ) != null
         ) {
@@ -385,7 +385,7 @@ fun mkPython(parserConf: PythonConfig = PythonConfig()): StreamParser<PythonStat
             }
         }
 
-        if (Regex("\\S").containsMatchIn(current)) state.beginningOfLine = false
+        if (jsRegex("\\S").containsMatchIn(current)) state.beginningOfLine = false
 
         var resultStyle = style
         if ((resultStyle == "variable" || resultStyle == "builtin") &&
@@ -400,7 +400,7 @@ fun mkPython(parserConf: PythonConfig = PythonConfig()): StreamParser<PythonStat
         if (current == ":" &&
             !state.lambda &&
             top(state).type == "py" &&
-            stream.match(Regex("^\\s*(?:#|$)"), false) != null
+            stream.match(jsRegex("^\\s*(?:#|$)"), false) != null
         ) {
             pushPyScope(stream, state)
         }

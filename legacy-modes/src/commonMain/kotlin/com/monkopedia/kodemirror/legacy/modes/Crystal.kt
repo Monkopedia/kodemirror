@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 class CrystalState(
     var tokenize: MutableList<(StringStream, CrystalState) -> String?> =
         mutableListOf(::crystalTokenBase),
@@ -191,7 +191,7 @@ private fun crystalTokenBase(stream: StringStream, state: CrystalState): String?
             embed = false
             delim = stream.next()
         } else {
-            val m = stream.match(Regex("^%([^\\w\\s=])"))
+            val m = stream.match(jsRegex("^%([^\\w\\s=])"))
             if (m != null) {
                 delim = m.groupValues[1]
             } else if (stream.match(
@@ -479,8 +479,8 @@ val crystal: StreamParser<CrystalState> = object : StreamParser<CrystalState> {
 
     override fun indent(state: CrystalState, textAfter: String, context: IndentContext): Int? {
         val cleaned = textAfter
-            .replace(Regex("^\\s*(?:\\{%)?\\s*"), "")
-            .replace(Regex("\\s*(?:%\\})?\\s*$"), "")
+            .replace(jsRegex("^\\s*(?:\\{%)?\\s*"), "")
+            .replace(jsRegex("\\s*(?:%\\})?\\s*$"), "")
         if (dedentKeywords.containsMatchIn(cleaned) ||
             dedentPunctuals.containsMatchIn(cleaned)
         ) {

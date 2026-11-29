@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private const val EBNF_COMMENT_SLASH = 0
 private const val EBNF_COMMENT_PARENTHESIS = 1
 private const val EBNF_STATE_COMMENT = 0
@@ -189,7 +189,7 @@ private fun ebnfTokenize(stream: StringStream, state: EbnfState): String? {
                 stream.match(Regex("^[a-zA-Z_][a-zA-Z0-9_]*")) != null -> {
                     when {
                         stream.match(Regex("(?=[(.])"), false) != null -> "variable"
-                        stream.match(Regex("(?=[\\s\\n]*[:=])"), false) != null -> "def"
+                        stream.match(jsRegex("(?=[\\s\\n]*[:=])"), false) != null -> "def"
                         else -> "variableName.special"
                     }
                 }

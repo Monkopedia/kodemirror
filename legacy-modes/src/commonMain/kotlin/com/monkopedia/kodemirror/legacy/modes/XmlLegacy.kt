@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class XmlConfig(
     val autoSelfClosers: Set<String> = emptySet(),
     val implicitlyClosed: Set<String> = emptySet(),
@@ -450,7 +450,7 @@ fun mkXML(parserConfig: XmlConfig): StreamParser<XmlState> {
             state.isInAttribute = true
             return inAttribute(stream, state, ch)
         } else {
-            stream.match(Regex("^[^\\s\\u00a0=<>\"']*[^\\s\\u00a0=<>\"'/]"))
+            stream.match(jsRegex("^[^\\s\\u00a0=<>\"']*[^\\s\\u00a0=<>\"'/]"))
             return "word"
         }
     }

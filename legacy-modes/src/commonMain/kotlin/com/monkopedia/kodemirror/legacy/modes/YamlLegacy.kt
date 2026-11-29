@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class YamlState(
     var pair: Boolean = false,
     var pairStart: Boolean = false,
@@ -50,7 +50,7 @@ val yamlLegacy: StreamParser<YamlState> = object : StreamParser<YamlState> {
         if (ch == "#" &&
             (
                 stream.pos == 0 ||
-                    Regex("\\s").containsMatchIn(
+                    jsRegex("\\s").containsMatchIn(
                         stream.string[stream.pos - 1].toString()
                     )
                 )
@@ -76,7 +76,7 @@ val yamlLegacy: StreamParser<YamlState> = object : StreamParser<YamlState> {
             state.pairStart = false
             if (stream.match("---")) return "def"
             if (stream.match("...")) return "def"
-            if (stream.match(Regex("^\\s*-\\s+")) != null) return "meta"
+            if (stream.match(jsRegex("^\\s*-\\s+")) != null) return "meta"
         }
 
         // inline pairs/lists
@@ -109,23 +109,23 @@ val yamlLegacy: StreamParser<YamlState> = object : StreamParser<YamlState> {
 
         // start of value of a pair
         if (state.pairStart) {
-            if (stream.match(Regex("^\\s*(\\||>)\\s*")) != null) {
+            if (stream.match(jsRegex("^\\s*(\\||>)\\s*")) != null) {
                 state.literal = true
                 return "meta"
             }
             if (stream.match(
-                    Regex("^\\s*(\\&|\\*)[a-z0-9\\._-]+\\b", RegexOption.IGNORE_CASE)
+                    jsRegex("^\\s*(\\&|\\*)[a-z0-9\\._-]+\\b", RegexOption.IGNORE_CASE)
                 ) != null
             ) {
                 return "variable"
             }
             if (state.inlinePairs == 0 &&
-                stream.match(Regex("^\\s*-?[0-9\\.\\,]+\\s?\$")) != null
+                stream.match(jsRegex("^\\s*-?[0-9\\.\\,]+\\s?\$")) != null
             ) {
                 return "number"
             }
             if (state.inlinePairs > 0 &&
-                stream.match(Regex("^\\s*-?[0-9\\.\\,]+\\s?(?=(,|\\}))")) != null
+                stream.match(jsRegex("^\\s*-?[0-9\\.\\,]+\\s?(?=(,|\\}))")) != null
             ) {
                 return "number"
             }
@@ -135,7 +135,7 @@ val yamlLegacy: StreamParser<YamlState> = object : StreamParser<YamlState> {
         // pairs (associative arrays) -> key
         if (!state.pair &&
             stream.match(
-                Regex(
+                jsRegex(
                     "^\\s*(?:[,\\[\\]{}\\&*!|>'\"%@`][^\\s'\":]" +
                         "|[^,\\[\\]{}#\\&*!|>'\"%@`])[^#]*?(?=\\s*:(\$|\\s))"
                 )
@@ -145,7 +145,7 @@ val yamlLegacy: StreamParser<YamlState> = object : StreamParser<YamlState> {
             state.keyCol = stream.indentation()
             return "atom"
         }
-        if (state.pair && stream.match(Regex("^:\\s*")) != null) {
+        if (state.pair && stream.match(jsRegex("^:\\s*")) != null) {
             state.pairStart = true
             return "meta"
         }

@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 @Suppress("ktlint:standard:max-line-length")
 private val nginxKeywords = (
     "break return rewrite set" +
@@ -84,7 +84,7 @@ private fun nginxTokenBase(stream: StringStream, state: NginxState): NginxResult
         return NginxResult("comment", "comment")
     }
     if (ch == "!") {
-        stream.match(Regex("^\\s*\\w*"))
+        stream.match(jsRegex("^\\s*\\w*"))
         return NginxResult("keyword", "important")
     }
     if (Regex("\\d").containsMatchIn(ch)) {
@@ -202,6 +202,6 @@ val nginx: StreamParser<NginxState> = object : StreamParser<NginxState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*\\}$")
+            "indentOnInput" to jsRegex("^\\s*\\}$")
         )
 }

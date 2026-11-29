@@ -19,7 +19,7 @@
 package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * One entry of the parser's continuation stack (`state.cc` upstream).
  *
@@ -61,13 +61,13 @@ private val jsAtomicTypes = setOf(
 private val jsEndOfExpr = Regex("[;\\}\\)\\],]")
 private val jsCloser = Regex("[\\}\\)\\]]")
 private val jsIncDec = Regex("\\+\\+|--")
-private val jsTypeArgsAhead = Regex("^([^<>]|<[^<>]*>)*>\\s*\\(")
-private val jsBlankRest = Regex("^\\s*\$")
-private val jsWordAhead = Regex("^\\s*\\w")
-private val jsIsPredicate = Regex("^\\s*\\w+\\s+is\\b")
-private val jsColonAhead = Regex("^\\s*:\\s*")
-private val jsPropAhead = Regex("^\\s*:")
-private val jsClassMemberAhead = Regex("^\\s+#?[\\w\$\\u00a1-\\uffff]")
+private val jsTypeArgsAhead = jsRegex("^([^<>]|<[^<>]*>)*>\\s*\\(")
+private val jsBlankRest = jsRegex("^\\s*\$")
+private val jsWordAhead = jsRegex("^\\s*\\w")
+private val jsIsPredicate = jsRegex("^\\s*\\w+\\s+is\\b")
+private val jsColonAhead = jsRegex("^\\s*:\\s*")
+private val jsPropAhead = jsRegex("^\\s*:")
+private val jsClassMemberAhead = jsRegex("^\\s+#?[\\w\$\\u00a1-\\uffff]")
 
 /**
  * The `parseJS` half of CodeMirror 5's JavaScript mode, as shipped in
@@ -1112,7 +1112,7 @@ internal class JsGrammar(
     }
 }
 
-private val jsTypeArgAhead = Regex("^\\s*[?:]")
+private val jsTypeArgAhead = jsRegex("^\\s*[?:]")
 
 /** [JavaScriptState.tokenize] value for the template-literal tokenizer. */
 internal const val JS_TOKENIZE_QUASI = 3

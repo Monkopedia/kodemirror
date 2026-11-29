@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 // Stylus keyword sets
 private val stylusTagKeywords = setOf(
     "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base",
@@ -286,7 +286,7 @@ private val stylusCommonAtoms = setOf(
 )
 
 private val stylusOperatorsRegexp =
-    Regex("^\\s*([.]{2,3}|&&|\\|\\||\\*\\*|[?!=:]?=|[-+*/%<>]=?|\\?:|~)")
+    jsRegex("^\\s*([.]{2,3}|&&|\\|\\||\\*\\*|[?!=:]?=|[-+*/%<>]=?|\\?:|~)")
 private val stylusVendorPrefixesRegexp =
     Regex("^-(moz|ms|o|webkit)-", RegexOption.IGNORE_CASE)
 
@@ -308,13 +308,13 @@ class StylusState(
 )
 
 private fun stylusEndOfLine(stream: StringStream): Boolean =
-    stream.eol() || stream.match(Regex("^\\s*\$"), false) != null
+    stream.eol() || stream.match(jsRegex("^\\s*\$"), false) != null
 
 private fun stylusStartOfLine(stream: StringStream): Boolean = stream.sol() ||
-    stream.string.matches(Regex("^\\s*" + Regex.escape(stream.current())))
+    stream.string.matches(jsRegex("^\\s*" + Regex.escape(stream.current())))
 
 private fun stylusFirstWordOfLine(input: String): String {
-    val re = Regex("^\\s*[-_]*[a-z0-9]+[\\w-]*", RegexOption.IGNORE_CASE)
+    val re = jsRegex("^\\s*[-_]*[a-z0-9]+[\\w-]*", RegexOption.IGNORE_CASE)
     val result = re.find(input)
     return result?.value?.trimStart() ?: ""
 }
@@ -342,7 +342,7 @@ private fun stylusWordAsValue(word: String): String {
     }
 }
 
-private val stylusFirstWordRegex = Regex(
+private val stylusFirstWordRegex = jsRegex(
     "(^[\\w-]+\\s*=\\s*$)" +
         "|(^\\s*[\\w-]+\\s*=\\s*[\\w-])" +
         "|(^\\s*(\\.?|#|@|\\\$|&|\\[|\\d|\\+|::?|\\{|>|~|/)?" +
@@ -435,7 +435,7 @@ private fun stylusTokenBase(stream: StringStream, state: StylusState): List<Stri
         return listOf("keyword", "block-mixin")
     }
     // Parent Reference BEM naming
-    if (stream.string.matches(Regex("^\\s*&.*")) &&
+    if (stream.string.matches(jsRegex("^\\s*&.*")) &&
         stream.match(Regex("^[-_]+[a-z][\\w-]*")) != null
     ) {
         return listOf("qualifier", "qualifier")
@@ -445,7 +445,7 @@ private fun stylusTokenBase(stream: StringStream, state: StylusState): List<Stri
         stream.backUp(1)
         return listOf("variableName.special", "reference")
     }
-    if (stream.match(Regex("^&{1}\\s*\$")) != null) {
+    if (stream.match(jsRegex("^&{1}\\s*\$")) != null) {
         return listOf("variableName.special", "reference")
     }
     // Word
@@ -630,12 +630,12 @@ private fun stylusBlockState(
     ) {
         return Pair(stylusPushContext(state, stream, "block", 0), ov)
     }
-    val wordAfterBrace = Regex("^\\s*\\\$?[\\w-]+", RegexOption.IGNORE_CASE)
+    val wordAfterBrace = jsRegex("^\\s*\\\$?[\\w-]+", RegexOption.IGNORE_CASE)
     if (type == "{" && stream.match(wordAfterBrace, false) != null) {
         return Pair(stylusPushContext(state, stream, "interpolation"), ov)
     }
     if (stylusEndOfLine(stream) && type == "]") {
-        if (!Regex("^\\s*(\\.?|#|:|\\[|\\*|&)").containsMatchIn(stream.string) &&
+        if (!jsRegex("^\\s*(\\.?|#|:|\\[|\\*|&)").containsMatchIn(stream.string) &&
             !stylusWordIsTag(stylusFirstWordOfLine(stream.string))
         ) {
             return Pair(stylusPushContext(state, stream, "block", 0), ov)
@@ -653,7 +653,7 @@ private fun stylusBlockState(
         return Pair(stylusPushContext(state, stream, "block", 0), ov)
     }
     if (type == "variable-name") {
-        return if (stream.string.matches(Regex("^\\s?\\\$[\\w-\\.\\[\\]'\"]+\$")) ||
+        return if (stream.string.matches(jsRegex("^\\s?\\\$[\\w-\\.\\[\\]'\"]+\$")) ||
             stylusWordIsBlock(stylusFirstWordOfLine(stream.string))
         ) {
             Pair(stylusPushContext(state, stream, "variableName"), ov)
@@ -672,7 +672,7 @@ private fun stylusBlockState(
     }
     if (type == "*") {
         if (stylusEndOfLine(stream) ||
-            stream.match(Regex("\\s*(,|\\.?|#|\\[|:|\\{)"), false) != null
+            stream.match(jsRegex("\\s*(,|\\.?|#|\\[|:|\\{)"), false) != null
         ) {
             ov = "tag"
             return Pair(stylusPushContext(state, stream, "block"), ov)
@@ -740,7 +740,7 @@ private fun stylusBlockState(
                 if ((stylusStartOfLine(stream) && stream.string.contains("=")) ||
                     (
                         !stylusStartOfLine(stream) &&
-                            !Regex("^(\\s*\\.|#|&|\\[|/|>|\\*)").containsMatchIn(stream.string) &&
+                            !jsRegex("^(\\s*\\.|#|&|\\[|/|>|\\*)").containsMatchIn(stream.string) &&
                             !stylusWordIsTag(stylusFirstWordOfLine(stream.string))
                         )
                 ) {
@@ -763,7 +763,7 @@ private fun stylusBlockState(
         if (word == "return") {
             return Pair(stylusPushContext(state, stream, "block", 0), ov)
         }
-        if (ov == "variable" && stream.string.matches(Regex("^\\s?\\\$[\\w-\\.\\[\\]'\"]+\$"))) {
+        if (ov == "variable" && stream.string.matches(jsRegex("^\\s?\\\$[\\w-\\.\\[\\]'\"]+\$"))) {
             return Pair(stylusPushContext(state, stream, "block"), ov)
         }
     }
@@ -819,17 +819,17 @@ private fun stylusInterpolationState(
         return Pair(stylusPushContext(state, stream, "block"), ov)
     }
     if (type == "}") {
-        if (Regex("^\\s*(\\.?|#|:|\\[|\\*|&|>|~|\\+|/)", RegexOption.IGNORE_CASE)
+        if (jsRegex("^\\s*(\\.?|#|:|\\[|\\*|&|>|~|\\+|/)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(stream.string) ||
             (
-                Regex("^\\s*[a-z]", RegexOption.IGNORE_CASE).containsMatchIn(stream.string) &&
+                jsRegex("^\\s*[a-z]", RegexOption.IGNORE_CASE).containsMatchIn(stream.string) &&
                     stylusWordIsTag(stylusFirstWordOfLine(stream.string))
                 )
         ) {
             return Pair(stylusPushContext(state, stream, "block"), ov)
         }
-        if (!stream.string.matches(Regex("^(\\{|\\s*&).*")) ||
-            stream.match(Regex("\\s*[\\w-]"), false) != null
+        if (!stream.string.matches(jsRegex("^(\\{|\\s*&).*")) ||
+            stream.match(jsRegex("\\s*[\\w-]"), false) != null
         ) {
             return Pair(stylusPushContext(state, stream, "block", 0), ov)
         }
@@ -881,7 +881,7 @@ private fun stylusAtBlockState(
         ) ||
         type == "block-mixin"
     if (typeIsBlock) return Pair(stylusPushContext(state, stream, "block"), ov)
-    val wordAfterBrace = Regex("^\\s*\\\$?[\\w-]+", RegexOption.IGNORE_CASE)
+    val wordAfterBrace = jsRegex("^\\s*\\\$?[\\w-]+", RegexOption.IGNORE_CASE)
     if (type == "{" && stream.match(wordAfterBrace, false) != null) {
         return Pair(stylusPushContext(state, stream, "interpolation"), ov)
     }
@@ -990,7 +990,7 @@ val stylus: StreamParser<StylusState> = object : StreamParser<StylusState> {
             3 -> {
                 // parenthesized
                 stream.next()
-                if (stream.match(Regex("^\\s*[\"')]"), false) == null) {
+                if (stream.match(jsRegex("^\\s*[\"')]"), false) == null) {
                     state.stringQuote = ")"
                     state.tokenize = 2
                 } else {

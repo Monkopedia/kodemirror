@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val eclKeyword = (
     "abs acos allnodes ascii asin asstring atan atan2 ave case choose choosen choosesets " +
         "clustersize combine correlation cos cosh count covariance cron dataset dedup define " +
@@ -273,6 +273,6 @@ val ecl: StreamParser<EclState> = object : StreamParser<EclState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*[{}]$")
+            "indentOnInput" to jsRegex("^\\s*[{}]$")
         )
 }

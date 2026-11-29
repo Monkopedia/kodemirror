@@ -19,6 +19,7 @@
 package com.monkopedia.kodemirror.vim
 
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.jsRegex
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -388,14 +389,14 @@ internal val actions: MutableMap<String, ActionFn> = mutableMapOf(
             }
             val currentLine = cm.getLine(cm.getCursor().line)
             val indent = whitespaceLength(
-                Regex("^\\s*").find(currentLine)?.value ?: ""
+                jsRegex("^\\s*").find(currentLine)?.value ?: ""
             )
             val chompedText = text.removeSuffix("\n")
             val wasChomped = text != chompedText
             val firstIndent = whitespaceLength(
-                Regex("^\\s*").find(text)?.value ?: ""
+                jsRegex("^\\s*").find(text)?.value ?: ""
             )
-            text = Regex("^\\s*", RegexOption.MULTILINE).replace(chompedText) { match ->
+            text = jsRegex("^\\s*", RegexOption.MULTILINE).replace(chompedText) { match ->
                 val wspace = match.value
                 val newIndent = indent + (whitespaceLength(wspace) - firstIndent)
                 if (newIndent < 0) {

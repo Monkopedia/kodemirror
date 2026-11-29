@@ -18,6 +18,8 @@
  */
 package com.monkopedia.kodemirror.legacy.modes
 
+import com.monkopedia.kodemirror.state.jsRegex
+
 val factor = simpleMode(
     SimpleModeConfig(
         name = "factor",
@@ -33,31 +35,31 @@ val factor = simpleMode(
                     next = "string3"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(STRING:)(\\s)"),
+                    regex = jsRegex("^(STRING:)(\\s)"),
                     token = listOf("keyword", null),
                     next = "string2"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\S*?\""),
+                    regex = jsRegex("^\\S*?\""),
                     token = "string",
                     next = "string"
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^(?:0x[\\d,a-f]+)|(?:0o[0-7]+)|(?:0b[0,1]+)" +
                             "|(?:-?\\d+.?\\d*)(?=\\s)"
                     ),
                     token = "number"
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^((?:GENERIC)|:?:)(\\s+)(\\S+)(\\s+)(\\()"
                     ),
                     token = listOf("keyword", null, "def", null, "bracket"),
                     next = "stack"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(M:)(\\s+)(\\S+)(\\s+)(\\S+)"),
+                    regex = jsRegex("^(M:)(\\s+)(\\S+)(\\s+)(\\S+)"),
                     token = listOf("keyword", null, "def", null, "tag")
                 ),
                 SimpleModeRule(
@@ -66,38 +68,38 @@ val factor = simpleMode(
                     next = "vocabulary"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(USE:|IN:)(\\s+)(\\S+)(?=\\s|$)"),
+                    regex = jsRegex("^(USE:|IN:)(\\s+)(\\S+)(?=\\s|$)"),
                     token = listOf("keyword", null, "tag")
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(\\S+:)(\\s+)(\\S+)(?=\\s|$)"),
+                    regex = jsRegex("^(\\S+:)(\\s+)(\\S+)(?=\\s|$)"),
                     token = listOf("keyword", null, "def")
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^(?:;|\\\\|t|f|if|loop|while|until|do|" +
                             "PRIVATE>|<PRIVATE|\\.|\\S*\\[|\\]|\\S*\\{|\\})(?=\\s|$)"
                     ),
                     token = "keyword"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\S+[)>.\\*?]+(?=\\s|$)"),
+                    regex = jsRegex("^\\S+[)>.\\*?]+(?=\\s|$)"),
                     token = "builtin"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^[)><]+\\S+(?=\\s|$)"),
+                    regex = jsRegex("^[)><]+\\S+(?=\\s|$)"),
                     token = "builtin"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(?:[+\\-=/\\*<>])(?=\\s|$)"),
+                    regex = jsRegex("^(?:[+\\-=/\\*<>])(?=\\s|$)"),
                     token = "keyword"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\S+"),
+                    regex = jsRegex("^\\S+"),
                     token = "variable"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\s+|."),
+                    regex = jsRegex("^\\s+|."),
                     token = null
                 )
             ),
@@ -108,11 +110,11 @@ val factor = simpleMode(
                     next = "start"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\S+"),
+                    regex = jsRegex("^\\S+"),
                     token = "tag"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\s+|."),
+                    regex = jsRegex("^\\s+|."),
                     token = null
                 )
             ),
@@ -161,11 +163,11 @@ val factor = simpleMode(
                     token = "bracket"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\S+"),
+                    regex = jsRegex("^\\S+"),
                     token = "meta"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^\\s+|."),
+                    regex = jsRegex("^\\s+|."),
                     token = null
                 )
             )

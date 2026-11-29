@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class ClojureCtx(
     val prev: ClojureCtx?,
     val start: Int,
@@ -184,20 +184,20 @@ private val clojureHasBodyParameter = setOf(
     "with-precision", "with-redefs", "with-redefs-fn"
 )
 
-private val clojureDelimiter = Regex("^(?:[\\\\\\[\\]\\s\"(),;@^`{}~]|$)")
+private val clojureDelimiter = jsRegex("^(?:[\\\\\\[\\]\\s\"(),;@^`{}~]|$)")
 
 @Suppress("ktlint:standard:max-line-length")
-private val clojureNumberLiteral = Regex(
+private val clojureNumberLiteral = jsRegex(
     "^(?:[+\\-]?\\d+(?:(?:N|(?:[eE][+\\-]?\\d+))|(?:\\.?\\d*(?:M|(?:[eE][+\\-]?\\d+))?)|/\\d+|[xX][0-9a-fA-F]+|r[0-9a-zA-Z]+)?(?=[\\\\\\[\\]\\s\"#'(),;@^`{}~]|$))"
 )
 
 @Suppress("ktlint:standard:max-line-length")
-private val clojureCharacterLiteral = Regex(
+private val clojureCharacterLiteral = jsRegex(
     "^(?:\\\\(?:backspace|formfeed|newline|return|space|tab|o[0-7]{3}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{4}|.)?(?=[\\\\\\[\\]\\s\"(),;@^`{}~]|$))"
 )
 
 @Suppress("ktlint:standard:max-line-length")
-private val clojureQualifiedSymbol = Regex(
+private val clojureQualifiedSymbol = jsRegex(
     "^(?:(?:[^\\\\/" +
         "\\[\\]\\d\\s\"#'(),;@^`{}~.][^\\\\\\[\\]\\s\"(),;@^`{}~./" +
         "]*(?:\\.[^\\\\/" +

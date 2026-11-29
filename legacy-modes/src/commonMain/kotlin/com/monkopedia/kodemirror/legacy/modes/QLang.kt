@@ -21,14 +21,14 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 @Suppress("ktlint:standard:max-line-length")
 private val qKeywords = Regex(
     "^(abs|acos|aj|aj0|all|and|any|asc|asin|asof|atan|attr|avg|avgs|bin|by|ceiling|cols|cor|cos|count|cov|cross|csv|cut|delete|deltas|desc|dev|differ|distinct|div|do|each|ej|enlist|eval|except|exec|exit|exp|fby|fills|first|fkeys|flip|floor|from|get|getenv|group|gtime|hclose|hcount|hdel|hopen|hsym|iasc|idesc|if|ij|in|insert|inter|inv|key|keys|last|like|list|lj|load|log|lower|lsq|ltime|ltrim|mavg|max|maxs|mcount|md5|mdev|med|meta|min|mins|mmax|mmin|mmu|mod|msum|neg|next|not|null|or|over|parse|peach|pj|plist|prd|prds|prev|prior|rand|rank|ratios|raze|read0|read1|reciprocal|reverse|rload|rotate|rsave|rtrim|save|scan|select|set|setenv|show|signum|sin|sqrt|ss|ssr|string|sublist|sum|sums|sv|system|tables|tan|til|trim|txf|type|uj|ungroup|union|update|upper|upsert|value|var|view|views|vs|wavg|where|where|while|within|wj|wj1|wsum|xasc|xbar|xcol|xcols|xdesc|xexp|xgroup|xkey|xlog|xprev|xrank)$"
 )
 
 // Matches characters that terminate a token in Q
-private val qTokenEnd = Regex("[|/&^!+:\\\\\\-*%\$=~#;@><,?_'\"\\[\\(\\]\\)\\s{}]")
+private val qTokenEnd = jsRegex("[|/&^!+:\\\\\\-*%\$=~#;@><,?_'\"\\[\\(\\]\\)\\s{}]")
 
 data class QContext(
     val prev: QContext?,
@@ -57,9 +57,9 @@ private fun qTokenBase(stream: StringStream, state: QLangState): String? {
             return qTokenLineComment(stream, state)
         }
     } else if (c == "\\") {
-        if (stream.eol() || stream.peek()?.let { Regex("\\s").containsMatchIn(it) } == true) {
+        if (stream.eol() || stream.peek()?.let { jsRegex("\\s").containsMatchIn(it) } == true) {
             stream.skipToEnd()
-            return if (Regex("^\\\\\\s*$").containsMatchIn(stream.current())) {
+            return if (jsRegex("^\\\\\\s*$").containsMatchIn(stream.current())) {
                 state.tokenize = ::qTokenCommentToEOF
                 qTokenCommentToEOF(stream, state)
                 "comment"
@@ -73,7 +73,7 @@ private fun qTokenBase(stream: StringStream, state: QLangState): String? {
         }
     }
 
-    if (Regex("\\s").containsMatchIn(c)) {
+    if (jsRegex("\\s").containsMatchIn(c)) {
         return if (stream.peek() == "/") {
             stream.skipToEnd()
             "comment"
@@ -145,7 +145,7 @@ private fun qTokenBase(stream: StringStream, state: QLangState): String? {
 
 private fun qTokenLineComment(stream: StringStream, state: QLangState): String {
     stream.skipToEnd()
-    return if (Regex("^/\\s*$").containsMatchIn(stream.current())) {
+    return if (jsRegex("^/\\s*$").containsMatchIn(stream.current())) {
         state.tokenize = ::qTokenBlockComment
         qTokenBlockComment(stream, state)
         "comment"
@@ -158,7 +158,7 @@ private fun qTokenLineComment(stream: StringStream, state: QLangState): String {
 private fun qTokenBlockComment(stream: StringStream, state: QLangState): String {
     val isStartOfLine = stream.sol() && stream.peek() == "\\"
     stream.skipToEnd()
-    if (isStartOfLine && Regex("^\\\\\\s*$").containsMatchIn(stream.current())) {
+    if (isStartOfLine && jsRegex("^\\\\\\s*$").containsMatchIn(stream.current())) {
         state.tokenize = ::qTokenBase
     }
     return "comment"

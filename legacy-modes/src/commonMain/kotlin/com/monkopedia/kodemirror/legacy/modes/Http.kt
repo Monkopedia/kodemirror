@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private typealias HttpTokenFn = (StringStream, HttpState) -> String?
 
 data class HttpState(var cur: HttpTokenFn = ::httpStart)
@@ -62,7 +62,7 @@ private fun httpResponseStatusText(stream: StringStream, state: HttpState): Stri
 }
 
 private fun httpRequestPath(stream: StringStream, state: HttpState): String {
-    stream.eatWhile(Regex("\\S"))
+    stream.eatWhile(jsRegex("\\S"))
     state.cur = ::httpRequestProtocol
     return "string special"
 }

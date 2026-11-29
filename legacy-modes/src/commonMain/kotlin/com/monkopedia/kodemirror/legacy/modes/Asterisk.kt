@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val asteriskAtoms = listOf(
     "exten",
     "same",
@@ -181,7 +181,7 @@ val asterisk: StreamParser<AsteriskState> =
             if (stream.eatSpace()) return null
 
             if (state.extenStart) {
-                stream.eatWhile(Regex("[^\\s]"))
+                stream.eatWhile(jsRegex("[^\\s]"))
                 val cur = stream.current()
                 if (Regex("^=>?$").matches(cur)) {
                     state.extenExten = true

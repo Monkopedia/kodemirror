@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val schemeIndentWordSkip = 2
 
 @Suppress("ktlint:standard:max-line-length")
@@ -73,21 +73,21 @@ private val schemeIndentKeys = setOf(
     "syntax-rules", "define-values", "when", "unless"
 )
 
-private val schemeBinaryMatcher = Regex(
+private val schemeBinaryMatcher = jsRegex(
     "^(?:[-+]i|[-+][01]+#*(?:/[01]+#*)?i|" +
         "[-+]?[01]+#*(?:/[01]+#*)?@[-+]?[01]+#*(?:/[01]+#*)?|" +
         "[-+]?[01]+#*(?:/[01]+#*)?[-+](?:[01]+#*(?:/[01]+#*)?)?i|" +
         "[-+]?[01]+#*(?:/[01]+#*)?)(?=[()`\\s;\"]|$)",
     RegexOption.IGNORE_CASE
 )
-private val schemeOctalMatcher = Regex(
+private val schemeOctalMatcher = jsRegex(
     "^(?:[-+]i|[-+][0-7]+#*(?:/[0-7]+#*)?i|" +
         "[-+]?[0-7]+#*(?:/[0-7]+#*)?@[-+]?[0-7]+#*(?:/[0-7]+#*)?|" +
         "[-+]?[0-7]+#*(?:/[0-7]+#*)?[-+](?:[0-7]+#*(?:/[0-7]+#*)?)?i|" +
         "[-+]?[0-7]+#*(?:/[0-7]+#*)?)(?=[()`\\s;\"]|$)",
     RegexOption.IGNORE_CASE
 )
-private val schemeHexMatcher = Regex(
+private val schemeHexMatcher = jsRegex(
     "^(?:[-+]i|[-+][\\da-f]+#*(?:/[\\da-f]+#*)?i|" +
         "[-+]?[\\da-f]+#*(?:/[\\da-f]+#*)?@[-+]?[\\da-f]+#*(?:/[\\da-f]+#*)?|" +
         "[-+]?[\\da-f]+#*(?:/[\\da-f]+#*)?[-+](?:[\\da-f]+#*(?:/[\\da-f]+#*)?)?i|" +
@@ -96,7 +96,7 @@ private val schemeHexMatcher = Regex(
 )
 
 @Suppress("ktlint:standard:max-line-length")
-private val schemeDecimalMatcher = Regex(
+private val schemeDecimalMatcher = jsRegex(
     "^(?:[-+]i|[-+](?:(?:(?:\\d+#+\\.?#*|\\d+\\.\\d*#*|\\.\\d+#*|\\d+)(?:[esfdl][-+]?\\d+)?)|\\d+#*/\\d+#*)i|" +
         "[-+]?(?:(?:(?:\\d+#+\\.?#*|\\d+\\.\\d*#*|\\.\\d+#*|\\d+)(?:[esfdl][-+]?\\d+)?)|\\d+#*/\\d+#*)@[-+]?(?:(?:(?:\\d+#+\\.?#*|\\d+\\.\\d*#*|\\.\\d+#*|\\d+)(?:[esfdl][-+]?\\d+)?)|\\d+#*/\\d+#*)|" +
         "[-+]?(?:(?:(?:\\d+#+\\.?#*|\\d+\\.\\d*#*|\\.\\d+#*|\\d+)(?:[esfdl][-+]?\\d+)?)|\\d+#*/\\d+#*)[-+](?:(?:(?:\\d+#+\\.?#*|\\d+\\.\\d*#*|\\.\\d+#*|\\d+)(?:[esfdl][-+]?\\d+)?)|\\d+#*/\\d+#*)?i|" +
@@ -211,7 +211,7 @@ private fun schemeHandleDefault(stream: StringStream, state: SchemeState): Strin
             var keyWord = ""
             val indentTemp = stream.column()
             var letter: String?
-            while (stream.eat(Regex("[^\\s()\\[;\\])]")).also { letter = it } != null) {
+            while (stream.eat(jsRegex("[^\\s()\\[;\\])]")).also { letter = it } != null) {
                 keyWord += letter
             }
             if (keyWord.isNotEmpty() && keyWord in schemeIndentKeys) {
@@ -325,7 +325,7 @@ val scheme: StreamParser<SchemeState> = object : StreamParser<SchemeState> {
                     state.sExprComment = 0
                     returnType = schemeHandleDefault(stream, state)
                 } else {
-                    stream.eatWhile(Regex("[^\\s()\\[\\]]"))
+                    stream.eatWhile(jsRegex("[^\\s()\\[\\]]"))
                     returnType = "comment"
                 }
             }

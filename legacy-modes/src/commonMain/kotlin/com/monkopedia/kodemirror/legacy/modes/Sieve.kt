@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val sieveKeywords = "if elsif else stop require".split(" ").toSet()
 private val sieveAtoms = "true false not".split(" ").toSet()
 
@@ -158,7 +158,7 @@ val sieve: StreamParser<SieveState> = object : StreamParser<SieveState> {
     override val name: String get() = "sieve"
 
     override val languageData: Map<String, Any>
-        get() = mapOf("indentOnInput" to Regex("^\\s*\\}$"))
+        get() = mapOf("indentOnInput" to jsRegex("^\\s*\\}$"))
 
     override fun startState(indentUnit: Int) = SieveState(baseIndent = indentUnit)
 

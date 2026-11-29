@@ -31,6 +31,7 @@ import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.countColumn
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
 
 // Ported from @codemirror/lang-markdown 6.5.0 `dist/index.js` 94-395 (#453).
@@ -132,7 +133,7 @@ private fun getContext(node: SyntaxNode, doc: Text): List<Context> {
     return context
 }
 
-private val itemNumberRe = Regex("^(\\s*)(\\d+)(?=[.)])")
+private val itemNumberRe = jsRegex("^(\\s*)(\\d+)(?=[.)])")
 
 private fun itemNumber(item: SyntaxNode, doc: Text): MatchResult? = itemNumberRe.find(
     doc.sliceString(DocPos(item.from), DocPos(minOf(item.from + 10, doc.length)))
@@ -181,7 +182,7 @@ private fun markdownActiveAt(state: EditorState, pos: Int, side: Int): Boolean {
     return node == null || node.type === tree.type
 }
 
-private val nonSpace = Regex("\\S")
+private val nonSpace = jsRegex("\\S")
 
 /**
  * Returns a command like [insertNewlineContinueMarkup], allowing further configuration. When
@@ -232,7 +233,7 @@ fun insertNewlineContinueMarkupCommand(nonTightLists: Boolean = true): (EditorSe
                     second != null &&
                     second.to < pos ||
                     lineFrom > 0 &&
-                    !Regex("[^\\s>]").containsMatchIn(doc.lineAt(DocPos(lineFrom - 1)).text) ||
+                    !jsRegex("[^\\s>]").containsMatchIn(doc.lineAt(DocPos(lineFrom - 1)).text) ||
                     !nonTightLists
                 ) {
                     val next = if (context.size > 1) context[context.size - 2] else null
@@ -276,7 +277,7 @@ fun insertNewlineContinueMarkupCommand(nonTightLists: Boolean = true): (EditorSe
             }
             if (inner.node.name == "Blockquote" && emptyLine && lineFrom > 0) {
                 val prevLine = doc.lineAt(DocPos(lineFrom - 1))
-                val quoted = Regex(">\\s*\$").find(prevLine.text)
+                val quoted = jsRegex(">\\s*\$").find(prevLine.text)
                 // Two aligned empty quoted lines in a row
                 if (quoted != null && quoted.range.first == inner.from) {
                     val changes = state.changes(
@@ -302,7 +303,7 @@ fun insertNewlineContinueMarkupCommand(nonTightLists: Boolean = true): (EditorSe
             var insert = ""
             // If not dedented
             if (!continued ||
-                Regex("^[\\s\\d.)\\-+*>]*").find(line.text)!!.value.length >= inner.to
+                jsRegex("^[\\s\\d.)\\-+*>]*").find(line.text)!!.value.length >= inner.to
             ) {
                 val e = context.size - 1
                 for (i in 0..e) {
@@ -369,7 +370,7 @@ private fun nonTightList(node: SyntaxNode, doc: Text): Boolean {
     val second = node.getChild("ListItem", "ListItem") ?: return false
     val line1 = doc.lineAt(DocPos(first.to))
     val line2 = doc.lineAt(DocPos(second.from))
-    val empty = Regex("^[\\s>]*\$").matches(line1.text)
+    val empty = jsRegex("^[\\s>]*\$").matches(line1.text)
     return line1.number.value + (if (empty) 0 else 1) < line2.number.value
 }
 
@@ -491,7 +492,9 @@ val deleteMarkupBackward: (EditorSession) -> Boolean = { view ->
 }
 
 /** JavaScript `\s`, as upstream's `/\s/` tests it. */
-private fun Char.isJsWhitespace(): Boolean = this == '\uFEFF' || isWhitespace()
+private val jsSpace = jsRegex("\\s")
+
+private fun Char.isJsWhitespace(): Boolean = jsSpace.matches(toString())
 
 /**
  * Renumber the ordered list containing [pos] so its items count up from 1. A kodemirror

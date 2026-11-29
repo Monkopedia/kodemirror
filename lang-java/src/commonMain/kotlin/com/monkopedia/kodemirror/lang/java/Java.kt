@@ -32,7 +32,7 @@ import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer Java parser, extended with
  * highlighting and indentation information.
@@ -44,15 +44,15 @@ val javaLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when {
                         type.name == "IfStatement" ->
-                            continuedIndent(except = Regex("""^\s*(\{|else\b)"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|else\b)"""))
                         type.name == "TryStatement" ->
-                            continuedIndent(except = Regex("""^\s*(\{|catch|finally)\b"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|catch|finally)\b"""))
                         type.name == "LabeledStatement" -> flatIndent
                         type.name == "SwitchBlock" -> { cx ->
                             val after = cx.textAfter
-                            val closed = Regex("""^\s*\}""").containsMatchIn(after)
+                            val closed = jsRegex("""^\s*\}""").containsMatchIn(after)
                             val isCase =
-                                Regex("""^\s*(case|default)\b""").containsMatchIn(after)
+                                jsRegex("""^\s*(case|default)\b""").containsMatchIn(after)
                             val unit = getIndentUnit(cx.state)
                             cx.baseIndent + (
                                 if (closed) {

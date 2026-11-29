@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val goKeywords = setOf(
     "break", "case", "chan", "const", "continue", "default", "defer",
     "else", "fallthrough", "for", "func", "go", "goto", "if", "import",
@@ -210,7 +210,7 @@ val goLang: StreamParser<GoState> = object : StreamParser<GoState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s([{}]|case |default\\s*:)$"),
+            "indentOnInput" to jsRegex("^\\s([{}]|case |default\\s*:)$"),
             "commentTokens" to mapOf(
                 "line" to "//",
                 "block" to mapOf("open" to "/*", "close" to "*/")

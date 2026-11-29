@@ -29,7 +29,7 @@ import com.monkopedia.kodemirror.language.foldNodeProp
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val blockFoldRegex = Regex("""(Block|edTokens|List)$""")
 
 /**
@@ -43,7 +43,7 @@ val rustLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when {
                         type.name == "IfExpression" ->
-                            continuedIndent(except = Regex("""^\s*(\{|else\b)"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|else\b)"""))
                         type.name == "String" || type.name == "BlockComment" ->
                             { _ -> null }
                         type.name == "AttributeItem" -> { cx -> cx.baseIndent }

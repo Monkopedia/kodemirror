@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private enum class XqTokenType {
     KEYWORD,
     ATOM,
@@ -314,7 +314,7 @@ private fun xqTokenBase(stream: StringStream, state: XQueryState): String? {
         stream.eatSpace()
         var tagName = ""
         var c: String?
-        while (stream.eat(Regex("[^\\s\u00a0=<>\"'/?]")).also { c = it } != null) tagName += c
+        while (stream.eat(jsRegex("[^\\s\u00a0=<>\"'/?]")).also { c = it } != null) tagName += c
         return xqChain(stream, state, xqTokenTag(tagName, isClose))
     } else if (ch == "{") {
         xqPushStateStack(state, XqStackItem(type = "codeblock"))

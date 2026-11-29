@@ -19,7 +19,7 @@
 package com.monkopedia.kodemirror.lezer.markdown
 
 import com.monkopedia.kodemirror.lezer.highlight.Tags as t
-
+import com.monkopedia.kodemirror.state.jsRegex
 // ---- Strikethrough ----
 
 private val StrikethroughDelim = object : DelimiterType {
@@ -43,8 +43,8 @@ val Strikethrough: MarkdownExtension = markdownExtensionOf(
                     }
                     val before = cx.slice(maxOf(pos - 1, cx.offset), pos)
                     val after = cx.slice(pos + 2, minOf(pos + 3, cx.end))
-                    val sBefore = before.isEmpty() || Regex("\\s").containsMatchIn(before)
-                    val sAfter = after.isEmpty() || Regex("\\s").containsMatchIn(after)
+                    val sBefore = before.isEmpty() || jsRegex("\\s").containsMatchIn(before)
+                    val sAfter = after.isEmpty() || jsRegex("\\s").containsMatchIn(after)
                     val pBefore = PunctuationRegex.containsMatchIn(before)
                     val pAfter = PunctuationRegex.containsMatchIn(after)
                     val canOpen = !sAfter && (!pAfter || sBefore || pBefore)
@@ -181,7 +181,7 @@ private class TableParserObj(cx: BlockContext, leaf: LeafBlock) : LeafBlockParse
     }
 
     private fun isDelimiterLine(line: String): Boolean =
-        Regex("^[|\\s:-]+$").matches(line) && line.contains('-')
+        jsRegex("^[|\\s:-]+$").matches(line) && line.contains('-')
 
     private fun finishTable(cx: BlockContext, leaf: LeafBlock) {
         val lines = leaf.content.split("\n")
@@ -294,7 +294,7 @@ private val autolinkEmailRe =
         "[\\w.!#\$%&'*+/=?^`{|}~-]+@[a-zA-Z\\d](?:[a-zA-Z\\d-]{0,61}[a-zA-Z\\d])?(?:\\.[a-zA-Z\\d](?:[a-zA-Z\\d-]{0,61}[a-zA-Z\\d])?)*"
     )
 private val autolinkUrlRe =
-    Regex("(?:www\\.|https?://)(?:[^\\s<>]*(?:\\([^\\s<>]*\\)[^\\s<>]*)*[^\\s<>.,;:!?\"')\\]]|)")
+    jsRegex("(?:www\\.|https?://)(?:[^\\s<>]*(?:\\([^\\s<>]*\\)[^\\s<>]*)*[^\\s<>.,;:!?\"')\\]]|)")
 
 val Autolink: MarkdownExtension = markdownExtensionOf(
     MarkdownConfig(

@@ -25,7 +25,7 @@ import com.monkopedia.kodemirror.language.foldInside
 import com.monkopedia.kodemirror.language.foldNodeProp
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider that provides JSON parsing.
  */
@@ -35,8 +35,8 @@ val jsonLanguage: LRLanguage = LRLanguage.define(
             props = listOf(
                 indentNodeProp.add(
                     mapOf(
-                        "Object" to continuedIndent(except = Regex("""^\s*\}""")),
-                        "Array" to continuedIndent(except = Regex("""^\s*]"""))
+                        "Object" to continuedIndent(except = jsRegex("""^\s*\}""")),
+                        "Array" to continuedIndent(except = jsRegex("""^\s*]"""))
                     )
                 ),
                 foldNodeProp.add(

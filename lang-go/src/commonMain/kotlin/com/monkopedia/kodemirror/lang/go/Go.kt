@@ -31,7 +31,7 @@ import com.monkopedia.kodemirror.language.foldNodeProp
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer Go parser, extended with
  * folding and indentation information.
@@ -43,14 +43,14 @@ val goLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when {
                         type.name == "IfStatement" ->
-                            continuedIndent(except = Regex("""^\s*(\{|else\b)"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|else\b)"""))
                         type.name == "LabeledStatement" -> flatIndent
                         type.name == "SwitchBlock" ||
                             type.name == "SelectBlock" -> { cx ->
                             val after = cx.textAfter
-                            val closed = Regex("""^\s*\}""").containsMatchIn(after)
+                            val closed = jsRegex("""^\s*\}""").containsMatchIn(after)
                             val isCase =
-                                Regex("""^\s*(case|default)\b""").containsMatchIn(after)
+                                jsRegex("""^\s*(case|default)\b""").containsMatchIn(after)
                             cx.baseIndent + if (closed || isCase) 0 else cx.unit
                         }
                         type.name == "Block" -> delimitedIndent(closing = "}")

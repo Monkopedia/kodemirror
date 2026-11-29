@@ -19,7 +19,7 @@
 package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val shells = listOf("run", "cmd", "entrypoint", "shell")
 private val others = listOf(
     "arg", "from", "maintainer", "label", "env",
@@ -29,17 +29,17 @@ private val others = listOf(
 private val instructions = listOf("from", "expose") + shells + others
 private val instructionPat = "(${instructions.joinToString("|")})"
 
-private val fromRegex = Regex("^(\\s*)\\b(from)\\b", RegexOption.IGNORE_CASE)
-private val shellsAsArrayRegex = Regex(
+private val fromRegex = jsRegex("^(\\s*)\\b(from)\\b", RegexOption.IGNORE_CASE)
+private val shellsAsArrayRegex = jsRegex(
     "^(\\s*)(${shells.joinToString("|")})(\\s+\\[)",
     RegexOption.IGNORE_CASE
 )
-private val exposeRegex = Regex("^(\\s*)(expose)(\\s+)", RegexOption.IGNORE_CASE)
-private val instructionOnlyLine = Regex(
+private val exposeRegex = jsRegex("^(\\s*)(expose)(\\s+)", RegexOption.IGNORE_CASE)
+private val instructionOnlyLine = jsRegex(
     "^(\\s*)$instructionPat(\\s*)(#.*)?\$",
     RegexOption.IGNORE_CASE
 )
-private val instructionWithArguments = Regex(
+private val instructionWithArguments = jsRegex(
     "^(\\s*)$instructionPat(\\s+)",
     RegexOption.IGNORE_CASE
 )
@@ -51,7 +51,7 @@ val dockerFile: StreamParser<SimpleModeState> = simpleMode(
         states = mapOf(
             "start" to listOf(
                 SimpleModeRule(
-                    regex = Regex("^\\s*#.*$"),
+                    regex = jsRegex("^\\s*#.*$"),
                     token = "comment",
                     sol = true
                 ),
@@ -87,14 +87,14 @@ val dockerFile: StreamParser<SimpleModeState> = simpleMode(
                 SimpleModeRule(regex = Regex("^."), token = null)
             ),
             "from" to listOf(
-                SimpleModeRule(regex = Regex("^\\s*$"), token = null, next = "start"),
+                SimpleModeRule(regex = jsRegex("^\\s*$"), token = null, next = "start"),
                 SimpleModeRule(
-                    regex = Regex("^(\\s*)(#.*)$"),
+                    regex = jsRegex("^(\\s*)(#.*)$"),
                     token = listOf(null, "error"),
                     next = "start"
                 ),
                 SimpleModeRule(
-                    regex = Regex("^(\\s*\\S+\\s+)(as)", RegexOption.IGNORE_CASE),
+                    regex = jsRegex("^(\\s*\\S+\\s+)(as)", RegexOption.IGNORE_CASE),
                     token = listOf(null, "keyword"),
                     next = "start"
                 ),
@@ -132,7 +132,7 @@ val dockerFile: StreamParser<SimpleModeState> = simpleMode(
             ),
             "arguments" to listOf(
                 SimpleModeRule(
-                    regex = Regex("^\\s*#.*$"),
+                    regex = jsRegex("^\\s*#.*$"),
                     sol = true,
                     token = "comment"
                 ),

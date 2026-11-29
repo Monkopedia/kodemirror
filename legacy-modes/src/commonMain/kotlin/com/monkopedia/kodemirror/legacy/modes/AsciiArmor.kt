@@ -20,11 +20,11 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class AsciiArmorState(var state: String = "top", var type: String? = null)
 
 private fun errorIfNotEmpty(stream: StringStream): String? {
-    val nonWS = stream.match(Regex("^\\s*\\S"))
+    val nonWS = stream.match(jsRegex("^\\s*\\S"))
     stream.skipToEnd()
     return if (nonWS != null) "error" else null
 }
@@ -46,7 +46,7 @@ val asciiArmor: StreamParser<AsciiArmorState> =
             if (state.state == "top") {
                 if (stream.sol()) {
                     val m = stream.match(
-                        Regex("^-----BEGIN (.*)?-----\\s*$")
+                        jsRegex("^-----BEGIN (.*)?-----\\s*$")
                     )
                     if (m != null) {
                         state.state = "headers"
@@ -73,7 +73,7 @@ val asciiArmor: StreamParser<AsciiArmorState> =
             } else if (state.state == "body") {
                 if (stream.sol()) {
                     val m = stream.match(
-                        Regex("^-----END (.*)?-----\\s*$")
+                        jsRegex("^-----END (.*)?-----\\s*$")
                     )
                     if (m != null) {
                         if (m.groupValues[1] != state.type) {

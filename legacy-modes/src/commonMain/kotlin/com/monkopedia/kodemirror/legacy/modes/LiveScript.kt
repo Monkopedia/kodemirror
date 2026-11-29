@@ -21,11 +21,11 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val lsIdentifier =
     "(?![\\d\\s])[\$\\w\\xAA-\\uFFDC](?:(?!\\s)[\$\\w\\xAA-\\uFFDC]|-[A-Za-z])*"
 
-private val lsIndenter = Regex(
+private val lsIndenter = jsRegex(
     "(?:[({\\[=:]|[-~]>|\\b(?:e(?:lse|xport)|d(?:o|efault)|t(?:ry|hen)|finally|" +
         "import(?:\\s*all)?|const|var|let|new|catch(?:\\s*$lsIdentifier)?))\\s*\$"
 )
@@ -45,7 +45,7 @@ private fun buildLsRules(): Map<String, List<LsRule>> {
         LsRule(token = "comment", regex = Regex("^#.*")),
         LsRule(
             token = "keyword",
-            regex = Regex(
+            regex = jsRegex(
                 "^(?:t(?:h(?:is|row|en)|ry|ypeof!?)|c(?:on(?:tinue|st)|a(?:se|tch)|lass)|" +
                     "i(?:n(?:stanceof)?|mp(?:ort(?:\\s+all)?|lements)|[fs])|" +
                     "d(?:e(?:fault|lete|bugger)|o)|f(?:or(?:\\s+own)?|inally|unction)|" +
@@ -56,18 +56,18 @@ private fun buildLsRules(): Map<String, List<LsRule>> {
         ),
         LsRule(
             token = "atom",
-            regex = Regex("^(?:true|false|yes|no|on|off|null|void|undefined)$lsKeywordend")
+            regex = jsRegex("^(?:true|false|yes|no|on|off|null|void|undefined)$lsKeywordend")
         ),
         LsRule(
             token = "invalid",
-            regex = Regex(
+            regex = jsRegex(
                 "^(?:p(?:ackage|r(?:ivate|otected)|ublic)|i(?:mplements|nterface)|" +
                     "enum|static|yield)$lsKeywordend"
             )
         ),
         LsRule(
             token = "className standard",
-            regex = Regex(
+            regex = jsRegex(
                 "^(?:R(?:e(?:gExp|ferenceError)|angeError)|S(?:tring|yntaxError)|" +
                     "E(?:rror|valError)|Array|Boolean|Date|Function|Number|Object|" +
                     "TypeError|URIError)$lsKeywordend"
@@ -75,21 +75,21 @@ private fun buildLsRules(): Map<String, List<LsRule>> {
         ),
         LsRule(
             token = "variableName function standard",
-            regex = Regex(
+            regex = jsRegex(
                 "^(?:is(?:NaN|Finite)|parse(?:Int|Float)|Math|JSON|" +
                     "(?:en|de)codeURI(?:Component)?)$lsKeywordend"
             )
         ),
         LsRule(
             token = "variableName standard",
-            regex = Regex("^(?:t(?:hat|il|o)|f(?:rom|allthrough)|it|by|e)$lsKeywordend")
+            regex = jsRegex("^(?:t(?:hat|il|o)|f(?:rom|allthrough)|it|by|e)$lsKeywordend")
         ),
-        LsRule(token = "variableName", regex = Regex("^${lsIdentifier}\\s*:(?![:=])")),
-        LsRule(token = "variableName", regex = Regex("^$lsIdentifier")),
-        LsRule(token = "operatorKeyword", regex = Regex("^(?:\\.{3}|\\s+\\?)")),
+        LsRule(token = "variableName", regex = jsRegex("^${lsIdentifier}\\s*:(?![:=])")),
+        LsRule(token = "variableName", regex = jsRegex("^$lsIdentifier")),
+        LsRule(token = "operatorKeyword", regex = jsRegex("^(?:\\.{3}|\\s+\\?)")),
         LsRule(token = "keyword", regex = Regex("^(?:@+|::|\\.\\.)"), next = "key"),
-        LsRule(token = "operatorKeyword", regex = Regex("^\\.\\s*"), next = "key"),
-        LsRule(token = "string", regex = Regex("^\\\\\\S[^\\s,;)}\\]]*")),
+        LsRule(token = "operatorKeyword", regex = jsRegex("^\\.\\s*"), next = "key"),
+        LsRule(token = "string", regex = jsRegex("^\\\\\\S[^\\s,;)}\\]]*")),
         LsRule(token = "docString", regex = Regex("^'''"), next = "qdoc"),
         LsRule(token = "docString", regex = Regex("^\"\"\""), next = "qqdoc"),
         LsRule(token = "string", regex = Regex("^'"), next = "qstring"),
@@ -116,20 +116,20 @@ private fun buildLsRules(): Map<String, List<LsRule>> {
         ),
         LsRule(token = "paren", regex = Regex("^[({\\[]")),
         LsRule(token = "paren", regex = Regex("^[)}\\]]"), next = "key"),
-        LsRule(token = "operatorKeyword", regex = Regex("^\\S+")),
-        LsRule(token = "content", regex = Regex("^\\s+"))
+        LsRule(token = "operatorKeyword", regex = jsRegex("^\\S+")),
+        LsRule(token = "content", regex = jsRegex("^\\s+"))
     )
 
     rules["heregex"] = listOf(
         LsRule(token = "regexp", regex = Regex("^.*?//[gimy\$?]{0,4}"), next = "start"),
-        LsRule(token = "regexp", regex = Regex("^\\s*#\\{")),
-        LsRule(token = "comment", regex = Regex("^\\s+(?:#.*)?")),
-        LsRule(token = "regexp", regex = Regex("^\\S+"))
+        LsRule(token = "regexp", regex = jsRegex("^\\s*#\\{")),
+        LsRule(token = "comment", regex = jsRegex("^\\s+(?:#.*)?")),
+        LsRule(token = "regexp", regex = jsRegex("^\\S+"))
     )
 
     rules["key"] = listOf(
         LsRule(token = "operatorKeyword", regex = Regex("^[.?@!]+")),
-        LsRule(token = "variableName", regex = Regex("^$lsIdentifier"), next = "start"),
+        LsRule(token = "variableName", regex = jsRegex("^$lsIdentifier"), next = "start"),
         LsRule(token = "content", regex = Regex("^"), next = "start")
     )
 

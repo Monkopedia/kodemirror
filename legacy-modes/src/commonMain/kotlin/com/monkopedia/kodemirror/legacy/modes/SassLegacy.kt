@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val sassPropertyKeywords = setOf(
     "align-content", "align-items", "align-self", "animation", "animation-delay",
     "animation-direction", "animation-duration", "animation-fill-mode",
@@ -122,7 +122,7 @@ data class SassState(
 )
 
 private fun sassIsEndLine(stream: StringStream): Boolean =
-    stream.peek() == null || stream.match(Regex("\\s+$"), consume = false) != null
+    stream.peek() == null || stream.match(jsRegex("\\s+$"), consume = false) != null
 
 private fun sassUrlTokens(stream: StringStream, state: SassState): String? {
     val ch = stream.peek()
@@ -288,7 +288,7 @@ private fun sassTokenBase(stream: StringStream, state: SassState): String? {
         }
         if (ch == "@") {
             if (stream.match("@extend")) {
-                if (stream.match(Regex("\\s*[\\w]"), consume = false) == null) sassDedent(state)
+                if (stream.match(jsRegex("\\s*[\\w]"), consume = false) == null) sassDedent(state)
             }
         }
         if (stream.match(

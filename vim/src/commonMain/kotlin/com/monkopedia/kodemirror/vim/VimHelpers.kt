@@ -19,6 +19,7 @@
 package com.monkopedia.kodemirror.vim
 
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.jsRegex
 import kotlin.math.max
 import kotlin.math.min
 
@@ -34,11 +35,11 @@ internal val numberRegex = Regex("[\\d]")
 
 internal val wordCharTest: List<(String) -> Boolean> = listOf(
     { ch -> isWordChar(ch) },
-    { ch -> ch.isNotEmpty() && !isWordChar(ch) && !Regex("\\s").containsMatchIn(ch) }
+    { ch -> ch.isNotEmpty() && !isWordChar(ch) && !jsRegex("\\s").containsMatchIn(ch) }
 )
 
 internal val bigWordCharTest: List<(String) -> Boolean> = listOf(
-    { ch -> Regex("\\S").containsMatchIn(ch) }
+    { ch -> jsRegex("\\S").containsMatchIn(ch) }
 )
 
 // ---------------------------------------------------------------------------
@@ -162,7 +163,7 @@ internal fun isNumber(k: String): Boolean = numberRegex.containsMatchIn(k)
 
 internal fun isMatchableSymbol(k: String): Boolean = "()[]{}".contains(k)
 
-internal fun isWhiteSpaceString(k: String): Boolean = Regex("^\\s*$").matches(k)
+internal fun isWhiteSpaceString(k: String): Boolean = jsRegex("^\\s*$").matches(k)
 
 internal fun isEndOfSentenceSymbol(k: String): Boolean = ".?!".contains(k)
 
@@ -602,7 +603,7 @@ internal fun clipToLine(cm: VimEditor, curStart: LinePos, curEnd: LinePos): Line
     val selection = cm.getRange(curStart, curEnd)
     var endLine = curEnd.line
     var endCh = curEnd.ch
-    if (Regex("\\n\\s*$").containsMatchIn(selection)) {
+    if (jsRegex("\\n\\s*$").containsMatchIn(selection)) {
         val lines = selection.split('\n').toMutableList()
         lines.removeLastOrNull() // pop trailing whitespace-only line
         var line = lines.removeLastOrNull()
@@ -665,8 +666,8 @@ internal fun expandWordUnderCursor(
 
     var wordOnNextLine: FindWordResult? = null
     var test: (String) -> Boolean = if (noSymbol) wordCharTest[0] else bigWordCharTest[0]
-    if (innerWord && idx < line.length && Regex("\\s").containsMatchIn(line[idx].toString())) {
-        test = { ch -> Regex("\\s").containsMatchIn(ch) }
+    if (innerWord && idx < line.length && jsRegex("\\s").containsMatchIn(line[idx].toString())) {
+        test = { ch -> jsRegex("\\s").containsMatchIn(ch) }
     } else {
         while (idx < line.length && !test(line[idx].toString())) {
             idx++
@@ -704,10 +705,10 @@ internal fun expandWordUnderCursor(
         val wordEnd = end
         val startsWithSpace = cur.ch <= start &&
             cur.ch < line.length &&
-            Regex("\\s").containsMatchIn(line[cur.ch].toString())
+            jsRegex("\\s").containsMatchIn(line[cur.ch].toString())
         if (!startsWithSpace) {
             while (end < endLineRef[0].length &&
-                Regex("\\s").containsMatchIn(endLineRef[0][end].toString())
+                jsRegex("\\s").containsMatchIn(endLineRef[0][end].toString())
             ) {
                 end++
             }
@@ -715,7 +716,7 @@ internal fun expandWordUnderCursor(
         if (wordEnd == end || startsWithSpace) {
             val wordStart = start
             while (start > 0 &&
-                Regex("\\s").containsMatchIn(line[start - 1].toString())
+                jsRegex("\\s").containsMatchIn(line[start - 1].toString())
             ) {
                 start--
             }
@@ -2105,7 +2106,7 @@ internal class ExCommandDispatcher {
             result.argString = input.substring(pos)
             val command = matchCommand(result.commandName)
             val delim = command?.argDelimiter ?: "\\s+"
-            val args = result.argString.trim().split(Regex(delim))
+            val args = result.argString.trim().split(jsRegex(delim))
             if (args.isNotEmpty() && args[0].isNotEmpty()) {
                 result.args = args.toMutableList()
             }

@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class GherkinState(
     var lineNumber: Int = 0,
     var tableHeaderLine: Boolean = false,
@@ -136,7 +136,7 @@ val gherkin: StreamParser<GherkinState> = object : StreamParser<GherkinState> {
             state.inKeywordLine = false
             if (state.inMultilineTable) {
                 state.tableHeaderLine = false
-                if (stream.match(Regex("^\\s*\\|"), consume = false) == null) {
+                if (stream.match(jsRegex("^\\s*\\|"), consume = false) == null) {
                     state.allowMultilineArgument = false
                     state.inMultilineTable = false
                 }
@@ -157,7 +157,7 @@ val gherkin: StreamParser<GherkinState> = object : StreamParser<GherkinState> {
             }
 
             if (state.inMultilineTable) {
-                if (stream.match(Regex("^\\|\\s*")) != null) {
+                if (stream.match(jsRegex("^\\|\\s*")) != null) {
                     return "bracket"
                 } else {
                     stream.match(Regex("^[^|]*"))
@@ -177,7 +177,7 @@ val gherkin: StreamParser<GherkinState> = object : StreamParser<GherkinState> {
 
         if (stream.match(Regex("^#.*")) != null) {
             return "comment"
-        } else if (!state.inKeywordLine && stream.match(Regex("^@\\S+")) != null) {
+        } else if (!state.inKeywordLine && stream.match(jsRegex("^@\\S+")) != null) {
             return "tag"
         } else if (
             !state.inKeywordLine &&

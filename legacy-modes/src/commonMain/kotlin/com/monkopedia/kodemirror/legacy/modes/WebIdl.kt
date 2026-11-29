@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun wordRegexpWebIdl(words: List<String>): Regex =
     Regex("^((" + words.joinToString(")|(") + "))\\b")
 
@@ -66,7 +66,7 @@ private val webIdlFloats = Regex(
     "^-?(([0-9]+\\.[0-9]*|[0-9]*\\.[0-9]+)([Ee][+-]?[0-9]+)?|[0-9]+[Ee][+-]?[0-9]+)"
 )
 private val webIdlIdentifiers = Regex("^_?[A-Za-z][0-9A-Z_a-z-]*")
-private val webIdlIdentifiersEnd = Regex("^_?[A-Za-z][0-9A-Z_a-z-]*(?=\\s*;)")
+private val webIdlIdentifiersEnd = jsRegex("^_?[A-Za-z][0-9A-Z_a-z-]*(?=\\s*;)")
 private val webIdlStrings = Regex("""^"[^"]*"""")
 private val webIdlMultilineComments = Regex("^/\\*.*?\\*/")
 private val webIdlMultilineCommentsStart = Regex("^/\\*.*")
@@ -126,7 +126,7 @@ val webIDL: StreamParser<WebIdlState> = object : StreamParser<WebIdlState> {
 
         if (stream.match(webIdlTypes) != null) {
             val lastToken = state.lastToken
-            val nextToken = stream.match(Regex("^\\s*(.+?)\\b"), false)
+            val nextToken = stream.match(jsRegex("^\\s*(.+?)\\b"), false)
                 ?.groupValues?.getOrNull(1)
 
             if (lastToken == ":" ||

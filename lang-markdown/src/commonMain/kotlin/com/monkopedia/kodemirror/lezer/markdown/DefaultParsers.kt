@@ -18,6 +18,8 @@
  */
 package com.monkopedia.kodemirror.lezer.markdown
 
+import com.monkopedia.kodemirror.state.jsRegex
+
 // ---- Helper functions ----
 
 private fun isFencedCode(line: Line): Int {
@@ -136,13 +138,13 @@ private val CommentEnd = Regex("-->")
 private val ProcessingEnd = Regex("\\?>")
 
 private val HTMLBlockStyle: List<Pair<Regex, Regex>> = listOf(
-    Regex("^<(?:script|pre|style)(?:\\s|>|$)", RegexOption.IGNORE_CASE) to
+    jsRegex("^<(?:script|pre|style)(?:\\s|>|$)", RegexOption.IGNORE_CASE) to
         Regex("</(script|pre|style)>", RegexOption.IGNORE_CASE),
-    Regex("^\\s*<!--") to CommentEnd,
-    Regex("^\\s*<\\?") to ProcessingEnd,
-    Regex("^\\s*<![A-Z]") to Regex(">"),
-    Regex("^\\s*<!\\[CDATA\\[") to Regex("]]>"),
-    Regex(
+    jsRegex("^\\s*<!--") to CommentEnd,
+    jsRegex("^\\s*<\\?") to ProcessingEnd,
+    jsRegex("^\\s*<![A-Z]") to Regex(">"),
+    jsRegex("^\\s*<!\\[CDATA\\[") to Regex("]]>"),
+    jsRegex(
         "^\\s*</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|" +
             "col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|" +
             "form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|" +
@@ -150,7 +152,7 @@ private val HTMLBlockStyle: List<Pair<Regex, Regex>> = listOf(
             "table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:\\s|/?>|$)",
         RegexOption.IGNORE_CASE
     ) to EmptyLine,
-    Regex(
+    jsRegex(
         "^\\s*(?:</[a-z][\\w-]*\\s*>|<[a-z][\\w-]*(\\s+[a-z:_][\\w-.]*" +
             "(?:\\s*=\\s*(?:[^\\s\"'=<>`]+|'[^']*'|\"[^\"]*\"))?)*\\s*>)\\s*$",
         RegexOption.IGNORE_CASE
@@ -700,7 +702,7 @@ internal val DefaultInline: Map<String, (InlineContext, Int, Int) -> Int> = link
             -1 // '<'
         } else {
             val after = cx.slice(start + 1, cx.end)
-            val url = Regex(
+            val url = jsRegex(
                 "^(?:[a-z][-\\w+.]+:[^\\s>]+|[a-z\\d.!#\$%&'*+/=?^_`{|}~-]+@[a-z\\d]" +
                     "(?:[a-z\\d-]{0,61}[a-z\\d])?(?:\\.[a-z\\d](?:[a-z\\d-]{0,61}[a-z\\d])?)*)>",
                 RegexOption.IGNORE_CASE
@@ -728,7 +730,7 @@ internal val DefaultInline: Map<String, (InlineContext, Int, Int) -> Int> = link
                 if (comment != null) {
                     cx.append(elt(Type.Comment, start, start + 1 + comment.value.length))
                 } else {
-                    val procInst = Regex("^\\?[\\s\\S]*?\\?>").find(after)
+                    val procInst = jsRegex("^\\?[\\s\\S]*?\\?>").find(after)
                     if (procInst != null) {
                         cx.append(
                             elt(
@@ -738,7 +740,7 @@ internal val DefaultInline: Map<String, (InlineContext, Int, Int) -> Int> = link
                             )
                         )
                     } else {
-                        val m = Regex(
+                        val m = jsRegex(
                             "^(?:![A-Z][\\s\\S]*?>|!\\[CDATA\\[[\\s\\S]*?]]>|" +
                                 "/\\s*[a-zA-Z][\\w-]*\\s*>|" +
                                 "\\s*[a-zA-Z][\\w-]*(\\s+[a-zA-Z:_][\\w-.:]*" +
@@ -766,8 +768,8 @@ internal val DefaultInline: Map<String, (InlineContext, Int, Int) -> Int> = link
             val after = cx.slice(pos, minOf(pos + 1, cx.end))
             val pBefore = PunctuationRegex.containsMatchIn(before)
             val pAfter = PunctuationRegex.containsMatchIn(after)
-            val sBefore = before.isEmpty() || Regex("\\s").containsMatchIn(before)
-            val sAfter = after.isEmpty() || Regex("\\s").containsMatchIn(after)
+            val sBefore = before.isEmpty() || jsRegex("\\s").containsMatchIn(before)
+            val sAfter = after.isEmpty() || jsRegex("\\s").containsMatchIn(after)
             val leftFlanking = !sAfter && (!pAfter || sBefore || pBefore)
             val rightFlanking = !sBefore && (!pBefore || sAfter || pAfter)
             val canOpen = leftFlanking && (next == 42 || !rightFlanking || pBefore)

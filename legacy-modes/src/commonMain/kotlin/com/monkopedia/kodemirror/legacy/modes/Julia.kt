@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val juliaDelimiters = Regex("^[;,()\\[\\]{}]")
 private val juliaIdentifiers = Regex(
     "^[_A-Za-z\\u00A1-\\u2217\\u2219-\\uFFFF][\\w\\u00A1-\\u2217\\u2219-\\uFFFF]*!*"
@@ -278,7 +278,7 @@ private fun juliaTokenBase(stream: StringStream, state: JuliaState): String? {
 }
 
 private fun juliaTokenAnnotation(stream: StringStream, state: JuliaState): String {
-    stream.match(Regex("^.*?(?=[,;{}()=\\s]|$)"))
+    stream.match(jsRegex("^.*?(?=[,;{}()=\\s]|$)"))
     if (stream.match(Regex("^\\{")) != null) {
         state.nestedParameters++
     } else if (stream.match(Regex("^\\}")) != null && state.nestedParameters > 0) {
@@ -396,7 +396,7 @@ val julia: StreamParser<JuliaState> = object : StreamParser<JuliaState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*(end|else|catch|finally)\\b$"),
+            "indentOnInput" to jsRegex("^\\s*(end|else|catch|finally)\\b$"),
             "commentTokens" to mapOf(
                 "line" to "#",
                 "block" to mapOf("open" to "#=", "close" to "=#")

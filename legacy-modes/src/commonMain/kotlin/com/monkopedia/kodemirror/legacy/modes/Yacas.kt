@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val yacasBodiedOps = (
     "Assert BackQuote D Defun Deriv For ForEach FromFile " +
         "FromString Function Integrate InverseTaylor Limit " +
@@ -37,7 +37,7 @@ private val pIdentifier = "(?:[a-zA-Z\$'][a-zA-Z0-9\$']*)"
 private val reFloatForm = Regex("^$pFloatForm")
 private val reIdentifier = Regex("^$pIdentifier")
 private val rePattern = Regex("^$pIdentifier?_$pIdentifier")
-private val reFunctionLike = Regex("^${pIdentifier}\\s*\\(")
+private val reFunctionLike = jsRegex("^${pIdentifier}\\s*\\(")
 
 data class YacasState(
     var tokenize: (StringStream, YacasState) -> String?,
@@ -110,7 +110,7 @@ val yacas: StreamParser<YacasState> = object : StreamParser<YacasState> {
         stream.backUp(1)
 
         // update scope info
-        val m = stream.match(Regex("^(\\w+)\\s*\\("), false)
+        val m = stream.match(jsRegex("^(\\w+)\\s*\\("), false)
         if (m != null && yacasBodiedOps.contains(m.groupValues[1])) {
             state.scopes.add("bodied")
         }

@@ -36,7 +36,7 @@ import com.monkopedia.kodemirror.lezer.highlight.styleTagsList
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Facet
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A stream parser parses or tokenizes content from start to end,
  * emitting tokens as it goes. It keeps a mutable (but copyable)
@@ -145,7 +145,7 @@ class StreamLanguage<State> private constructor(
         }
         val line = cx.lineAt(cx.pos)
         if (overrideIndentation != null && from == null) cx.root.indentedFrom = line.from.value
-        val textAfterMatch = Regex("""^\s*(.*)""").find(line.text)
+        val textAfterMatch = jsRegex("""^\s*(.*)""").find(line.text)
         val textAfter = textAfterMatch?.groupValues?.get(1) ?: ""
         return streamParser.indent(state, textAfter, cx)
     }

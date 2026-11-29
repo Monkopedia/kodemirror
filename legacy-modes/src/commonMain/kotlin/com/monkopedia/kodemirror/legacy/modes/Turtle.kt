@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class TurtleContext(
     val prev: TurtleContext?,
     var indent: Int,
@@ -51,10 +51,10 @@ val turtle: StreamParser<TurtleState> = object : StreamParser<TurtleState> {
     private fun tokenBase(stream: StringStream, state: TurtleState): String? {
         val ch = stream.next() ?: return null
         curPunc = null
-        if (ch == "<" && stream.match(Regex("^[^\\s\\u00a0=]"), false) == null) {
+        if (ch == "<" && stream.match(jsRegex("^[^\\s\\u00a0=]"), false) == null) {
             // not an atom
         } else if (ch == "<") {
-            stream.match(Regex("^[^\\s\\u00a0>]*>?"))
+            stream.match(jsRegex("^[^\\s\\u00a0>]*>?"))
             return "atom"
         }
         if (ch == "\"" || ch == "'") {

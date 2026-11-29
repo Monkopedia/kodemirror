@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 @Suppress("ktlint:standard:max-line-length")
 private val mircSpecials = (
     "\$! \$\$ \$& \$? \$+ \$abook \$abs \$active \$activecid " +
@@ -152,7 +152,7 @@ private fun mircTokenBase(stream: StringStream, state: MircState): String? {
         return "builtin"
     }
     if (ch == "%") {
-        stream.eatWhile(Regex("[^,\\s()]"))
+        stream.eatWhile(jsRegex("[^,\\s()]"))
         state.beforeParams = true
         return "string"
     }

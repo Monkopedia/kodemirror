@@ -56,7 +56,14 @@ class JavaScriptLanguageDataTest {
             "  case 1" to false,
             "  cases:" to false,
             "\t}" to true,
-            "  case :" to true
+            "  case :" to true,
+            // JavaScript's \s includes Unicode spaces (#483); node gives true for these.
+            "\u00a0}" to true,
+            "\u2028}" to true,
+            "\u3000default:" to true,
+            // ...but not U+0085 or U+200B.
+            "\u0085}" to false,
+            "\u200b}" to false
         )
         assertEquals(expected, expected.keys.associateWith { rule.containsMatchIn(it) })
     }

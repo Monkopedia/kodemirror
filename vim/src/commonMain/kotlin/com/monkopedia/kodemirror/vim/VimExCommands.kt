@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.vim
 
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.save
 
 /**
@@ -311,7 +312,7 @@ internal val exCommands: MutableMap<String, ExFn> = mutableMapOf(
                     err = "Invalid arguments"
                 } else {
                     argStr = argStr.trimStart()
-                    val opts = Regex("([dinuoxr]+)?\\s*(/.+/)?\\s*").matchEntire(argStr)
+                    val opts = jsRegex("([dinuoxr]+)?\\s*(/.+/)?\\s*").matchEntire(argStr)
                     if (opts == null) {
                         err = "Invalid arguments"
                     } else {
