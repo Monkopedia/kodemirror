@@ -56,7 +56,8 @@ class LanguageDataCompletionTest {
         listOf(mapOf("autocomplete" to list))
     }
 
-    private fun open(cursor: Int, vararg extensions: Extension): String = open(cursor, cursor, *extensions)
+    private fun open(cursor: Int, vararg extensions: Extension): String =
+        open(cursor, cursor, *extensions)
 
     private fun open(anchor: Int, head: Int, vararg extensions: Extension): String {
         val session = EditorSession(
@@ -128,7 +129,13 @@ class LanguageDataCompletionTest {
                         listOf(
                             completionStateField,
                             split,
-                            completionConfig.of(CompletionConfig(asyncOverride = listOf { _ -> null }))
+                            completionConfig.of(
+                                CompletionConfig(
+                                    asyncOverride = listOf { _ ->
+                                        null
+                                    }
+                                )
+                            )
                         )
                     )
                 )
@@ -137,7 +144,10 @@ class LanguageDataCompletionTest {
         hostViewPlugins(session, backgroundScope)
         startCompletion(session)
         runCurrent()
-        assertEquals("status=null []", "status=${completionStatus(session.state)} " +
-            "[${currentCompletions(session.state).joinToString(",") { it.label }}]")
+        assertEquals(
+            "status=null []",
+            "status=${completionStatus(session.state)} " +
+                "[${currentCompletions(session.state).joinToString(",") { it.label }}]"
+        )
     }
 }
