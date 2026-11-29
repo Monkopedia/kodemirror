@@ -24,6 +24,7 @@ import com.monkopedia.kodemirror.language.ensureSyntaxTree
 import com.monkopedia.kodemirror.lezer.common.IterMode
 import com.monkopedia.kodemirror.lezer.common.IterateSpec
 import com.monkopedia.kodemirror.lezer.common.NodeProp
+import com.monkopedia.kodemirror.lezer.common.SyntaxNode
 import com.monkopedia.kodemirror.lezer.common.Tree
 import com.monkopedia.kodemirror.lezer.common.TreeCursor
 import com.monkopedia.kodemirror.state.EditorState
@@ -435,6 +436,125 @@ class HtmlDefaultNestingTest {
                 )
             ),
             "<pre>a { }</pre><pre></pre><div data-js=\"f()\"></div><span data-js=\"g()\"></span>"
+        )
+    )
+
+    private fun tree(support: LanguageSupport, text: String): Tree {
+        val state = EditorState.create(
+            EditorStateConfig(doc = text.asDoc(), extensions = support.extension)
+        )
+        return ensureSyntaxTree(state, text.length)!!
+    }
+
+    /** The nodes `enter(pos, side, mode)` steps through from the top, outermost first. */
+    private fun enterPath(tree: Tree, pos: Int, side: Int, mode: Int): String {
+        val path = mutableListOf<String>()
+        var node: SyntaxNode = tree.topNode
+        while (true) {
+            node = node.enter(pos, side, mode) ?: break
+            path.add("${node.name}:${node.from}-${node.to}")
+        }
+        return path.joinToString(" > ")
+    }
+
+    /** `resolveInner(pos, side)` and its ancestors, innermost first. */
+    private fun innerPath(tree: Tree, pos: Int, side: Int): String {
+        val path = mutableListOf<String>()
+        var node: SyntaxNode? = tree.resolveInner(pos, side)
+        while (node != null) {
+            path.add("${node.name}:${node.from}-${node.to}")
+            node = node.parent
+        }
+        return path.joinToString(" < ")
+    }
+
+    private val bracketed = IterMode.EXCLUDE_BUFFERS or IterMode.ENTER_BRACKETED
+
+    // The cases below are from the review of #580; expected values are npm's
+    // (`km-health-20261015-npm/nested-trees/html580.mjs`, `html580ev.mjs`).
+
+    /** A quoted attribute value is mounted bracketed, so a bracketed enter at its edge reaches it. */
+    @Test
+    fun quotedAttributeValueIsBracketed() = assertEquals(
+        "Element:0-53 > OpenTag:0-43 > Attribute:8-23 > Script:17-22",
+        enterPath(
+            tree(html(), "<button onclick=\"go(1)\" style=\"color: red\">b</button>"),
+            17,
+            -1,
+            bracketed
+        )
+    )
+
+    /** An unquoted value is not bracketed, so the same enter stops at the attribute. */
+    @Test
+    fun unquotedAttributeValueIsNotBracketed() = assertEquals(
+        "Element:0-47 > OpenTag:0-40 > Attribute:23-39",
+        enterPath(
+            tree(html(), "<div onmouseover=foo() style=color:blue>x</div>"),
+            29,
+            -1,
+            bracketed
+        )
+    )
+
+    /** A script `type` is matched case-insensitively. */
+    @Test
+    fun scriptTypeIsMatchedIgnoringCase() = assertEquals(
+        "VariableName:31-33 < CallExpression:31-35 < ExpressionStatement:31-35 < Script:31-35 < Element:0-44 < Document:0-44",
+        innerPath(tree(html(), "<script type=\"TEXT/JAVASCRIPT\">ok()</script>"), 32, 1)
+    )
+
+    @Test
+    fun onloadIsJavaScript() = assertEquals(
+        "VariableName:14-18 < CallExpression:14-20 < ExpressionStatement:14-20 < Script:14-20 < Attribute:6-21 < OpenTag:0-22 < Element:0-30 < Document:0-30",
+        innerPath(tree(html(), "<body onload=\"init()\">t</body>"), 14, 1)
+    )
+
+    /** Each of upstream's event-handler attributes, and none of a few others, is JavaScript. */
+    @Test
+    fun everyUpstreamEventAttributeIsJavaScript() {
+        val expected =
+            "onbeforeunload=Script oncopy=Script oncut=Script ondragstart=Script ondragover=Script ondragleave=Script ondragenter=Script ondragend=Script ondrag=Script onpaste=Script onfocus=Script onblur=Script onchange=Script onclick=Script onload=Script onmousedown=Script onmouseenter=Script onmouseleave=Script onmouseup=Script onkeydown=Script onkeyup=Script onresize=Script onscroll=Script onunload=Script" +
+                " " +
+                "onfoo=none onClick=none ondblclick=none oninput=none"
+        val actual = expected.split(" ").map { it.substringBefore('=') }.joinToString(" ") { name ->
+            val text = "<b $name=\"f()\">t</b>"
+            var node: SyntaxNode? = tree(html(), text).resolveInner(name.length + 5, 1)
+            var mounted = "none"
+            while (node != null) {
+                if (node.name == "Script") mounted = "Script"
+                node = node.parent
+            }
+            "$name=$mounted"
+        }
+        assertEquals(expected, actual)
+    }
+
+    /** A configured `textarea` language parses the element's text. */
+    @Test
+    fun configuredTextareaLanguageIsNested() = assertEquals(
+        "TagName:10-11 < TagSelector:10-11 < RuleSet:10-13 < StyleSheet:10-13 < Element:0-24 < Document:0-24",
+        innerPath(
+            tree(
+                html(nestedLanguages = listOf(NestedLanguage("textarea", cssLanguage.parser))),
+                "<textarea>a{}</textarea>"
+            ),
+            10,
+            1
+        )
+    )
+
+    /** A configured `script` language without `attrs` applies to every script, before the defaults. */
+    @Test
+    fun configuredScriptLanguageWithoutAttrsWins() = assertEquals(
+        "TagName:8-9 < TagSelector:8-9 < RuleSet:8-11 < StyleSheet:8-11 < Element:0-20 < Document:0-20",
+        innerPath(
+            tree(
+                html(nestedLanguages = listOf(NestedLanguage("script", cssLanguage.parser))),
+                "<script>a{}</script>"
+            ),
+            8,
+            1
         )
     )
 }
