@@ -23,9 +23,9 @@ import com.monkopedia.kodemirror.lezer.highlight.styleTags
 
 val cssHighlighting = styleTags(
     mapOf(
-        "AtKeyword import charset namespace keyframes media supports" to
+        "AtKeyword import charset namespace keyframes media supports font-feature-values" to
             t.definitionKeyword,
-        "from to selector" to t.keyword,
+        "from to selector scope MatchFlag" to t.keyword,
         "NamespaceName" to t.namespace,
         "KeyframeName" to t.labelName,
         "KeyframeRangeName" to t.operatorKeyword,
@@ -38,7 +38,7 @@ val cssHighlighting = styleTags(
         "NumberLiteral" to t.number,
         "KeywordQuery" to t.keyword,
         "UnaryQueryOp" to t.operatorKeyword,
-        "CallTag ValueName" to t.atom,
+        "CallTag ValueName FontName" to t.atom,
         "VariableName" to t.variableName,
         "Callee" to t.operatorKeyword,
         "Unit" to t.unit,
@@ -51,8 +51,8 @@ val cssHighlighting = styleTags(
         "ColorLiteral" to t.color,
         "ParenthesizedContent StringLiteral" to t.string,
         ":" to t.punctuation,
-        "PseudoOp #" to t.derefOperator,
-        "; ," to t.separator,
+        "PseudoOp" to t.derefOperator,
+        "; , |" to t.separator,
         "( )" to t.paren,
         "[ ]" to t.squareBracket,
         "{ }" to t.brace
