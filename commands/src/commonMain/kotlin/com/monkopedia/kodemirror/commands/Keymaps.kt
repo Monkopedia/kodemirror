@@ -122,7 +122,10 @@ val defaultKeymap: List<KeyBinding> = standardKeymap + commentKeymap + listOf(
     ),
 
     // Select next occurrence
-    KeyBinding(key = "Ctrl-d", mac = "Meta-d", run = selectNextOccurrence)
+    KeyBinding(key = "Ctrl-d", mac = "Meta-d", run = selectNextOccurrence),
+
+    // Tab-focus mode
+    KeyBinding(key = "Ctrl-m", mac = "Shift-Alt-m", run = toggleTabFocusMode)
 )
 
 /**
