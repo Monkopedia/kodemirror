@@ -208,7 +208,7 @@ fun snippet(template: String): (CompletionApplyContext) -> Unit {
 
         // Instantiate: indent continuation lines and record where each starts.
         val baseIndent = state.doc.lineAt(from).text.takeWhile { it.isWhitespace() }
-        val unit = " ".repeat(state.facet(indentUnit))
+        val unit = state.facet(indentUnit)
         val lineStart = mutableListOf(from.value)
         val text = mutableListOf<String>()
         var pos = from.value

@@ -57,7 +57,7 @@ class PythonSimulatedBreakIndentTest {
             val state = EditorState.create(
                 EditorStateConfig(
                     doc = c.doc.asDoc(),
-                    extensions = ExtensionList(listOf(lang.extension, indentUnit.of(2)))
+                    extensions = ExtensionList(listOf(lang.extension, indentUnit.of("  ")))
                 )
             )
             getIndentation(state, DocPos(c.br), DocPos(c.br), c.double) != c.expected

@@ -54,7 +54,7 @@ class IndentTest {
 
     @Test
     fun getIndentUnitReturnsCustomValue() {
-        val state = createState("hello", indentUnit.of(2))
+        val state = createState("hello", indentUnit.of("  "))
         assertEquals(2, getIndentUnit(state))
     }
 
@@ -283,7 +283,7 @@ class IndentTest {
     @Test
     fun indentRangeStreamParserSeesEarlierReindents() {
         val lang = StreamLanguage.define(prevIndentParser)
-        val state = createState("a{\nb{\nc{\nd", lang.extension, indentUnit.of(2))
+        val state = createState("a{\nb{\nc{\nd", lang.extension, indentUnit.of("  "))
         assertEquals("a{\n  b{\n    c{\n      d", reindentAll(state))
     }
 
@@ -296,7 +296,7 @@ class IndentTest {
     fun indentRangeStreamParserIgnoresStaleCachedStates() {
         val lang = StreamLanguage.define(prevIndentParser)
         val doc = "a{\n" + "b\n".repeat(300) + "c"
-        val state = createState(doc, lang.extension, indentUnit.of(2))
+        val state = createState(doc, lang.extension, indentUnit.of("  "))
         ensureSyntaxTree(state, state.doc.length, 5000)
         assertEquals("a{\n" + "  b\n".repeat(300) + "  c", reindentAll(state))
     }
@@ -312,7 +312,7 @@ class IndentTest {
     fun indentRangeStreamParserDropsAFarResumeAnchor() {
         val lang = StreamLanguage.define(prevIndentParser)
         val doc = "a{\n" + List(2500) { if (it % 2 == 1) "      b" else "    b" }.joinToString("\n")
-        val state = createState(doc, lang.extension, indentUnit.of(2))
+        val state = createState(doc, lang.extension, indentUnit.of("  "))
         ensureSyntaxTree(state, state.doc.length, 5000)
         val lines = reindentAll(state).split("\n")
         assertEquals("  b", lines.last())
@@ -351,7 +351,7 @@ class IndentTest {
     fun indentRangeStreamParserKeepsTheFirstResumeAnchor() {
         val lang = StreamLanguage.define(anchorParser)
         val state =
-            createState("    a\n" + "b\n".repeat(300) + "b", lang.extension, indentUnit.of(2))
+            createState("    a\n" + "b\n".repeat(300) + "b", lang.extension, indentUnit.of("  "))
         ensureSyntaxTree(state, state.doc.length, 5000)
         assertEquals(listOf("a", "  b"), reindentAll(state).split("\n").distinct())
     }
