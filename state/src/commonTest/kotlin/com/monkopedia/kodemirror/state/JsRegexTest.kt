@@ -90,4 +90,27 @@ class JsRegexTest {
     fun nonSpaceInsideAClassWithoutSpaceIsRejected() {
         assertFailsWith<IllegalArgumentException> { jsRegexPattern("[\\S-]") }
     }
+
+    /** Every BMP code point JavaScript's `\\s` matches (node, `/\\s/` over 0..0xFFFF). */
+    private val jsSpaces = setOf(
+        0x9, 0xa, 0xb, 0xc, 0xd, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
+        0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+        0xfeff
+    )
+
+    /** `\\s`, `\\S` and `[^\\s]` agree with JavaScript on every BMP code point, per platform. */
+    @Test
+    fun everyBmpCodePointMatchesLikeJavaScript() {
+        val space = jsRegex("^\\s$")
+        val nonSpace = jsRegex("^\\S$")
+        val notSpaceClass = jsRegex("^[^\\s]$")
+        val wrong = (0..0xFFFF).filter { cp ->
+            val ch = cp.toChar().toString()
+            val expected = cp in jsSpaces
+            space.matches(ch) != expected ||
+                nonSpace.matches(ch) == expected ||
+                notSpaceClass.matches(ch) == expected
+        }.map { it.toString(16) }
+        assertEquals(emptyList(), wrong)
+    }
 }
