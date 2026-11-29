@@ -398,6 +398,37 @@ class ServerPositionMappingTest {
     }
 
     @Test
+    fun anAutoImportWhoseEndIsPastItsLineIsDropped() {
+        val client = completionClient()
+        val session = session(client, completionText, ExtensionList(emptyList()))
+        // A valid start but an end past "package p" (9): upstream checks both ends.
+        val edits = listOf(edit(0, 0, 10, "package q"), autoImport)
+        completionItems = listOf(eagerItem.copy(additionalTextEdits = edits))
+        session.accept(query(client, session), 29, 34)
+
+        assertEquals(
+            "package p\nimport foo.transform\n\nval x = 1\nval y = transform",
+            session.state.doc.toString()
+        )
+    }
+
+    @Test
+    fun anAutoImportOutsideTheDocIsDroppedForAFileNotInTheWorkspace() {
+        // Not opened in the workspace, so there is no query mapping, and the
+        // edits are read against the unchanged doc.
+        val state = EditorState.create(EditorStateConfig(doc = completionText.asDoc()))
+        val session = TestSession(state)
+        val item = eagerItem.copy(additionalTextEdits = listOf(edit(4, 0, 0, "x"), autoImport))
+        val completion = mapCompletionItem(item, session.state.doc)
+        session.accept(completion, 29, 34)
+
+        assertEquals(
+            "package p\nimport foo.transform\n\nval x = 1\nval y = transform",
+            session.state.doc.toString()
+        )
+    }
+
+    @Test
     fun anAutoImportEndingAtTheEndOfItsLineIsKept() {
         val client = completionClient()
         val session = session(client, completionText, ExtensionList(emptyList()))

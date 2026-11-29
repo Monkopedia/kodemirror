@@ -70,7 +70,6 @@ fun fromPosition(pos: Position, doc: Text): Int {
     return line.from.value + character
 }
 
-/** Build an LSP [Range] from two offsets in [doc]. */
 /**
  * Convert [pos] to an offset in [doc] as [fromPosition] does, or null when its
  * line or character is outside the document. Ports upstream's
@@ -85,6 +84,7 @@ internal fun fromPositionChecked(pos: Position, doc: Text): Int? {
     return docLine.from.value + character
 }
 
+/** Build an LSP [Range] from two offsets in [doc]. */
 internal fun toRange(from: Int, to: Int, doc: Text): Range =
     Range(start = toPosition(from, doc), end = toPosition(to, doc))
 
