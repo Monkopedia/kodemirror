@@ -33,6 +33,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.EditorSelection
+import com.monkopedia.kodemirror.state.RangeSet
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.StateEffect
 import com.monkopedia.kodemirror.state.StateEffectType
@@ -60,11 +63,8 @@ internal val lintPanelOpen: StateField<Boolean> = StateField.define(
             if (result &&
                 autoPanel &&
                 tr.docChanged &&
-                tr.startState.field(
-                    lintState,
-                    require = false
-                )?.diagnostics?.isNotEmpty() == true &&
-                tr.state.field(lintState, require = false)?.diagnostics?.isEmpty() == true
+                tr.startState.field(lintState, require = false)?.pieceSet?.isEmpty == false &&
+                tr.state.field(lintState, require = false)?.pieceSet?.isEmpty == true
             ) {
                 result = false
             }
@@ -79,12 +79,42 @@ internal val lintPanelOpen: StateField<Boolean> = StateField.define(
     )
 )
 
+/**
+ * The diagnostics the panel lists, as upstream `LintPanel.update` collects them: those carried by
+ * the pieces, in piece order, each once (by identity).
+ */
+internal fun panelDiagnostics(pieces: RangeSet<LintPiece>): List<Diagnostic> {
+    val listed = mutableListOf<Diagnostic>()
+    pieces.between(DocPos.ZERO, DocPos(1_000_000_000)) { _, _, piece ->
+        for (diagnostic in piece.diagnostics) {
+            if (listed.none { it === diagnostic }) listed += diagnostic
+        }
+        null
+    }
+    return listed
+}
+
+/**
+ * Select [diagnostic]'s current range, as upstream `LintPanel.moveSelection` does: anchor and
+ * head from `findDiagnostic`, so the range is the one edits have mapped.
+ */
+internal fun selectPanelDiagnostic(view: EditorSession, diagnostic: Diagnostic) {
+    val pieces = view.state.field(lintState, require = false)?.pieceSet ?: return
+    val (from, to) = findDiagnostic(pieces, DocPos.ZERO, diagnostic) ?: return
+    view.dispatch(
+        TransactionSpec(
+            selection = SelectionSpec.EditorSelectionSpec(EditorSelection.single(from, to)),
+            scrollIntoView = true
+        )
+    )
+}
+
 /** Composable diagnostics panel content. */
 @Composable
 internal fun LintPanelContent(view: EditorSession) {
     val theme = LocalEditorTheme.current
     val lintStateValue by view.rememberField(lintState)
-    val diagnostics = lintStateValue.diagnostics
+    val diagnostics = panelDiagnostics(lintStateValue.pieceSet)
     val textStyle = TextStyle(color = theme.foreground)
 
     Column(modifier = Modifier.padding(4.dp)) {
@@ -122,15 +152,7 @@ private fun DiagnosticRow(diag: Diagnostic, view: EditorSession) {
     Row(
         modifier = Modifier
             .padding(vertical = 1.dp)
-            .clickable {
-                view.dispatch(
-                    TransactionSpec(
-                        selection = SelectionSpec.CursorSpec(diag.from),
-                        scrollIntoView = true,
-                        userEvent = "select.lint"
-                    )
-                )
-            }
+            .clickable { selectPanelDiagnostic(view, diag) }
     ) {
         BasicText(
             text = buildAnnotatedString {
