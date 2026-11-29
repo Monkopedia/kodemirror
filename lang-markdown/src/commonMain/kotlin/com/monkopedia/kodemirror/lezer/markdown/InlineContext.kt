@@ -74,7 +74,11 @@ class InlineContext(val parser: MarkdownParser, val text: String, val offset: In
     fun addElement(elt: Element): Int = append(elt)
 
     internal fun resolveMarkers(from: Int): List<Element> {
-        for (i in from until parts.size) {
+        // Upstream's loop re-reads `parts.length` on every pass: a match that leaves closing
+        // characters over inserts its element before them, and the leftover closer must still be
+        // visited. A `for (i in from until parts.size)` range would fix the bound up front (#549).
+        var i = from - 1
+        while (++i < parts.size) {
             val close = parts[i]
             if (close !is InlineDelimiter ||
                 close.type.resolve == null ||
