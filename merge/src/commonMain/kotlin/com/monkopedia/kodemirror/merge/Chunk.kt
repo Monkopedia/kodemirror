@@ -53,7 +53,7 @@ class Chunk(
         /**
          * Build a set of changed chunks for the given documents.
          */
-        fun build(a: Text, b: Text, conf: DiffConfig = defaultDiffConfig): List<Chunk> {
+        fun build(a: Text, b: Text, conf: DiffConfig = DiffConfig()): List<Chunk> {
             val (d, precise) = presentableDiffWithPrecise(a.toString(), b.toString(), conf)
             return toChunks(d, a, b, 0, 0, precise)
         }
@@ -67,7 +67,7 @@ class Chunk(
             a: Text,
             b: Text,
             changes: ChangeDesc,
-            conf: DiffConfig = defaultDiffConfig
+            conf: DiffConfig = DiffConfig()
         ): List<Chunk> = updateChunks(
             findRangesForChange(chunks, changes, isA = true, otherLen = b.length),
             chunks,
@@ -84,7 +84,7 @@ class Chunk(
             a: Text,
             b: Text,
             changes: ChangeDesc,
-            conf: DiffConfig = defaultDiffConfig
+            conf: DiffConfig = DiffConfig()
         ): List<Chunk> = updateChunks(
             findRangesForChange(chunks, changes, isA = false, otherLen = a.length),
             chunks,

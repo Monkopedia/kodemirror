@@ -23,6 +23,9 @@ kotlin {
             implementation(kotlin("test"))
             implementation(project(":state"))
             implementation(project(":view"))
+            // Clicks the unified view's deletion-widget buttons (UnifiedDeletionWidgetTest).
+            implementation(compose.desktop.uiTestJUnit4)
+            implementation(compose.desktop.currentOs)
         }
     }
 }

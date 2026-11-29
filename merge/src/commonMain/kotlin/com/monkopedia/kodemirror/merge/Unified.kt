@@ -19,7 +19,9 @@
 package com.monkopedia.kodemirror.merge
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -52,6 +54,7 @@ import com.monkopedia.kodemirror.view.GutterConfig
 import com.monkopedia.kodemirror.view.GutterMarker
 import com.monkopedia.kodemirror.view.GutterType
 import com.monkopedia.kodemirror.view.LineDecorationSpec
+import com.monkopedia.kodemirror.view.LocalEditorSession
 import com.monkopedia.kodemirror.view.LocalEditorTheme
 import com.monkopedia.kodemirror.view.WidgetDecorationSpec
 import com.monkopedia.kodemirror.view.WidgetType
@@ -157,8 +160,11 @@ fun getOriginalDoc(state: EditorState): Text = state.field(originalDoc)
 
 // -- Deletion widget --
 
-private class DeletionWidget(private val chunk: Chunk, private val state: EditorState) :
-    WidgetType() {
+private class DeletionWidget(
+    private val chunk: Chunk,
+    private val state: EditorState,
+    private val hideContent: Boolean
+) : WidgetType() {
     override fun equals(other: Any?): Boolean =
         other is DeletionWidget && other.chunk.changes === chunk.changes
 
@@ -169,7 +175,8 @@ private class DeletionWidget(private val chunk: Chunk, private val state: Editor
     @Composable
     override fun Content() {
         val theme = LocalEditorTheme.current
-        val origDoc = state.field(originalDoc)
+        val session = LocalEditorSession.current
+        val conf = state.facet(mergeConfig)
 
         Column(
             modifier = Modifier
@@ -177,8 +184,19 @@ private class DeletionWidget(private val chunk: Chunk, private val state: Editor
                 .background(MergeColors.deletedChunkBackground(theme.dark))
                 .padding(4.dp)
         ) {
-            if (chunk.fromA < chunk.toA) {
-                val text = origDoc.sliceString(
+            if (conf.mergeControls) {
+                Row {
+                    ChunkButton(state.phrase("Accept"), theme) {
+                        acceptChunk(session, widgetPos(session.state))
+                    }
+                    ChunkButton(state.phrase("Reject"), theme) {
+                        rejectChunk(session, widgetPos(session.state))
+                    }
+                }
+            }
+            // Like upstream, a chunk shown inline keeps only its buttons here.
+            if (!hideContent && chunk.fromA < chunk.toA) {
+                val text = state.field(originalDoc).sliceString(
                     chunk.fromA,
                     maxOf(chunk.fromA, chunk.endA)
                 )
@@ -186,6 +204,27 @@ private class DeletionWidget(private val chunk: Chunk, private val state: Editor
             }
         }
     }
+
+    /**
+     * Upstream passes `view.posAtDOM(dom)`, the widget's current position: the `fromB` of this
+     * chunk in the live chunk list.
+     */
+    private fun widgetPos(current: EditorState): DocPos = current.field(ChunkField, require = false)
+        ?.firstOrNull { it.changes === chunk.changes }
+        ?.fromB
+        ?: chunk.fromB
+}
+
+@Composable
+private fun ChunkButton(label: String, theme: EditorTheme, onPress: () -> Unit) {
+    BasicText(
+        label,
+        style = TextStyle(color = theme.foreground),
+        modifier = Modifier
+            .padding(end = 4.dp)
+            .clickable(onClick = onPress)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    )
 }
 
 // -- Inline diff support --
@@ -278,13 +317,15 @@ private fun overrideChunkInline(
 
 private fun buildDeletedChunks(state: EditorState): DecorationSet {
     val builder = RangeSetBuilder<Decoration>()
+    val conf = state.facet(mergeConfig)
     for (ch in state.field(ChunkField)) {
+        val hide = conf.overrideChunk != null && chunkCanDisplayInline(state, ch) != null
         builder.add(
             ch.fromB,
             ch.fromB,
             Decoration.widget(
                 WidgetDecorationSpec(
-                    widget = DeletionWidget(ch, state),
+                    widget = DeletionWidget(ch, state, hide),
                     block = true,
                     side = -1
                 )

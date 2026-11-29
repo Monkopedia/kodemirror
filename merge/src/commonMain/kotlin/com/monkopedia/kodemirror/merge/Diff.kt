@@ -253,8 +253,10 @@ private fun chunkSize(lenA: Int, lenB: Int): Int {
 
 private fun commonPrefix(a: String, fromA: Int, toA: Int, b: String, fromB: Int, toB: Int): Int {
     // An inverted range can start past the end; JS `charCodeAt` then reads NaN, which never matches.
+    // Upstream tests `fromA == toB` here, not `fromB == toB`. Kept as upstream: an empty B range
+    // then falls through to the chunk loop, which gives the same result upstream's does.
     if (fromA == toA ||
-        fromB == toB ||
+        fromA == toB ||
         fromA >= a.length ||
         fromB >= b.length ||
         a[fromA] != b[fromB]
@@ -460,8 +462,9 @@ private fun normalize(a: String, b: String, changes: MutableList<Change>): Mutab
 
 private const val MAX_SCAN = 8
 
+// Upstream's test is `code > 48`, so digit `0` is not a word character; kept to match its output.
 private fun asciiWordChar(code: Int): Boolean =
-    (code in 48..57) || (code in 65..90) || (code in 97..122)
+    (code in 49..57) || (code in 65..90) || (code in 97..122)
 
 // Upstream tests `[\p{Alphabetic}\p{Number}]` (unanchored) against one or two UTF-16 units. Kotlin's
 // Regex has no such class on any target, but :state's categorizer implements
