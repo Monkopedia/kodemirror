@@ -12,7 +12,9 @@ plugins {
 
 android {
     namespace = "com.monkopedia.kodemirror.samples.android"
-    compileSdk = 36
+    // Compose 1.12's AARs require compileSdk 37 of the app that depends on them (#445). The
+    // libraries compile against 36 still; only an application runs `checkDebugAarMetadata`.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.monkopedia.kodemirror.samples.android"
