@@ -193,6 +193,7 @@ val replaceAll: (EditorSession) -> Boolean = { view ->
                     )
                 )
             }
+            // Upstream returns false when there is nothing to replace.
             if (changes.isNotEmpty()) {
                 view.dispatch(
                     TransactionSpec(
@@ -201,7 +202,7 @@ val replaceAll: (EditorSession) -> Boolean = { view ->
                     )
                 )
             }
-            true
+            changes.isNotEmpty()
         }
     }
 }
