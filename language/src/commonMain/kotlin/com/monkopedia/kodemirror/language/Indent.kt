@@ -29,7 +29,6 @@ import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.Facet
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.LanguageDataKey
-import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionFilterResult
@@ -79,6 +78,12 @@ fun indentString(state: EditorState, cols: Int): String {
 }
 
 /**
+ * A line, or the part of one on one side of a simulated break, as [IndentContext.lineAt]
+ * reports it: its [text] and the position of its start, [from].
+ */
+data class IndentLine(val text: String, val from: DocPos)
+
+/**
  * Context object passed to indent services and node prop strategies.
  *
  * Mirrors CodeMirror 6's `IndentContext`. When [simulateBreak] is set, the
@@ -119,17 +124,16 @@ open class IndentContext(
     internal var indentedFrom: Int? = null
 
     /**
-     * Get the document line at [pos].
-     *
-     * Note: unlike CodeMirror's `lineAt`, this returns the real doc [Line]
-     * for source compatibility with callers that rely on line metadata
-     * ([Line.to], [Line.number], etc.). It therefore cannot represent the
-     * portion of a line produced by a simulated break. The [bias] parameter
-     * is accepted for API parity but does not split the returned [Line];
-     * [textAfterPos], [column] and [lineIndent] honor the simulated break
-     * via the private [lineContentAt] helper instead.
+     * The line at [pos], taking [simulateBreak]/[simulateDoubleBreak] into account: if the
+     * simulated break falls within the line, [bias] selects the part before or after it
+     * (`bias < 0` keeps the content before the break when it sits before [pos]), and with a
+     * double break at [pos] the line is empty. Matches CodeMirror's `lineAt`, which returns
+     * `{text, from}` rather than a document line.
      */
-    fun lineAt(pos: DocPos, bias: Int = 1): Line = state.doc.lineAt(pos)
+    fun lineAt(pos: DocPos, bias: Int = 1): IndentLine {
+        val (text, from) = lineContentAt(pos, bias)
+        return IndentLine(text, DocPos(from))
+    }
 
     /**
      * Return the (text, from) of the line at [pos], splitting the line at

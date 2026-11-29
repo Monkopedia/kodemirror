@@ -335,4 +335,40 @@ def process(
         )
         assertEquals(listOf<Int?>(0, 2, 0, 2), lineIndents("try:\n  x\n    except E:\n  y"))
     }
+
+    private data class Case(val doc: String, val br: Int, val double: Boolean, val expected: Int?)
+
+    /**
+     * `IndentContext.lineAt` splits the line at a simulated break (and is empty at a double
+     * break), so `indentBody`'s blank-last-line check sees the line as upstream does (#566):
+     * Enter twice after a block header dedents. npm @codemirror/lang-python 6.2.1
+     * (`/home/jmonk/km-040/langcore-npm/probe566.mjs` / `.out`).
+     */
+    @Test
+    fun simulatedBreaksSplitTheLine() {
+        val cases = listOf(
+            Case("def f(a):\n", 9, true, 0),
+            Case("def f(a):\n", 9, false, 2),
+            Case("    def f(a):\n    ", 13, true, 0),
+            Case("    def f(a):\n    ", 13, false, 6),
+            Case("def f(a,\n", 8, true, 6),
+            Case("def f():\n    x = 1", 18, true, 0),
+            Case("def f():\n    x = 1", 18, false, 2),
+            Case("if a:\n    b\n", 11, true, 0),
+            Case("def f():\n    return 1", 17, false, 2),
+            Case("def f():\n    return 1", 17, true, 2)
+        )
+        val wrong = cases.filter { c ->
+            val state = EditorState.create(
+                EditorStateConfig(
+                    doc = c.doc.asDoc(),
+                    extensions = ExtensionList(
+                        listOf(python().language.extension, indentUnit.of(2))
+                    )
+                )
+            )
+            getIndentation(state, DocPos(c.br), DocPos(c.br), c.double) != c.expected
+        }
+        assertEquals(emptyList(), wrong)
+    }
 }
