@@ -352,7 +352,7 @@ internal fun hoverTooltipPos(
  *   [DEFAULT_HOVER_TIME][com.monkopedia.kodemirror.view.DEFAULT_HOVER_TIME].
  */
 fun serverHover(client: LSPClient, uri: String, hoverTime: Long = DEFAULT_HOVER_TIME): Extension =
-    hoverTooltip(hoverTime, serverHoverSource(client, uri))
+    hoverTooltip(hoverTime, source = serverHoverSource(client, uri))
 
 /** The hover source [serverHover] installs, asking the server about [uri]. */
 internal fun serverHoverSource(
