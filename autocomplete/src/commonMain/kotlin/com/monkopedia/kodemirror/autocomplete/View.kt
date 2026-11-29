@@ -55,9 +55,11 @@ import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.LanguageDataKey
+import com.monkopedia.kodemirror.state.Prec
 import com.monkopedia.kodemirror.state.Slot
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.asSlot
 import com.monkopedia.kodemirror.state.codePointAt
 import com.monkopedia.kodemirror.state.codePointSize
 import com.monkopedia.kodemirror.view.EditorSession
@@ -128,6 +130,17 @@ val acceptCompletion: (EditorSession) -> Boolean = { view ->
         false
     }
 }
+
+/**
+ * The completion keymap, at the highest precedence so an open completion wins over other Enter,
+ * arrow and Escape bindings whatever order the extensions come in, and only while the combined
+ * [CompletionConfig.defaultKeymap] holds, as upstream's `completionKeymapExt` (#577).
+ */
+private val completionKeymapExtension: Extension = Prec.highest(
+    keymap.computeN(listOf(completionConfig.asSlot())) { state ->
+        if (state.facet(completionConfig).defaultKeymap) listOf(completionKeymap) else emptyList()
+    }
+)
 
 /** Move the completion selection. */
 fun moveCompletionSelection(forward: Boolean, by: String = "option"): (EditorSession) -> Boolean =
@@ -852,9 +865,7 @@ fun autocompletion(config: CompletionConfig = CompletionConfig()): Extension {
             add(completionStateField)
             add(plugin.asExtension())
             add(tooltipProvider)
-            if (config.defaultKeymap) {
-                add(keymap.of(completionKeymap))
-            }
+            add(completionKeymapExtension)
         }
     )
 }

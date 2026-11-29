@@ -22,6 +22,9 @@ kotlin {
             implementation(project(":view"))
             // A grammar with string nodes, for closeBrackets' triple quotes and prefixes.
             implementation(project(":lang-python"))
+            // pressKey through the real keymap, and a default Enter binding (#577).
+            implementation(project(":kodemirror-test"))
+            implementation(project(":commands"))
             implementation(libs.kotlinx.coroutines.test)
         }
     }

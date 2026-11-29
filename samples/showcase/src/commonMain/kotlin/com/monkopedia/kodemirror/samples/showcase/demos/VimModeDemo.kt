@@ -55,8 +55,9 @@ fun VimModeDemo() {
 
     val session = rememberEditorSession(
         doc = SampleDocs.javascript,
-        extensions = showcaseSetup + javascript().extension +
-            vimCompartment.of(if (vimEnabled) vim(status = true) else emptyExtension)
+        // vim goes first, as upstream codemirror-vim asks, so its keys win over the setup's.
+        extensions = vimCompartment.of(if (vimEnabled) vim(status = true) else emptyExtension) +
+            showcaseSetup + javascript().extension
     )
 
     DemoScaffold(
