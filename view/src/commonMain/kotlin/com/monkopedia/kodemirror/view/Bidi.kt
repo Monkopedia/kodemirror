@@ -18,8 +18,6 @@
  */
 package com.monkopedia.kodemirror.view
 
-import kotlin.math.min
-
 /** Text direction. */
 enum class Direction { LTR, RTL }
 
@@ -31,278 +29,481 @@ data class BidiSpan(val from: Int, val to: Int, val level: Int) {
     val dir: Direction get() = if ((level % 2) == 0) Direction.LTR else Direction.RTL
 }
 
-/** An open bidi isolate. */
-internal data class Isolate(val from: Int, val to: Int, val direction: Direction)
+/**
+ * An isolate: a range laid out in its own [direction], independently of the text around it.
+ * [inner] holds the isolates nested inside it.
+ */
+internal data class Isolate(
+    val from: Int,
+    val to: Int,
+    val direction: Direction,
+    val inner: List<Isolate> = emptyList()
+)
 
-// Bidi character types (simplified UAX#9 subset)
-private const val T_L = 0 // Left-to-right
-private const val T_R = 1 // Right-to-left strong
-private const val T_AL = 2 // Arabic letter (strong RTL)
-private const val T_EN = 3 // European number
-private const val T_AN = 4 // Arabic number
-private const val T_ET = 5 // European terminator (+/- % $)
-private const val T_CS = 6 // Common number separator (, . / :)
-private const val T_WS = 7 // Whitespace
-private const val T_S = 8 // Segment separator (tab, etc.)
-private const val T_ON = 9 // Other neutral
-private const val T_BN = 10 // Boundary neutral
+// A port of `@codemirror/view`'s bidi.ts (6.39.16): the subset of the Unicode Bidirectional
+// Algorithm CodeMirror implements, with its character tables, bracket pairing, neutral
+// resolution and visual-order span output, so that spans and directions match upstream (#605).
 
-// Classify a Unicode code point into a simplified bidi type
-private fun charType(code: Int): Int = when {
-    // C0 controls
-    code in 0..8 || code in 14..27 || code == 127 -> T_BN
-    code == 9 || code in 28..31 -> T_S
-    code == 10 || code == 13 -> T_S
-    code == 12 -> T_WS
+// Character types, as bit flags.
+private const val T_L = 1 // Left-to-Right
+private const val T_R = 2 // Right-to-Left
+private const val T_AL = 4 // Right-to-Left Arabic
+private const val T_EN = 8 // European Number
+private const val T_AN = 16 // Arabic Number
+private const val T_ET = 64 // European Number Terminator
+private const val T_CS = 128 // Common Number Separator
+private const val T_NI = 256 // Neutral or Isolate (BN, N, WS)
+private const val T_NSM = 512 // Non-spacing Mark
+private const val T_STRONG = T_L or T_R or T_AL
+private const val T_NUM = T_EN or T_AN
 
-    // Printable ASCII
-    code == 32 -> T_WS
-    code in 33..34 -> T_ON
-    code == 35 -> T_ET // #
-    code == 36 -> T_ET // $
-    code == 37 -> T_ET // %
-    code in 38..39 -> T_ON
-    code in 40..42 -> T_ON
-    code == 43 -> T_ET // +
-    code == 44 -> T_CS // ,
-    code == 45 -> T_ET // -
-    code == 46 -> T_CS // .
-    code == 47 -> T_CS // /
-    code in 48..57 -> T_EN // 0-9
-    code == 58 -> T_CS // :
-    code in 59..64 -> T_ON
-    code in 65..90 -> T_L // A-Z
-    code in 91..96 -> T_ON
-    code in 97..122 -> T_L // a-z
-    code in 123..126 -> T_ON
+private const val BRACKETED_OPPOSITE_BEFORE = 1
+private const val BRACKETED_EMBED_INSIDE = 2
+private const val BRACKETED_OPPOSITE_INSIDE = 4
+private const val BRACKETED_MAX_DEPTH = 3 * 63
 
-    // Latin-1 Supplement
-    code in 0xC0..0xFF -> T_L
+// Decode a string with each type encoded as log2(type).
+private fun dec(str: String): IntArray = IntArray(str.length) { 1 shl (str[it] - '0') }
 
-    // Latin Extended
-    code in 0x100..0x2FF -> T_L
+// Character types for codepoints 0 to 0xf8.
+private val LowTypes = dec(
+    "88888888888888888888888888888888888666888888787833333333337888888000000000000000" +
+        "00000000000888888000000000000000000000000008888888888888888888888888888888888888" +
+        "78666688880888886633808883088888000000000000000000000008000000000000000000000000" +
+        "00000008"
+)
 
-    // Hebrew: U+0590..U+05FF
-    code in 0x0591..0x05BD -> T_R // Hebrew combining marks (treat as R for simplicity)
-    code == 0x05BE -> T_R
-    code == 0x05BF -> T_R
-    code in 0x05C0..0x05FF -> T_R
-    code in 0x0590..0x05FF -> T_R
+// Character types for codepoints 0x600 to 0x6f9.
+private val ArabicTypes = dec(
+    "44444488266272889999999999922222222222222222222222222222222222222222222222299999" +
+        "99999999999999994444444444644222822222222222222222222222222222222222222222222222" +
+        "22222222222222222222222222222222222222222222222222222299999994999999922998999922" +
+        "3333333333"
+)
 
-    // Arabic: U+0600..U+06FF
-    code in 0x0600..0x0605 -> T_AN
-    code in 0x0606..0x060B -> T_AL
-    code == 0x060C -> T_CS
-    code in 0x060D..0x061A -> T_AL
-    code in 0x061B..0x064A -> T_AL
-    code in 0x064B..0x065F -> T_AL // Arabic combining marks
-    code in 0x0660..0x0669 -> T_AN // Arabic-Indic digits
-    code in 0x066A..0x066D -> T_AL
-    code == 0x066E -> T_AL
-    code == 0x066F -> T_AL
-    code in 0x0670..0x06D5 -> T_AL
-    code in 0x06D6..0x06DC -> T_AL
-    code in 0x06DD..0x06DE -> T_AL
-    code in 0x06DF..0x06E4 -> T_AL
-    code in 0x06E5..0x06E6 -> T_AL
-    code in 0x06E7..0x06E8 -> T_AL
-    code in 0x06E9..0x06EA -> T_AL
-    code in 0x06EB..0x06EF -> T_AL
-    code in 0x06F0..0x06F9 -> T_AN // Extended Arabic-Indic digits
-    code in 0x06FA..0x06FF -> T_AL
+// Opening bracket -> its closing one, closing -> -(its opening one). Only (), [] and {}, as
+// upstream keeps the table small.
+private val Brackets: Map<Int, Int> = buildMap {
+    for (pair in listOf("()", "[]", "{}")) {
+        val l = pair[0].code
+        val r = pair[1].code
+        put(l, r)
+        put(r, -l)
+    }
+}
 
-    // Syriac, Thaana: U+0700..U+07BF
-    code in 0x0700..0x07BF -> T_R
-
-    // NKo: U+07C0..U+07FF
-    code in 0x07C0..0x07FF -> T_R
-
-    // Arabic Extended: U+0800..U+08FF
-    code in 0x0800..0x08FF -> T_AL
-
-    // Right-to-left marks: U+200F
-    code == 0x200F -> T_R
-    code == 0x200E -> T_L
-
-    // Arabic Presentation Forms A: U+FB50..U+FDFF
-    code in 0xFB50..0xFDFF -> T_AL
-
-    // Hebrew Presentation Forms: U+FB1D..U+FB4F
-    code in 0xFB1D..0xFB4F -> T_R
-
-    // Arabic Presentation Forms B: U+FE70..U+FEFF
-    code in 0xFE70..0xFEFF -> T_AL
-
-    // Default: left-to-right
+private fun charType(ch: Int): Int = when {
+    ch <= 0xf7 -> LowTypes[ch]
+    ch in 0x590..0x5f4 -> T_R
+    ch in 0x600..0x6f9 -> ArabicTypes[ch - 0x600]
+    ch in 0x6ee..0x8ac -> T_AL
+    ch in 0x2000..0x200c -> T_NI
+    ch in 0xfb50..0xfdff -> T_AL
     else -> T_L
 }
 
-// Helper: is type a "strong" RTL type?
-private fun isRTLStrong(t: Int): Boolean = t == T_R || t == T_AL || t == T_AN
+private val BidiRE = Regex("[֐-״؀-ۿ܀-ࢬﭐ-﷿]")
 
-// Helper: is type neutral?
-private fun isNeutral(t: Int): Boolean = t == T_WS || t == T_S || t == T_ON || t == T_BN
+/** One computation's working state: the character types, and the bracket stack. */
+private class BidiState(length: Int) {
+    val types = IntArray(length) { T_NI }
+    val bracketStack = IntArray(BRACKETED_MAX_DEPTH)
+}
+
+// Fill in the character types from `rFrom` to `rTo` and apply W normalization rules.
+private fun BidiState.computeCharTypes(
+    line: String,
+    rFrom: Int,
+    rTo: Int,
+    isolates: List<Isolate>,
+    outerType: Int
+) {
+    for (iI in 0..isolates.size) {
+        val from = if (iI > 0) isolates[iI - 1].to else rFrom
+        val to = if (iI < isolates.size) isolates[iI].from else rTo
+        val prevType = if (iI > 0) T_NI else outerType
+
+        // W1: a non-spacing mark takes the previous character's type. W2: a European number
+        // after an Arabic letter is an Arabic number. W3: Arabic letters become R.
+        var prev = prevType
+        var prevStrong = prevType
+        for (i in from until to) {
+            var type = charType(line[i].code)
+            if (type == T_NSM) {
+                type = prev
+            } else if (type == T_EN && prevStrong == T_AL) {
+                type = T_AN
+            }
+            types[i] = if (type == T_AL) T_R else type
+            if (type and T_STRONG != 0) prevStrong = type
+            prev = type
+        }
+
+        // W5: terminators next to European numbers become numbers. W6: other separators and
+        // terminators become neutral. W7: European numbers after L become L.
+        prev = prevType
+        prevStrong = prevType
+        var i = from
+        while (i < to) {
+            val type = types[i]
+            if (type == T_CS) {
+                if (i < to - 1 && prev == types[i + 1] && (prev and T_NUM) != 0) {
+                    types[i] = prev
+                } else {
+                    types[i] = T_NI
+                }
+            } else if (type == T_ET) {
+                var end = i + 1
+                while (end < to && types[end] == T_ET) end++
+                val replace = if ((i > 0 && prev == T_EN) || (end < rTo && types[end] == T_EN)) {
+                    if (prevStrong == T_L) T_L else T_EN
+                } else {
+                    T_NI
+                }
+                for (j in i until end) types[j] = replace
+                i = end - 1
+            } else if (type == T_EN && prevStrong == T_L) {
+                types[i] = T_L
+            }
+            prev = type
+            if (type and T_STRONG != 0) prevStrong = type
+            i++
+        }
+    }
+}
+
+// N0: process bracket pairs throughout a run sequence.
+private fun BidiState.processBracketPairs(
+    line: String,
+    rFrom: Int,
+    rTo: Int,
+    isolates: List<Isolate>,
+    outerType: Int
+) {
+    val oppositeType = if (outerType == T_L) T_R else T_L
+    var sI = 0
+    var context = 0
+    for (iI in 0..isolates.size) {
+        val from = if (iI > 0) isolates[iI - 1].to else rFrom
+        val to = if (iI < isolates.size) isolates[iI].from else rTo
+        // Keeps [startIndex, type, strongSeen] triples for each open bracket on the stack.
+        var i = from
+        scan@ while (i < to) {
+            val ch = line[i].code
+            val br = Brackets[ch]
+            if (br != null) {
+                if (br < 0) { // Closing bracket
+                    var sJ = sI - 3
+                    while (sJ >= 0) {
+                        if (bracketStack[sJ + 1] == -br) {
+                            val flags = bracketStack[sJ + 2]
+                            val type = when {
+                                flags and BRACKETED_EMBED_INSIDE != 0 -> outerType
+                                flags and BRACKETED_OPPOSITE_INSIDE == 0 -> 0
+                                flags and BRACKETED_OPPOSITE_BEFORE != 0 -> oppositeType
+                                else -> outerType
+                            }
+                            if (type != 0) {
+                                types[i] = type
+                                types[bracketStack[sJ]] = type
+                            }
+                            sI = sJ
+                            break
+                        }
+                        sJ -= 3
+                    }
+                } else if (sI == BRACKETED_MAX_DEPTH) {
+                    break@scan
+                } else {
+                    bracketStack[sI++] = i
+                    bracketStack[sI++] = ch
+                    bracketStack[sI++] = context
+                }
+            } else {
+                val type = types[i]
+                if (type == T_R || type == T_L) {
+                    val embed = type == outerType
+                    context = if (embed) 0 else BRACKETED_OPPOSITE_BEFORE
+                    var sJ = sI - 3
+                    while (sJ >= 0) {
+                        val cur = bracketStack[sJ + 2]
+                        if (cur and BRACKETED_EMBED_INSIDE != 0) break
+                        if (embed) {
+                            bracketStack[sJ + 2] = cur or BRACKETED_EMBED_INSIDE
+                        } else {
+                            if (cur and BRACKETED_OPPOSITE_INSIDE != 0) break
+                            bracketStack[sJ + 2] = cur or BRACKETED_OPPOSITE_INSIDE
+                        }
+                        sJ -= 3
+                    }
+                }
+            }
+            i++
+        }
+    }
+}
+
+// N1: a run of neutrals between text of one direction takes that direction (numbers count as
+// R). N2: any other neutrals take the embedding direction.
+private fun BidiState.processNeutrals(
+    rFrom: Int,
+    rTo: Int,
+    isolates: List<Isolate>,
+    outerType: Int
+) {
+    var prev = outerType
+    var iI = 0
+    while (iI <= isolates.size) {
+        val from = if (iI > 0) isolates[iI - 1].to else rFrom
+        var to = if (iI < isolates.size) isolates[iI].from else rTo
+        var i = from
+        while (i < to) {
+            val type = types[i]
+            if (type == T_NI) {
+                var end = i + 1
+                while (true) {
+                    if (end == to) {
+                        if (iI == isolates.size) break
+                        end = isolates[iI++].to
+                        to = if (iI < isolates.size) isolates[iI].from else rTo
+                    } else if (types[end] == T_NI) {
+                        end++
+                    } else {
+                        break
+                    }
+                }
+                val beforeL = prev == T_L
+                val afterL = (if (end < rTo) types[end] else outerType) == T_L
+                val replace = if (beforeL == afterL) (if (beforeL) T_L else T_R) else outerType
+                var j = end
+                var jI = iI
+                var fromJ = if (jI > 0) isolates[jI - 1].to else rFrom
+                while (j > i) {
+                    if (j == fromJ) {
+                        j = isolates[--jI].from
+                        fromJ = if (jI > 0) isolates[jI - 1].to else rFrom
+                    }
+                    types[--j] = replace
+                }
+                i = end
+            } else {
+                prev = type
+                i++
+            }
+        }
+        iI++
+    }
+}
+
+// Find the contiguous ranges of character types in a range and emit spans for them, flipping
+// their order where the level runs against the base direction, and computing the spans of
+// isolates at their place.
+private fun BidiState.emitSpans(
+    line: String,
+    from: Int,
+    to: Int,
+    level: Int,
+    baseLevel: Int,
+    isolates: List<Isolate>,
+    order: MutableList<BidiSpan>
+) {
+    val ourType = if (level % 2 != 0) T_R else T_L
+    if ((level % 2) == (baseLevel % 2)) { // Same direction as the base: don't flip
+        var iCh = from
+        var iI = 0
+        while (iCh < to) {
+            // Scan a section of characters in direction ourType, unless the next character is
+            // of another type, in which case scan a section of those (which, for T_L, may hold
+            // both T_R and T_AN characters).
+            var sameDir = true
+            var isNum = false
+            if (iI == isolates.size || iCh < isolates[iI].from) {
+                val next = types[iCh]
+                if (next != ourType) {
+                    sameDir = false
+                    isNum = next == T_AN
+                }
+            }
+            // Isolates to pass to a recursive call, when one is needed to tell T_AN apart
+            // inside an RTL section of LTR text; null when the span can be emitted directly.
+            val recurse: MutableList<Isolate>? = if (!sameDir &&
+                ourType == T_L
+            ) {
+                mutableListOf()
+            } else {
+                null
+            }
+            val localLevel = if (sameDir) level else level + 1
+            var iScan = iCh
+            run@ while (true) {
+                if (iI < isolates.size && iScan == isolates[iI].from) {
+                    if (isNum) break@run
+                    val iso = isolates[iI]
+                    // Check there is another character in this direction after the isolate(s).
+                    if (!sameDir) {
+                        var upto = iso.to
+                        var jI = iI + 1
+                        while (true) {
+                            if (upto == to) break@run
+                            if (jI < isolates.size && isolates[jI].from == upto) {
+                                upto = isolates[jI++].to
+                            } else if (types[upto] == ourType) {
+                                break@run
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                    iI++
+                    if (recurse != null) {
+                        recurse.add(iso)
+                    } else {
+                        if (iso.from > iCh) order.add(BidiSpan(iCh, iso.from, localLevel))
+                        val dirSwap = (iso.direction == Direction.LTR) != (localLevel % 2 == 0)
+                        computeSectionOrder(
+                            line,
+                            if (dirSwap) level + 1 else level,
+                            baseLevel,
+                            iso.inner,
+                            iso.from,
+                            iso.to,
+                            order
+                        )
+                        iCh = iso.to
+                    }
+                    iScan = iso.to
+                } else if (iScan == to ||
+                    (if (sameDir) types[iScan] != ourType else types[iScan] == ourType)
+                ) {
+                    break
+                } else {
+                    iScan++
+                }
+            }
+            if (recurse != null) {
+                emitSpans(line, iCh, iScan, level + 1, baseLevel, recurse, order)
+            } else if (iCh < iScan) {
+                order.add(BidiSpan(iCh, iScan, localLevel))
+            }
+            iCh = iScan
+        }
+    } else {
+        // The same, iterating from the back of the section to flip the span order.
+        var iCh = to
+        var iI = isolates.size
+        while (iCh > from) {
+            var sameDir = true
+            var isNum = false
+            if (iI == 0 || iCh > isolates[iI - 1].to) {
+                val next = types[iCh - 1]
+                if (next != ourType) {
+                    sameDir = false
+                    isNum = next == T_AN
+                }
+            }
+            val recurse: MutableList<Isolate>? = if (!sameDir &&
+                ourType == T_L
+            ) {
+                mutableListOf()
+            } else {
+                null
+            }
+            val localLevel = if (sameDir) level else level + 1
+            var iScan = iCh
+            run@ while (true) {
+                if (iI > 0 && iScan == isolates[iI - 1].to) {
+                    if (isNum) break@run
+                    val iso = isolates[--iI]
+                    if (!sameDir) {
+                        var upto = iso.from
+                        var jI = iI
+                        while (true) {
+                            if (upto == from) break@run
+                            if (jI > 0 && isolates[jI - 1].to == upto) {
+                                upto = isolates[--jI].from
+                            } else if (types[upto - 1] == ourType) {
+                                break@run
+                            } else {
+                                break
+                            }
+                        }
+                    }
+                    if (recurse != null) {
+                        recurse.add(iso)
+                    } else {
+                        if (iso.to < iCh) order.add(BidiSpan(iso.to, iCh, localLevel))
+                        val dirSwap = (iso.direction == Direction.LTR) != (localLevel % 2 == 0)
+                        computeSectionOrder(
+                            line,
+                            if (dirSwap) level + 1 else level,
+                            baseLevel,
+                            iso.inner,
+                            iso.from,
+                            iso.to,
+                            order
+                        )
+                        iCh = iso.from
+                    }
+                    iScan = iso.from
+                } else if (iScan == from ||
+                    (if (sameDir) types[iScan - 1] != ourType else types[iScan - 1] == ourType)
+                ) {
+                    break
+                } else {
+                    iScan--
+                }
+            }
+            if (recurse != null) {
+                emitSpans(line, iScan, iCh, level + 1, baseLevel, recurse, order)
+            } else if (iScan < iCh) {
+                order.add(BidiSpan(iScan, iCh, localLevel))
+            }
+            iCh = iScan
+        }
+    }
+}
+
+private fun BidiState.computeSectionOrder(
+    line: String,
+    level: Int,
+    baseLevel: Int,
+    isolates: List<Isolate>,
+    from: Int,
+    to: Int,
+    order: MutableList<BidiSpan>
+) {
+    val outerType = if (level % 2 != 0) T_R else T_L
+    computeCharTypes(line, from, to, isolates, outerType)
+    processBracketPairs(line, from, to, isolates, outerType)
+    processNeutrals(from, to, isolates, outerType)
+    emitSpans(line, from, to, level, baseLevel, isolates, order)
+}
 
 /**
- * Compute the bidi ordering for a single line of text.
- *
- * Returns a list of [BidiSpan] objects. For pure LTR text this is a single
- * span at level 0; for text containing RTL characters the spans reflect the
- * resolved embedding levels.
+ * The bidi spans of [line] laid out in [direction], in **visual** order (left to right), as
+ * upstream's `computeOrder` returns them.
  */
 internal fun computeOrder(
     line: String,
     direction: Direction,
     isolates: List<Isolate> = emptyList()
 ): List<BidiSpan> {
-    val len = line.length
-    if (len == 0) return listOf(BidiSpan(0, 0, direction.ordinal))
-
-    // P2-P3: Paragraph embedding level
-    val paraLevel = if (direction == Direction.RTL) 1 else 0
-
-    // Step 1: Classify each character
-    val types = IntArray(len) { charType(line[it].code) }
-
-    // Step 2: Handle AL → R (W3)
-    for (i in 0 until len) {
-        if (types[i] == T_AL) types[i] = T_R
+    if (line.isEmpty()) return listOf(BidiSpan(0, 0, if (direction == Direction.RTL) 1 else 0))
+    if (direction == Direction.LTR && isolates.isEmpty() && !BidiRE.containsMatchIn(line)) {
+        return listOf(BidiSpan(0, line.length, 0))
     }
-
-    // W2: EN after AL-context becomes AN
-    var lastStrong = paraLevel
-    for (i in 0 until len) {
-        when (types[i]) {
-            T_R -> lastStrong = T_R
-            T_L -> lastStrong = T_L
-            T_EN -> if (lastStrong == T_R) types[i] = T_AN
-        }
-    }
-
-    // W4: Single ES/CS between matching number types
-    for (i in 1 until len - 1) {
-        if (types[i] == T_CS || types[i] == T_ET) {
-            val prevType = types[i - 1]
-            val nextType = types[i + 1]
-            if (types[i] == T_CS) {
-                if (prevType == T_EN && nextType == T_EN) {
-                    types[i] = T_EN
-                } else if (prevType == T_AN && nextType == T_AN) {
-                    types[i] = T_AN
-                }
-            } else { // T_ET
-                if (prevType == T_EN && nextType == T_EN) types[i] = T_EN
-            }
-        }
-    }
-
-    // W5-W6: ET sequences adjacent to EN → EN; remaining ET/CS → ON
-    var i = 0
-    while (i < len) {
-        if (types[i] == T_ET) {
-            val start = i
-            while (i < len && types[i] == T_ET) i++
-            // Check if adjacent to EN
-            val prevEN = start > 0 && types[start - 1] == T_EN
-            val nextEN = i < len && types[i] == T_EN
-            val newType = if (prevEN || nextEN) T_EN else T_ON
-            for (j in start until i) types[j] = newType
-        } else {
-            i++
-        }
-    }
-    // Remaining CS → ON
-    for (j in 0 until len) {
-        if (types[j] == T_CS) types[j] = T_ON
-    }
-
-    // W7: EN in L context → L
-    lastStrong = paraLevel
-    for (j in 0 until len) {
-        when (types[j]) {
-            T_L -> lastStrong = T_L
-            T_R -> lastStrong = T_R
-            T_EN -> if (lastStrong == T_L) types[j] = T_L
-        }
-    }
-
-    // N1-N2: Resolve neutrals
-    var pos = 0
-    while (pos < len) {
-        if (isNeutral(types[pos])) {
-            val start = pos
-            while (pos < len && isNeutral(types[pos])) pos++
-            // Find bordering strong types
-            val prevStrong = findPrevStrong(types, start, paraLevel)
-            val nextStrong = findNextStrong(types, pos, paraLevel)
-            val resolvedType = when {
-                prevStrong == T_L && nextStrong == T_L -> T_L
-                prevStrong != T_L && nextStrong != T_L -> T_R
-                else -> if (paraLevel == 1) T_R else T_L
-            }
-            for (k in start until pos) types[k] = resolvedType
-        } else {
-            pos++
-        }
-    }
-
-    // I1-I2: Assign levels
-    val levels = IntArray(len) { paraLevel }
-    for (j in 0 until len) {
-        if (paraLevel == 0) {
-            when (types[j]) {
-                T_R -> levels[j] = 1
-                T_AN, T_EN -> levels[j] = 2
-            }
-        } else {
-            when (types[j]) {
-                T_L, T_EN, T_AN -> levels[j] = 2
-            }
-        }
-    }
-
-    // Build BidiSpan list from contiguous same-level runs
-    val spans = mutableListOf<BidiSpan>()
-    var spanStart = 0
-    var spanLevel = levels[0]
-    for (k in 1..len) {
-        val curLevel = if (k < len) levels[k] else -1
-        if (curLevel != spanLevel) {
-            spans.add(BidiSpan(spanStart, k, spanLevel))
-            spanStart = k
-            if (k < len) spanLevel = levels[k]
-        }
-    }
-
-    return spans
+    val order = mutableListOf<BidiSpan>()
+    val level = if (direction == Direction.LTR) 0 else 1
+    BidiState(line.length).computeSectionOrder(line, level, level, isolates, 0, line.length, order)
+    return order
 }
 
-private fun findPrevStrong(types: IntArray, from: Int, paraLevel: Int): Int {
-    for (i in from - 1 downTo 0) {
-        val t = types[i]
-        if (t == T_L || t == T_R) return t
-    }
-    return if (paraLevel == 1) T_R else T_L
-}
-
-private fun findNextStrong(types: IntArray, from: Int, paraLevel: Int): Int {
-    for (i in from until types.size) {
-        val t = types[i]
-        if (t == T_L || t == T_R) return t
-    }
-    return if (paraLevel == 1) T_R else T_L
-}
-
-/**
- * Detect the dominant direction in the given range of text.
- * Looks for the first strong bidi character (L or R/AL).
- */
+/** The direction of the first strong character in [text] between [from] and [to], or LTR. */
 internal fun autoDirection(text: String, from: Int, to: Int): Direction {
-    val end = min(to, text.length)
-    for (i in from until end) {
+    for (i in from until to) {
         val type = charType(text[i].code)
-        if (type == T_R || type == T_AL) return Direction.RTL
         if (type == T_L) return Direction.LTR
+        if (type == T_R || type == T_AL) return Direction.RTL
     }
     return Direction.LTR
 }

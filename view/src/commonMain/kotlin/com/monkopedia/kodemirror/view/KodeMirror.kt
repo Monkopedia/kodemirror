@@ -90,15 +90,18 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
@@ -200,8 +203,24 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
 
     // Derive rendering data from current state
     val theme = state.facet(editorTheme)
+    // Upstream's base direction is the content element's CSS `direction`; here it is the
+    // composition's layout direction, which lines are also laid out in (#605). With
+    // perLineTextDirection each line is laid out in the direction of its own text instead, as
+    // textDirectionAt reports it.
+    val layoutDirection = LocalLayoutDirection.current
+    SideEffect {
+        impl.layoutDirection =
+            if (layoutDirection == LayoutDirection.Rtl) Direction.RTL else Direction.LTR
+    }
+    val perLineDirection = state.facet(perLineTextDirection)
     val contentStyle = state.facet(editorContentStyle).let { style ->
-        if (style.color == Color.Unspecified) style.copy(color = theme.foreground) else style
+        val colored =
+            if (style.color == Color.Unspecified) style.copy(color = theme.foreground) else style
+        if (perLineDirection && colored.textDirection == TextDirection.Unspecified) {
+            colored.copy(textDirection = TextDirection.Content)
+        } else {
+            colored
+        }
     }
     val allPanels = buildList {
         state.facet(showPanel)?.let { add(it) }

@@ -135,4 +135,78 @@ class BidiTest {
         // All chars are L in RTL paragraph → level 2
         assertTrue(spans.all { it.level >= 1 }, "Expected elevated levels in RTL paragraph: $spans")
     }
+
+    // Spans, in visual order, from upstream `computeOrder` (`@codemirror/view` 6.39.16) for
+    // lines main got wrong, one per kind of difference (#605). The full differential (5118
+    // rows, both directions, with isolates) matches upstream exactly.
+    private fun spans(line: String, direction: Direction, isolates: List<Isolate> = emptyList()) =
+        computeOrder(line, direction, isolates).joinToString(" ") {
+            "${it.from}-${it.to}:${it.level}"
+        }
+
+    /** Neutrals between an R run and a following number stay R; spans come in visual order. */
+    @Test
+    fun upstreamNeutralsBeforeANumberAndVisualOrder() = assertEquals(
+        "0-13:0 21-23:2 13-21:1 23-27:0",
+        spans("camelCase;fooשלום}  \t42::->", Direction.LTR)
+    )
+
+    @Test
+    fun upstreamRtlRunWithTrailingNumber() =
+        assertEquals("4-6:2 0-4:1 6-10:0", spans("שלום42\t(  ", Direction.LTR))
+
+    @Test
+    fun upstreamMixedScripts() = assertEquals(
+        "0-12:0 12-21:1 21-23:0",
+        spans("HTTPServer中文שלום.שלום::", Direction.LTR)
+    )
+
+    /** A run of R text and Arabic numbers is laid out right to left as a whole. */
+    @Test
+    fun upstreamArabicNumbersInsideAnRtlRun() = assertEquals(
+        "0-2:0 10-11:1 9-10:2 8-9:1 7-8:2 5-7:1 2-5:2",
+        spans("42٤٥٣%<٣ְ٣ب", Direction.LTR)
+    )
+
+    @Test
+    fun upstreamArabicNumberThenText() = assertEquals("2-4:1 0-2:2", spans("٤٥'ب", Direction.LTR))
+
+    /** Non-spacing marks take the type of the character before them. */
+    @Test
+    fun upstreamNonSpacingMarks() {
+        assertEquals("0-3:0", spans("ً #", Direction.LTR))
+        assertEquals("0-1:1 1-8:2", spans("<foofooً", Direction.RTL))
+    }
+
+    /** Explicit marks and punctuation spaces are neutral, as upstream's tables have them. */
+    @Test
+    fun upstreamMarksAndSpaces() {
+        assertEquals("0-4:0", spans("‏__é", Direction.LTR))
+        assertEquals("0-2:1", spans(" \"", Direction.RTL))
+        assertEquals("0-10:1", spans("  ب   שלום", Direction.RTL))
+    }
+
+    /** Bracket pairs take the direction of what they enclose (N0). */
+    @Test
+    fun upstreamBracketPairs() = assertEquals("0-1:1 1-6:0", spans("ب?<ً:%", Direction.LTR))
+
+    @Test
+    fun upstreamIsolates() {
+        assertEquals(
+            "0-2:0 5-6:1 3-5:2 2-3:1 6-9:0 9-13:1",
+            spans(
+                "ab(cd)ef שלום",
+                Direction.LTR,
+                listOf(Isolate(2, 6, Direction.RTL, listOf(Isolate(3, 5, Direction.LTR))))
+            )
+        )
+        assertEquals(
+            "0-1:2 1-2:1 2-4:2 4-10:1 10-12:2 12-13:1 13-14:2",
+            spans(
+                "x 12 שלום 34 y",
+                Direction.RTL,
+                listOf(Isolate(2, 4, Direction.LTR), Isolate(10, 12, Direction.LTR))
+            )
+        )
+    }
 }
