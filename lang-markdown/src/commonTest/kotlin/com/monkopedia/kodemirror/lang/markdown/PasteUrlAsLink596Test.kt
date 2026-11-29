@@ -18,16 +18,19 @@
  */
 package com.monkopedia.kodemirror.lang.markdown
 
+import com.monkopedia.kodemirror.lang.javascript.javascript
 import com.monkopedia.kodemirror.language.ensureSyntaxTree
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.state.asInsert
+import com.monkopedia.kodemirror.state.extensionListOf
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.pasteHandlers
 import kotlin.test.Test
@@ -41,7 +44,22 @@ import kotlin.test.assertEquals
  */
 class PasteUrlAsLink596Test {
 
-    private fun paste(enabled: Boolean, doc: String, anchor: Int, head: Int, text: String): String {
+    private fun paste(enabled: Boolean, doc: String, anchor: Int, head: Int, text: String): String =
+        pasteWith(
+            markdown(MarkdownSupportConfig(pasteURLAsLink = enabled)).extension,
+            doc,
+            anchor,
+            head,
+            text
+        )
+
+    private fun pasteWith(
+        extension: Extension,
+        doc: String,
+        anchor: Int,
+        head: Int,
+        text: String
+    ): String {
         val session = EditorSession(
             EditorState.create(
                 EditorStateConfig(
@@ -51,7 +69,7 @@ class PasteUrlAsLink596Test {
                             listOf(EditorSelection.range(DocPos(anchor), DocPos(head)))
                         )
                     ),
-                    extensions = markdown(MarkdownSupportConfig(pasteURLAsLink = enabled)).extension
+                    extensions = extension
                 )
             )
         )
@@ -66,7 +84,11 @@ class PasteUrlAsLink596Test {
             )
         }
         val main = session.state.selection.main
-        return "\"" + session.state.doc.toString().replace("\n", "\\n") +
+        return "\"" +
+            session.state.doc.toString().replace(
+                "\\",
+                "\\\\"
+            ).replace("\"", "\\\"").replace("\n", "\\n") +
             "\"@${main.anchor.value}-${main.head.value}"
     }
 
@@ -232,6 +254,38 @@ class PasteUrlAsLink596Test {
             if (got == expected) null else "$enabled $doc $a-$h $text: expected $expected, got $got"
         }
         assertEquals("", failures.joinToString("\n"), "${failures.size}/${cases.size} differ")
+    }
+
+    @Test
+    fun standaloneExtensionOnlyActsInMarkdown() {
+        // Upstream guards with markdownLanguage.isActiveAt, so outside Markdown (another language,
+        // or none) the paste is left to the default (review of #648).
+        val cases = listOf(
+            listOf(
+                "js",
+                "x = \"hello\"",
+                "5",
+                "10",
+                "https://x",
+                "\"x = \\\"https://x\\\"\"@14-14"
+            ),
+            listOf("js", "hello", "0", "5", "https://x", "\"https://x\"@9-9"),
+            listOf("plain", "hello world", "0", "5", "https://x", "\"https://x world\"@9-9"),
+            listOf("md", "hello world", "0", "5", "https://x", "\"[hello](https://x) world\"@1-6")
+        )
+        val failures = cases.mapNotNull { (kind, doc, a, h, text, expected) ->
+            val extension = when (kind) {
+                "js" -> extensionListOf(javascript().extension, pasteURLAsLink)
+                "plain" -> pasteURLAsLink
+                else -> extensionListOf(
+                    markdown(MarkdownSupportConfig(pasteURLAsLink = false)).extension,
+                    pasteURLAsLink
+                )
+            }
+            val got = pasteWith(extension, doc, a.toInt(), h.toInt(), text)
+            if (got == expected) null else "$kind $doc $a-$h: expected $expected, got $got"
+        }
+        assertEquals("", failures.joinToString("\n"))
     }
 
     private operator fun <T> List<T>.component6(): T = this[5]
