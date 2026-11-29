@@ -210,6 +210,7 @@ public final class com/monkopedia/kodemirror/language/LanguageDescription {
 public final class com/monkopedia/kodemirror/language/LanguageDescription$Companion {
 	public final fun matchFilename (Ljava/util/List;Ljava/lang/String;)Lcom/monkopedia/kodemirror/language/LanguageDescription;
 	public final fun matchLanguageName (Ljava/util/List;Ljava/lang/String;)Lcom/monkopedia/kodemirror/language/LanguageDescription;
+	public final fun matchLanguageName (Ljava/util/List;Ljava/lang/String;Z)Lcom/monkopedia/kodemirror/language/LanguageDescription;
 }
 
 public final class com/monkopedia/kodemirror/language/LanguageKt {

@@ -20,12 +20,15 @@ package com.monkopedia.kodemirror.view
 
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
+import com.monkopedia.kodemirror.state.asInsert
+import com.monkopedia.kodemirror.state.extensionListOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -172,6 +175,47 @@ class ClipboardCommandsTest {
         assertTrue(clipboardPaste(s))
 
         assertEquals("FROM_BUFFERHello world", s.state.doc.toString())
+    }
+
+    @Test
+    fun paste_consultsPasteHandlersFirst() {
+        // #596: a handler that returns true takes the paste; one that returns false lets it
+        // through, like upstream's `domEventHandlers({paste})`.
+        val seen = mutableListOf<String>()
+        val state = EditorState.create(
+            EditorStateConfig(
+                doc = "Hello world".asDoc(),
+                extensions = extensionListOf(
+                    pasteHandlers.of { _, text ->
+                        seen += "first:$text"
+                        false
+                    },
+                    pasteHandlers.of { view, text ->
+                        seen += "second:$text"
+                        view.dispatch(
+                            TransactionSpec(
+                                changes = ChangeSpec.Single(
+                                    DocPos(0),
+                                    insert = "<$text>".asInsert()
+                                )
+                            )
+                        )
+                        text == "TAKE"
+                    }
+                )
+            )
+        )
+        val s = EditorSession(state) as EditorSessionImpl
+        s.clipboardManager = FakeClipboardManager()
+        s.internalClipboard = "TAKE"
+        s.cursor(0)
+        assertTrue(clipboardPaste(s))
+        assertEquals("<TAKE>Hello world", s.state.doc.toString())
+        s.internalClipboard = "LEAVE"
+        s.cursor(0)
+        assertTrue(clipboardPaste(s))
+        assertEquals("LEAVE<LEAVE><TAKE>Hello world", s.state.doc.toString())
+        assertEquals(listOf("first:TAKE", "second:TAKE", "first:LEAVE", "second:LEAVE"), seen)
     }
 
     @Test

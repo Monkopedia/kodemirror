@@ -38,6 +38,7 @@ import com.monkopedia.kodemirror.lezer.markdown.Superscript
 import com.monkopedia.kodemirror.lezer.markdown.markdownExtensionOf
 import com.monkopedia.kodemirror.lezer.markdown.markdownParser as baseParser
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Extension
 
 private val data = defineLanguageFacet()
@@ -109,6 +110,18 @@ val headerIndent: Extension = foldService.of { state, start, end ->
         node = node.parent
     }
     null
+}
+
+/**
+ * Upstream's `markdownLanguage.isActiveAt(state, pos, side)`: whether the innermost language at
+ * [pos] is a Markdown language from this module. The innermost tree layer's top node must be a
+ * Markdown `Document`, which every language from this module marks with the shared [data] facet.
+ * False inside nested code or HTML, for other languages, and for a state with no language.
+ */
+internal fun markdownActiveAt(state: EditorState, pos: Int, side: Int): Boolean {
+    var node: SyntaxNode? = syntaxTree(state).resolveInner(pos, side)
+    while (node != null && !node.type.isTop) node = node.parent
+    return node != null && node.type.prop(languageDataProp) === data
 }
 
 fun mkLang(parser: MarkdownParser): Language = Language(parser, "markdown")

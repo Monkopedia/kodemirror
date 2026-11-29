@@ -185,6 +185,7 @@ final class com.monkopedia.kodemirror.language/LanguageDescription { // com.monk
     final object Companion { // com.monkopedia.kodemirror.language/LanguageDescription.Companion|null[0]
         final fun matchFilename(kotlin.collections/List<com.monkopedia.kodemirror.language/LanguageDescription>, kotlin/String): com.monkopedia.kodemirror.language/LanguageDescription? // com.monkopedia.kodemirror.language/LanguageDescription.Companion.matchFilename|matchFilename(kotlin.collections.List<com.monkopedia.kodemirror.language.LanguageDescription>;kotlin.String){}[0]
         final fun matchLanguageName(kotlin.collections/List<com.monkopedia.kodemirror.language/LanguageDescription>, kotlin/String): com.monkopedia.kodemirror.language/LanguageDescription? // com.monkopedia.kodemirror.language/LanguageDescription.Companion.matchLanguageName|matchLanguageName(kotlin.collections.List<com.monkopedia.kodemirror.language.LanguageDescription>;kotlin.String){}[0]
+        final fun matchLanguageName(kotlin.collections/List<com.monkopedia.kodemirror.language/LanguageDescription>, kotlin/String, kotlin/Boolean): com.monkopedia.kodemirror.language/LanguageDescription? // com.monkopedia.kodemirror.language/LanguageDescription.Companion.matchLanguageName|matchLanguageName(kotlin.collections.List<com.monkopedia.kodemirror.language.LanguageDescription>;kotlin.String;kotlin.Boolean){}[0]
     }
 }
 
