@@ -219,6 +219,8 @@ private fun normalizeKeyName(name: String): String {
     for (part in parts) {
         when (part) {
             "Alt", "Ctrl", "Meta", "Shift" -> modifiers.add(part)
+            // Upstream's `normalizeKeyName` reads `Cmd` as `Meta`; `standardKeymap` uses it.
+            "Cmd" -> modifiers.add("Meta")
             else -> keyParts.add(part)
         }
     }
