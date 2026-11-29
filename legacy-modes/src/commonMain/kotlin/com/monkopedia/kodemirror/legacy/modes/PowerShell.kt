@@ -34,15 +34,6 @@ private val psKeywords = Regex(
 
 private val psPunctuation = Regex("[\\[\\]{},;`\\\\.]|@[({]")
 
-private val psWordOperators = Regex(
-    "-(?:f|b?not|[ic]?split|join|is(?:not)?|as|[ic]?(?:eq|ne|[gl][te])|" +
-        "[ic]?(?:not)?(?:like|match|contains)|[ic]?replace|b?(?:and|or|xor))" +
-        psNotCharOrDash,
-    RegexOption.IGNORE_CASE
-)
-
-private val psSymbolOperators =
-    Regex("[+\\-*\\/%]=|\\+\\+|--|\\.\\.  |[+\\-*&^%:=!|/]|<(?!#)|(?!#)>")
 private val psOperators = Regex(
     "^(?:-(?:f|b?not|[ic]?split|join|is(?:not)?|as|[ic]?(?:eq|ne|[gl][te])|" +
         "[ic]?(?:not)?(?:like|match|contains)|[ic]?replace|b?(?:and|or|xor))" +

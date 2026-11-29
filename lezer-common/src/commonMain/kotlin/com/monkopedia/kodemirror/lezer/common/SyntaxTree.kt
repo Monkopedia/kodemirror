@@ -496,13 +496,6 @@ internal fun childLength(child: Any): Int = when (child) {
     else -> error("Unknown child type: $child")
 }
 
-/** Get the type of a child (Tree or TreeBuffer). */
-internal fun childType(child: Any): NodeType = when (child) {
-    is Tree -> child.type
-    is TreeBuffer -> child.type
-    else -> error("Unknown child type: $child")
-}
-
 /** Check if a child is anonymous. */
 internal val NodeType.isAnonymous: Boolean
     get() = this == NodeType.none || this.name.isEmpty()

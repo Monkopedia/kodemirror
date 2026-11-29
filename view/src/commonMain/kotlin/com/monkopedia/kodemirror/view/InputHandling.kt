@@ -388,32 +388,6 @@ private fun keyEventToNameWithoutShift(event: KeyEvent): String {
 }
 
 /**
- * Handle character input from a key event.
- *
- * If the key event represents a printable character that wasn't consumed by
- * key bindings, insert it into the document at the current cursor position.
- *
- * @return true if a character was inserted (the event should be consumed).
- */
-internal fun handleCharacterInput(view: EditorSession, event: KeyEvent): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    // Don't insert for modified keys (Ctrl+A, Alt+X, etc.)
-    if (event.isCtrlPressed || event.isMetaPressed || event.isAltPressed) return false
-    val char = keyEventCharacter(event) ?: return false
-    val sel = view.state.selection.main
-    view.dispatch(
-        TransactionSpec(
-            changes = ChangeSpec.Single(
-                from = sel.from,
-                to = sel.to,
-                insert = char.toString().asInsert()
-            )
-        )
-    )
-    return true
-}
-
-/**
  * Handle a raw key event from the platform's document-level listener.
  *
  * This is called when Skiko doesn't generate a Compose KeyEvent for a key
@@ -673,21 +647,6 @@ private fun domKeyName(key: Key): String? = when (key) {
     Key.MetaLeft, Key.MetaRight -> "Meta"
     Key.CapsLock -> "CapsLock"
     else -> if (isSpecialKey(key)) keyName(key) else null
-}
-
-/**
- * Handle a tap/click at the given document-space [offset].
- *
- * Moves the cursor to the tapped position by dispatching a transaction that
- * sets the selection.
- */
-internal fun handleTap(view: EditorSession, offset: Offset) {
-    val pos = view.posAtCoords(offset.x, offset.y) ?: return
-    view.dispatch(
-        TransactionSpec(
-            selection = SelectionSpec.CursorSpec(DocPos(pos))
-        )
-    )
 }
 
 /**
