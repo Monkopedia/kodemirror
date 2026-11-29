@@ -42,6 +42,9 @@ class BasicSetupKeymapTest {
             backgroundScope
         )
         session.pressKey("Backspace")
-        assertEquals("\"\" 0", "\"${session.state.doc}\" ${session.state.selection.main.head.value}")
+        assertEquals(
+            "\"\" 0",
+            "\"${session.state.doc}\" ${session.state.selection.main.head.value}"
+        )
     }
 }
