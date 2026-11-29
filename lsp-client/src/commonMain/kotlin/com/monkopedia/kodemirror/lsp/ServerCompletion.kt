@@ -39,11 +39,13 @@ import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.logException
+import com.monkopedia.lsp.CompletionContext as LspCompletionContext
 import com.monkopedia.lsp.CompletionItem
 import com.monkopedia.lsp.CompletionItemKind
 import com.monkopedia.lsp.CompletionItemTextEdit
 import com.monkopedia.lsp.CompletionList
 import com.monkopedia.lsp.CompletionParams
+import com.monkopedia.lsp.CompletionTriggerKind
 import com.monkopedia.lsp.InsertReplaceEdit
 import com.monkopedia.lsp.InsertTextFormat
 import com.monkopedia.lsp.MarkupContent
@@ -210,13 +212,16 @@ internal fun CompletionItem.insertionText(): String =
  *
  * Mirrors upstream `@codemirror/lsp-client`'s per-item mapping in
  * `serverCompletionSource`:
- * - `label` is the insertion text (`textEdit.newText`/`textEditText`/
- *   `insertText`/`label`), except for snippets where the display label is the
- *   item's own [label][CompletionItem.label].
+ * - `label`, which `:autocomplete` filters on, is the item's
+ *   [filterText][CompletionItem.filterText] or else its
+ *   [label][CompletionItem.label], and `displayLabel` is its label. When the
+ *   label isn't the insertion text (`textEdit.newText`/`textEditText`/
+ *   `insertText`/`label`), the insertion text is the [apply][Completion.apply].
  * - `type` is derived from [kind][CompletionItem.kind] via [kindToType].
  * - `detail`/`sortText` are carried through.
  * - `documentation` (string or markdown) becomes the [info][Completion.info].
- * - When [insertTextFormat][CompletionItem.insertTextFormat] is
+ * - When [insertTextFormat][CompletionItem.insertTextFormat], or else
+ *   [defaultInsertTextFormat] (the list's `itemDefaults`), is
  *   [Snippet][InsertTextFormat.SNIPPET], an [applyFn][Completion.applyFn] is
  *   installed that expands the LSP snippet template (see [lspSnippetToTemplate]).
  * - [additionalTextEdits][CompletionItem.additionalTextEdits] are applied in
@@ -249,6 +254,8 @@ internal fun CompletionItem.insertionText(): String =
  * @param uri The document URI, used to map the apply through the edits made
  *   while a resolve is in flight. When null, such a resolve is dropped if the
  *   document changed.
+ * @param defaultInsertTextFormat The result's `itemDefaults.insertTextFormat`,
+ *   used when the item has none.
  * @param queryMapping A [WorkspaceMapping] captured when the completion was
  *   requested. Eager `additionalTextEdits` are read against [doc] and mapped
  *   through it on accept, as upstream's `resultMapper` does (see [mapThrough]).
@@ -260,10 +267,13 @@ internal fun mapCompletionItem(
     client: LSPClient? = null,
     resolveProvider: Boolean = false,
     uri: String? = null,
-    queryMapping: WorkspaceMapping? = null
+    queryMapping: WorkspaceMapping? = null,
+    defaultInsertTextFormat: InsertTextFormat? = null
 ): Completion {
     val text = item.insertionText()
-    val isSnippet = item.insertTextFormat == InsertTextFormat.SNIPPET
+    val label = item.filterText?.ifEmpty { null } ?: item.label
+    val isSnippet =
+        (item.insertTextFormat ?: defaultInsertTextFormat) == InsertTextFormat.SNIPPET
     val extraEdits = item.additionalTextEdits.orEmpty()
     val resolvable = client != null && resolveProvider && item.needsResolve()
 
@@ -292,7 +302,7 @@ internal fun mapCompletionItem(
             else -> { ctx -> applyEditsThenSnippet(ctx, eagerEdits(ctx), template) }
         }
         return Completion(
-            label = item.label,
+            label = label,
             displayLabel = item.label,
             detail = item.detail,
             info = info,
@@ -302,8 +312,7 @@ internal fun mapCompletionItem(
         )
     }
 
-    // Plain-text completion. The label *is* the inserted text (upstream sets
-    // both label and the implicit apply text to `text`).
+    // Plain-text completion.
     val applyFn: ((CompletionApplyContext) -> Unit)? = when {
         resolvable -> { ctx ->
             resolveThenApply(ctx, client, uri, item) { at, resolved, edits ->
@@ -317,14 +326,14 @@ internal fun mapCompletionItem(
         else -> { ctx -> insertWithAdditionalTextEdits(ctx, text, eagerEdits(ctx)) }
     }
     return Completion(
-        // label is the insertion/filter text; displayLabel is what the popup
-        // SHOWS — the human-readable item.label (e.g. "transform"), which can
-        // differ from the inserted text and must not be left to default to it (#109).
-        label = text,
+        // displayLabel is what the popup shows, the human-readable item.label,
+        // which can differ from the filter and inserted text (#109).
+        label = label,
         displayLabel = item.label,
         detail = item.detail,
         info = info,
         type = type,
+        apply = text.takeIf { applyFn == null && it != label },
         applyFn = applyFn,
         sortText = item.sortText
     )
@@ -593,9 +602,9 @@ internal fun parseCompletionResult(result: TextDocumentCompletionResult?): Compl
  *
  * Ports upstream `@codemirror/lsp-client`'s `serverCompletionSource`:
  * - If the server has no `completionProvider` capability, returns null.
- * - For implicit (non-explicit) triggers, only fires when the character before
- *   the cursor is an identifier char (`[A-Za-z_]`) or one of the server's
- *   advertised `triggerCharacters`.
+ * - Asks only when [completionContext] gives a context to send: for an explicit
+ *   query, or an implicit one after an identifier character (`[A-Za-z_]`) or one
+ *   of the server's `triggerCharacters`. The context goes with the request.
  * - Flushes pending document changes ([LSPClient.sync]) before requesting.
  * - Requests `textDocument/completion` at the cursor, maps the result via
  *   [mapCompletionItem], and resolves the apply range via
@@ -625,13 +634,7 @@ fun serverCompletionSource(
         if (client.serverCapabilities?.completionProvider == null) return@source null
 
         val doc = context.state.doc
-        if (!context.explicit) {
-            val pos = context.pos.value
-            val triggerChar = if (pos > 0) doc.sliceString(DocPos(pos - 1), DocPos(pos)) else ""
-            val triggers = client.serverCapabilities?.completionProvider?.triggerCharacters
-            val isIdentChar = triggerChar.length == 1 && isWordChar(triggerChar[0])
-            if (!isIdentChar && (triggers == null || triggerChar !in triggers)) return@source null
-        }
+        val completionContext = completionContext(context, client) ?: return@source null
 
         // Track the edits made from here on. Upstream's source starts its mapping
         // synchronously; this one runs after a launch, so an edit made since the
@@ -651,7 +654,8 @@ fun serverCompletionSource(
 
         val params = CompletionParams(
             textDocument = TextDocumentIdentifier(uri = uri),
-            position = toPosition(context.pos.value, doc)
+            position = toPosition(context.pos.value, doc),
+            context = completionContext
         )
         val result = try {
             parseCompletionResult(
@@ -673,8 +677,9 @@ fun serverCompletionSource(
         // `completionItem/resolve`; honour resolve on apply when the server advertises
         // it (#112).
         val resolveProvider = client.serverCapabilities?.completionProvider?.resolveProvider == true
+        val defaultFormat = result.itemDefaults?.insertTextFormat
         val options = items.map {
-            mapCompletionItem(it, doc, client, resolveProvider, uri, mapping)
+            mapCompletionItem(it, doc, client, resolveProvider, uri, mapping, defaultFormat)
         }
         val needed = items.any { !it.additionalTextEdits.isNullOrEmpty() }
         queryMappings.returned(mapping, options, needed)
@@ -692,6 +697,38 @@ fun serverCompletionSource(
             options = options,
             validFor = validFor
         )
+    }
+}
+
+/**
+ * The `CompletionContext` to send for [context], or null when an implicit query
+ * shouldn't ask the server at all. Ports upstream's `shouldTriggerCompletion` and
+ * the context it sends: an explicit query, or one after an identifier character
+ * (`[A-Za-z_]`), is `Invoked`; one after one of the server's trigger characters,
+ * checked first, is `TriggerCharacter` with that character.
+ */
+internal fun completionContext(
+    context: CompletionContext,
+    client: LSPClient
+): LspCompletionContext? {
+    val pos = context.pos.value
+    val char = if (pos > 0) context.state.doc.sliceString(DocPos(pos - 1), DocPos(pos)) else ""
+    if (context.explicit) return LspCompletionContext(triggerKind = CompletionTriggerKind.INVOKED)
+    val triggers = client.serverCapabilities?.completionProvider?.triggerCharacters
+    if (triggers != null && char in triggers) {
+        return LspCompletionContext(
+            triggerKind = CompletionTriggerKind.TRIGGER_CHARACTER,
+            triggerCharacter = char
+        )
+    }
+    val identifier =
+        char.length == 1 && (char[0] == '_' || char[0] in 'a'..'z' || char[0] in 'A'..'Z')
+    return if (identifier) {
+        LspCompletionContext(
+            triggerKind = CompletionTriggerKind.INVOKED
+        )
+    } else {
+        null
     }
 }
 

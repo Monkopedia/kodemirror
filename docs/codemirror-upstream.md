@@ -39,32 +39,28 @@ diff the upstream source between the "Ported Version" and the latest release to 
 | `:lint` | `@codemirror/lint` | 6.9.5 |
 | `:collab` | `@codemirror/collab` | 6.1.1 |
 | `:merge` | `@codemirror/merge` | 6.12.0 |
-| `:lsp-client` | `@codemirror/lsp-client` | 6.2.4 (see below) |
+| `:lsp-client` | `@codemirror/lsp-client` | 6.3.1 (see below) |
 
-`:lsp-client` was scaffolded on 2026-05-22 (#35/#46), when the latest release was 6.2.4
-(2026-05-15). No version was recorded at the time; 6.2.4 is inferred from that date. The current
-release is 6.3.1 (2026-11-16). Its `src/` differs from 6.2.4 only in the changes listed below.
-Fixes since #435 have been checked against 6.3.1.
+`:lsp-client` was scaffolded on 2026-05-22 (#35/#46). The latest release that day was 6.2.4
+(2026-05-15). No version was recorded at the time, so the 6.2.4 baseline is inferred from that
+date, and for completion the port followed 6.2.3 until #534. It has since been brought up to 6.3.1
+(2026-11-16), as follows:
 
-- 6.2.4's own completion changes are **not ported** (#534). These are the label from `filterText`
-  with `displayLabel`, the `itemDefaults.insertTextFormat` fallback, and the `CompletionContext`
-  with `triggerKind` in the request. For completion the port behaves like 6.2.3. 6.2.4 also stopped
-  sending `validFor` for `isIncomplete` lists. The port keeps sending it on purpose, a documented
-  deviation (#114).
+- 6.2.4 completion: the label from `filterText` with `displayLabel`, the
+  `itemDefaults.insertTextFormat` fallback, and the `CompletionContext` with `triggerKind`. Ported
+  in #534. **Deviation:** 6.2.4 stopped sending `validFor` for `isIncomplete` lists. The port keeps
+  sending it on purpose (#114).
 - 6.2.5 `additionalTextEdits` mapped through edits made after the request (`resultMapper` and
   `applyEdits`): ported in #435/#437.
 - 6.2.5 backslash escapes stripped in snippets (`lspToSnippet`): covered by the port's own
   `lspSnippetToTemplate`, which unescapes `\$`, `\}` and `\\`.
-- 6.2.5 `fromPositionChecked` drops an `additionalTextEdits` entry outside the document: **not
-  ported**. The port clamps the position instead (#532).
+- 6.2.5 `fromPositionChecked` drops an `additionalTextEdits` entry outside the document: ported in
+  #532.
 - 6.3.0 `initializationOptions` in the client config: present since the scaffold
   (`LSPClientConfig.initializationOptions`).
 - 6.3.1 `diagnostic` removed from the declared client capabilities: not applicable. The port sends
   the caller's `LSPClientConfig.capabilities`, which defaults to an empty `ClientCapabilities()`.
   Upstream instead declares a fixed set.
-
-Once both #532 and #534 land, every change up to 6.3.1 is in the port (apart from the #114
-deviation), and this row can read 6.3.1.
 
 ### Convenience / Theme / Legacy
 
