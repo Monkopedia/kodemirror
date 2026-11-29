@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.editor
 
@@ -38,9 +41,9 @@ import androidx.compose.ui.window.application
 import com.monkopedia.kodemirror.basicsetup.basicSetup
 import com.monkopedia.kodemirror.lang.javascript.javascript
 import com.monkopedia.kodemirror.lang.markdown.markdown
+import com.monkopedia.kodemirror.materialtheme.rememberMaterialEditorTheme
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.plus
-import com.monkopedia.kodemirror.materialtheme.rememberMaterialEditorTheme
 import com.monkopedia.kodemirror.themedracula.dracula
 import com.monkopedia.kodemirror.themesolarizedlight.solarizedLight
 import com.monkopedia.kodemirror.themonedark.oneDark
@@ -146,11 +149,7 @@ enum class Tab(val label: String) {
 }
 
 @Composable
-private fun TabBar(
-    selected: Tab,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier = Modifier
-) {
+private fun TabBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier = modifier.padding(8.dp)) {
         for (tab in Tab.entries) {
             FilterChip(
@@ -164,11 +163,7 @@ private fun TabBar(
 }
 
 @Composable
-private fun EditorPane(
-    doc: String,
-    extensions: Extension,
-    modifier: Modifier = Modifier
-) {
+private fun EditorPane(doc: String, extensions: Extension, modifier: Modifier = Modifier) {
     val session = rememberEditorSession(
         doc = doc,
         extensions = extensions + onChange { _ ->

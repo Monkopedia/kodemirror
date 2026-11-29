@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase.demos
 
@@ -60,8 +63,8 @@ import com.monkopedia.kodemirror.state.allowMultipleSelections
 import com.monkopedia.kodemirror.state.extensionListOf
 import com.monkopedia.kodemirror.state.plus
 import com.monkopedia.kodemirror.themonedark.oneDark
-import com.monkopedia.kodemirror.view.KodeMirror
 import com.monkopedia.kodemirror.view.KeyBinding
+import com.monkopedia.kodemirror.view.KodeMirror
 import com.monkopedia.kodemirror.view.crosshairCursor
 import com.monkopedia.kodemirror.view.drawSelection
 import com.monkopedia.kodemirror.view.dropCursor
@@ -71,14 +74,10 @@ import com.monkopedia.kodemirror.view.highlightSpecialChars
 import com.monkopedia.kodemirror.view.keymapOf
 import com.monkopedia.kodemirror.view.lineNumbers
 import com.monkopedia.kodemirror.view.rectangularSelection
-import com.monkopedia.kodemirror.view.tabRendering
 import com.monkopedia.kodemirror.view.rememberEditorSession
+import com.monkopedia.kodemirror.view.tabRendering
 
-private data class BindingInfo(
-    val key: String,
-    val description: String,
-    val category: String
-)
+private data class BindingInfo(val key: String, val description: String, val category: String)
 
 private enum class KeymapPreset(
     val label: String,
