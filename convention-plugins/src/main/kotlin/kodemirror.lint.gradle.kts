@@ -10,6 +10,12 @@ ktlint {
     android.set(true)
 }
 
+// Generated sources (the showcase's Compose resource accessors, package `….generated.resources`
+// under build/) are not ours to format; no checked-in source lives under such a path.
+tasks.withType<org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask>().configureEach {
+    exclude("**/generated/resources/**")
+}
+
 spotless {
     kotlin {
         target("src/**/*.kt")

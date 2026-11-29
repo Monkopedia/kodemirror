@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase.demos
 
@@ -99,11 +102,7 @@ fun VimModeDemo() {
 
 private val emptyExtension: Extension = ExtensionList(emptyList())
 
-private data class VimBindingInfo(
-    val key: String,
-    val description: String,
-    val category: String
-)
+private data class VimBindingInfo(val key: String, val description: String, val category: String)
 
 private val vimBindings = listOf(
     // Movement
@@ -150,7 +149,7 @@ private val vimBindings = listOf(
     VimBindingInfo(":w", "Write (save)", "Ex Commands"),
     VimBindingInfo(":s/old/new/g", "Substitute", "Ex Commands"),
     VimBindingInfo(":{n}", "Go to line n", "Ex Commands"),
-    VimBindingInfo(":noh", "Clear search highlight", "Ex Commands"),
+    VimBindingInfo(":noh", "Clear search highlight", "Ex Commands")
 )
 
 @Composable

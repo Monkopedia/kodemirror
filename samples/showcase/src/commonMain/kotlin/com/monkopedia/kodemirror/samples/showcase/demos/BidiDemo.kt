@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase.demos
 
@@ -69,7 +72,8 @@ private fun rtlFontExtension(): Extension {
     )
 
     // Match runs of Arabic or Hebrew characters (including combining marks and spaces between)
-    val arabicRanges = "[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]+"
+    val arabicRanges =
+        "[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFF]+"
     val hebrewRanges = "[\\u0590-\\u05FF\\uFB1D-\\uFB4F]+"
     val decorator = MatchDecorator(
         regexp = Regex("$arabicRanges|$hebrewRanges"),
@@ -100,10 +104,8 @@ private fun rtlFontExtension(): Extension {
     ).asExtension()
 }
 
-private class RtlFontPlugin(
-    view: EditorSession,
-    private val decorator: MatchDecorator
-) : PluginValue {
+private class RtlFontPlugin(view: EditorSession, private val decorator: MatchDecorator) :
+    PluginValue {
     var decos: DecorationSet = decorator.createDeco(view)
 
     override fun update(update: ViewUpdate) {

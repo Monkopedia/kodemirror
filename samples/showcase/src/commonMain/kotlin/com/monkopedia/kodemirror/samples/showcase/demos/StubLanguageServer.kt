@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase.demos
 
@@ -394,9 +397,8 @@ class StubLanguageServer : LanguageServer {
         params: ColorPresentationParams
     ): List<ColorPresentation> = emptyList()
 
-    override suspend fun textDocumentFoldingRange(
-        params: FoldingRangeParams
-    ): List<FoldingRange> = emptyList()
+    override suspend fun textDocumentFoldingRange(params: FoldingRangeParams): List<FoldingRange> =
+        emptyList()
 
     override suspend fun textDocumentDeclaration(
         params: DeclarationParams
@@ -458,9 +460,8 @@ class StubLanguageServer : LanguageServer {
         params: TypeHierarchySubtypesParams
     ): List<TypeHierarchyItem> = emptyList()
 
-    override suspend fun textDocumentInlineValue(
-        params: InlineValueParams
-    ): List<InlineValue> = emptyList()
+    override suspend fun textDocumentInlineValue(params: InlineValueParams): List<InlineValue> =
+        emptyList()
 
     override suspend fun textDocumentInlayHint(params: InlayHintParams): List<InlayHint> =
         emptyList()
@@ -509,9 +510,8 @@ class StubLanguageServer : LanguageServer {
 
     override suspend fun codeLensResolve(params: CodeLens): CodeLens = params
 
-    override suspend fun textDocumentDocumentLink(
-        params: DocumentLinkParams
-    ): List<DocumentLink> = emptyList()
+    override suspend fun textDocumentDocumentLink(params: DocumentLinkParams): List<DocumentLink> =
+        emptyList()
 
     override suspend fun documentLinkResolve(params: DocumentLink): DocumentLink = params
 
@@ -553,13 +553,10 @@ class StubLanguageServer : LanguageServer {
 
     override suspend fun notebookDocumentDidClose(params: DidCloseNotebookDocumentParams) = Unit
 
-    override suspend fun workspaceDidChangeConfiguration(
-        params: DidChangeConfigurationParams
-    ) = Unit
+    override suspend fun workspaceDidChangeConfiguration(params: DidChangeConfigurationParams) =
+        Unit
 
-    override suspend fun workspaceDidChangeWatchedFiles(
-        params: DidChangeWatchedFilesParams
-    ) = Unit
+    override suspend fun workspaceDidChangeWatchedFiles(params: DidChangeWatchedFilesParams) = Unit
 
     override suspend fun setTrace(params: SetTraceParams) = Unit
 
@@ -571,12 +568,7 @@ private fun boolProvider(): com.monkopedia.lsp.BooleanOr<Nothing> =
     com.monkopedia.lsp.BooleanOr.BooleanValue(true)
 
 /** Build an LSP [Range] from 0-based line/character pairs. */
-private fun range(
-    startLine: UInt,
-    startChar: UInt,
-    endLine: UInt,
-    endChar: UInt
-): Range = Range(
+private fun range(startLine: UInt, startChar: UInt, endLine: UInt, endChar: UInt): Range = Range(
     start = Position(line = startLine, character = startChar),
     end = Position(line = endLine, character = endChar)
 )

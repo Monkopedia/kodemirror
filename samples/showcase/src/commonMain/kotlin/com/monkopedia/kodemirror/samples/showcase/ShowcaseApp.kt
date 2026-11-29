@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase
 
@@ -73,119 +76,177 @@ data class DemoItem(
 
 val allDemos: List<DemoItem> = listOf(
     DemoItem(
-        "basic", "Basic Editor", "Minimal setup",
+        "basic",
+        "Basic Editor",
+        "Minimal setup",
         DemoCategory.GETTING_STARTED
     ) { BasicDemo() },
     DemoItem(
-        "bundle", "Bundle Setup", "Gradle configuration",
+        "bundle",
+        "Bundle Setup",
+        "Gradle configuration",
         DemoCategory.GETTING_STARTED
     ) { BundleDemo() },
     DemoItem(
-        "config", "Configuration", "Compartment switching",
+        "config",
+        "Configuration",
+        "Compartment switching",
         DemoCategory.CONFIGURATION
     ) { ConfigDemo() },
     DemoItem(
-        "styling", "Custom Styling", "EditorTheme colors",
+        "styling",
+        "Custom Styling",
+        "EditorTheme colors",
         DemoCategory.CONFIGURATION
     ) { StylingDemo() },
     DemoItem(
-        "tab", "Tab Handling", "indentWithTab vs insertTab",
+        "tab",
+        "Tab Handling",
+        "indentWithTab vs insertTab",
         DemoCategory.CONFIGURATION
     ) { TabDemo() },
     DemoItem(
-        "readonly", "Read-Only Mode", "Toggle editable",
+        "readonly",
+        "Read-Only Mode",
+        "Toggle editable",
         DemoCategory.CONFIGURATION
     ) { ReadOnlyDemo() },
     DemoItem(
-        "wrapping", "Line Wrapping", "Soft-wrap vs horizontal scroll",
+        "wrapping",
+        "Line Wrapping",
+        "Soft-wrap vs horizontal scroll",
         DemoCategory.CONFIGURATION
     ) { WrappingDemo() },
     DemoItem(
-        "keybindings", "Keybindings", "Keymap presets & reference",
+        "keybindings",
+        "Keybindings",
+        "Keymap presets & reference",
         DemoCategory.CONFIGURATION
     ) { KeybindingsDemo() },
     DemoItem(
-        "vim", "Vim Mode", "Modal editing with vim keybindings",
+        "vim",
+        "Vim Mode",
+        "Modal editing with vim keybindings",
         DemoCategory.CONFIGURATION
     ) { VimModeDemo() },
     DemoItem(
-        "change", "Document Changes", "Insert / replace / delete",
+        "change",
+        "Document Changes",
+        "Insert / replace / delete",
         DemoCategory.CONTENT
     ) { ChangeDemo() },
     DemoItem(
-        "selection", "Selections", "Cursor, range, multi-cursor",
+        "selection",
+        "Selections",
+        "Cursor, range, multi-cursor",
         DemoCategory.CONTENT
     ) { SelectionDemo() },
     DemoItem(
-        "decoration", "Decorations", "Mark, widget, line",
+        "decoration",
+        "Decorations",
+        "Mark, widget, line",
         DemoCategory.CONTENT
     ) { DecorationDemo() },
     DemoItem(
-        "autocompletion", "Autocompletion", "Custom CompletionSource",
+        "autocompletion",
+        "Autocompletion",
+        "Custom CompletionSource",
         DemoCategory.FEATURES
     ) { AutocompletionDemo() },
     DemoItem(
-        "lint", "Linting", "Custom diagnostics",
+        "lint",
+        "Linting",
+        "Custom diagnostics",
         DemoCategory.FEATURES
     ) { LintDemo() },
     DemoItem(
-        "gutter", "Gutters", "Breakpoint gutter",
+        "gutter",
+        "Gutters",
+        "Breakpoint gutter",
         DemoCategory.FEATURES
     ) { GutterDemo() },
     DemoItem(
-        "panel", "Panels", "Top / bottom panels",
+        "panel",
+        "Panels",
+        "Top / bottom panels",
         DemoCategory.FEATURES
     ) { PanelDemo() },
     DemoItem(
-        "tooltip", "Tooltips", "Cursor & hover tooltips",
+        "tooltip",
+        "Tooltips",
+        "Cursor & hover tooltips",
         DemoCategory.FEATURES
     ) { TooltipDemo() },
     DemoItem(
-        "lsp", "Language Server", "LSP client + stub server",
+        "lsp",
+        "Language Server",
+        "LSP client + stub server",
         DemoCategory.FEATURES
     ) { LspDemo() },
     DemoItem(
-        "zebra", "Zebra Stripes", "ViewPlugin line decoration",
+        "zebra",
+        "Zebra Stripes",
+        "ViewPlugin line decoration",
         DemoCategory.ADVANCED
     ) { ZebraDemo() },
     DemoItem(
-        "lang-package", "Custom Language", "StreamParser",
+        "lang-package",
+        "Custom Language",
+        "StreamParser",
         DemoCategory.ADVANCED
     ) { LangPackageDemo() },
     DemoItem(
-        "mixed-language", "Mixed Languages", "HTML + JS + CSS",
+        "mixed-language",
+        "Mixed Languages",
+        "HTML + JS + CSS",
         DemoCategory.ADVANCED
     ) { MixedLanguageDemo() },
     DemoItem(
-        "collab", "Collaboration", "Two-editor local collab",
+        "collab",
+        "Collaboration",
+        "Two-editor local collab",
         DemoCategory.ADVANCED
     ) { CollabDemo() },
     DemoItem(
-        "split", "Split View", "Shared doc, two panes",
+        "split",
+        "Split View",
+        "Shared doc, two panes",
         DemoCategory.ADVANCED
     ) { SplitDemo() },
     DemoItem(
-        "million", "Large Document", "10k lines performance",
+        "million",
+        "Large Document",
+        "10k lines performance",
         DemoCategory.ADVANCED
     ) { MillionDemo() },
     DemoItem(
-        "bidi", "Bidirectional Text", "RTL + perLineTextDirection",
+        "bidi",
+        "Bidirectional Text",
+        "RTL + perLineTextDirection",
         DemoCategory.ADVANCED
     ) { BidiDemo() },
     DemoItem(
-        "inverted-effect", "Inverted Effects", "Undoable counter",
+        "inverted-effect",
+        "Inverted Effects",
+        "Undoable counter",
         DemoCategory.ADVANCED
     ) { InvertedEffectDemo() },
     DemoItem(
-        "translate", "Phrase Translation", "UI localization",
+        "translate",
+        "Phrase Translation",
+        "UI localization",
         DemoCategory.ADVANCED
     ) { TranslateDemo() },
     DemoItem(
-        "merge", "Merge View", "Side-by-side diff",
+        "merge",
+        "Merge View",
+        "Side-by-side diff",
         DemoCategory.ADVANCED
     ) { MergeDemo() },
     DemoItem(
-        "language-gallery", "Language Gallery", "10 languages",
+        "language-gallery",
+        "Language Gallery",
+        "10 languages",
         DemoCategory.GALLERY
     ) { LanguageGalleryDemo() }
 )

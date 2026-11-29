@@ -12,6 +12,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
+ * See NOTICE file for details.
  */
 package com.monkopedia.kodemirror.samples.showcase.demos
 
@@ -25,10 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.monkopedia.kodemirror.samples.showcase.showcaseSetup
 import com.monkopedia.kodemirror.lang.javascript.javascript
 import com.monkopedia.kodemirror.samples.showcase.DemoScaffold
 import com.monkopedia.kodemirror.samples.showcase.SampleDocs
+import com.monkopedia.kodemirror.samples.showcase.showcaseSetup
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.RangeSetBuilder
@@ -76,6 +79,7 @@ private class InfoWidget : WidgetType() {
 private fun buildDecorations(doc: Text): DecorationSet {
     val builder = RangeSetBuilder<Decoration>()
     val text = doc.toString()
+
     // Collect all decorations, then add sorted by position.
     data class Entry(val from: Int, val to: Int, val deco: Decoration)
 
@@ -91,7 +95,8 @@ private fun buildDecorations(doc: Text): DecorationSet {
         val pos = doc.line(LineNumber(1)).to.value
         entries.add(
             Entry(
-                pos, pos,
+                pos,
+                pos,
                 Decoration.widget(WidgetDecorationSpec(InfoWidget()))
             )
         )
@@ -104,9 +109,9 @@ private fun buildDecorations(doc: Text): DecorationSet {
 }
 
 // --8<-- [start:view-plugin]
-private class DecorationPlugin(
-    session: EditorSession
-) : PluginValue, DecorationSource {
+private class DecorationPlugin(session: EditorSession) :
+    PluginValue,
+    DecorationSource {
     override var decorations: DecorationSet = buildDecorations(session.state.doc)
 
     override fun update(update: ViewUpdate) {
