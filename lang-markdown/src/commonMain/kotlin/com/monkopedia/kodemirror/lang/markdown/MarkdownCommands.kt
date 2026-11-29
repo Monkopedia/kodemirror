@@ -20,209 +20,483 @@ package com.monkopedia.kodemirror.lang.markdown
 
 import com.monkopedia.kodemirror.language.syntaxTree
 import com.monkopedia.kodemirror.lezer.common.SyntaxNode
+import com.monkopedia.kodemirror.lezer.common.Tree
+import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.EditorSelection
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
+import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.countColumn
 import com.monkopedia.kodemirror.view.EditorSession
+
+// Ported from @codemirror/lang-markdown 6.5.0 `dist/index.js` 94-395 (#453).
 
 private class Context(
     val node: SyntaxNode,
-    val from: DocPos,
-    val to: DocPos,
+    val from: Int,
+    val to: Int,
     val spaceBefore: String,
     val spaceAfter: String,
     val type: String,
     val item: SyntaxNode?
 ) {
-    fun blank(trailing: Boolean = true): String {
-        val width = to - from
-        val result = if (type == "Blockquote") {
-            ">"
-        } else {
-            " ".repeat(width)
+    fun blank(maxWidth: Int?, trailing: Boolean = true): String {
+        var result = spaceBefore + if (node.name == "Blockquote") ">" else ""
+        if (maxWidth != null) {
+            while (result.length < maxWidth) result += " "
+            return result
         }
-        return if (trailing) spaceBefore + result + spaceAfter else result
+        for (i in to - from - result.length - spaceAfter.length downTo 1) result += " "
+        return result + if (trailing) spaceAfter else ""
+    }
+
+    fun marker(doc: Text, add: Int): String {
+        val number = if (node.name == "OrderedList") {
+            (itemNumber(item!!, doc)!!.groupValues[2].toInt() + add).toString()
+        } else {
+            ""
+        }
+        return spaceBefore + number + type + spaceAfter
     }
 }
 
-private fun isMark(node: SyntaxNode): Boolean = node.name == "QuoteMark" || node.name == "ListMark"
+private val blockquoteMarkup = Regex("^ *>( ?)")
+private val orderedMarkup = Regex("^( *)\\d+([.)])( *)")
+private val bulletMarkup = Regex("^( *)([-+*])( {1,4}\\[[ xX]\\])?( +)")
 
 private fun getContext(node: SyntaxNode, doc: Text): List<Context> {
-    val nodes = mutableListOf<Context>()
+    val nodes = mutableListOf<SyntaxNode>()
+    val context = mutableListOf<Context>()
     var cur: SyntaxNode? = node
-    while (cur != null && cur.name != "Document") {
-        if (cur.name == "Blockquote") {
-            val mark = cur.firstChild
-            if (mark != null && isMark(mark)) {
-                nodes.add(
-                    0,
-                    Context(
-                        node = cur,
-                        from = DocPos(mark.from),
-                        to = DocPos(mark.to),
-                        spaceBefore = "",
-                        spaceAfter = if (mark.to < cur.to &&
-                            doc.sliceString(DocPos(mark.to), DocPos(mark.to + 1)) == " "
-                        ) {
-                            " "
-                        } else {
-                            ""
-                        },
-                        type = "Blockquote",
-                        item = null
-                    )
+    while (cur != null) {
+        if (cur.name == "FencedCode") return context
+        if (cur.name == "ListItem" || cur.name == "Blockquote") nodes += cur
+        cur = cur.parent
+    }
+    for (i in nodes.indices.reversed()) {
+        val n = nodes[i]
+        val line = doc.lineAt(DocPos(n.from))
+        val startPos = n.from - line.from.value
+        val text = line.text.substring(startPos)
+        val parentName = n.parent?.name
+        var match: MatchResult? = null
+        if (n.name == "Blockquote" && blockquoteMarkup.find(text).also { match = it } != null) {
+            val m = match!!
+            context +=
+                Context(n, startPos, startPos + m.value.length, "", m.groupValues[1], ">", null)
+        } else if (n.name == "ListItem" &&
+            parentName == "OrderedList" &&
+            orderedMarkup.find(text).also { match = it } != null
+        ) {
+            val m = match!!
+            var after = m.groupValues[3]
+            var len = m.value.length
+            if (after.length >= 4) {
+                after = after.substring(0, after.length - 4)
+                len -= 4
+            }
+            context +=
+                Context(
+                    n.parent!!,
+                    startPos,
+                    startPos + len,
+                    m.groupValues[1],
+                    after,
+                    m.groupValues[2],
+                    n
+                )
+        } else if (n.name == "ListItem" &&
+            parentName == "BulletList" &&
+            bulletMarkup.find(text).also { match = it } != null
+        ) {
+            val m = match!!
+            var after = m.groupValues[4]
+            var len = m.value.length
+            if (after.length > 4) {
+                after = after.substring(0, after.length - 4)
+                len -= 4
+            }
+            var type = m.groupValues[2]
+            if (m.groupValues[3].isNotEmpty()) {
+                type +=
+                    m.groupValues[3].replaceFirst(Regex("[xX]"), " ")
+            }
+            context +=
+                Context(n.parent!!, startPos, startPos + len, m.groupValues[1], after, type, n)
+        }
+    }
+    return context
+}
+
+private val itemNumberRe = Regex("^(\\s*)(\\d+)(?=[.)])")
+
+private fun itemNumber(item: SyntaxNode, doc: Text): MatchResult? = itemNumberRe.find(
+    doc.sliceString(DocPos(item.from), DocPos(minOf(item.from + 10, doc.length)))
+)
+
+private fun renumberList(
+    after: SyntaxNode,
+    doc: Text,
+    changes: MutableList<ChangeSpec>,
+    offset: Int = 0
+) {
+    var prev = -1
+    var node = after
+    while (true) {
+        if (node.name == "ListItem") {
+            val m = itemNumber(node, doc)!!
+            val number = m.groupValues[2].toInt()
+            if (prev >= 0) {
+                if (number != prev + 1) return
+                changes += ChangeSpec.Single(
+                    DocPos(node.from + m.groupValues[1].length),
+                    DocPos(node.from + m.value.length),
+                    InsertContent.StringContent((prev + 2 + offset).toString())
                 )
             }
-        } else if (cur.name == "ListItem") {
-            val parent = cur.parent
-            if (parent != null &&
-                (parent.name == "OrderedList" || parent.name == "BulletList")
+            prev = number
+        }
+        node = node.nextSibling ?: break
+    }
+}
+
+// Upstream's normalizeIndent converts leading spaces to tabs when `indentUnit` is a tab. The
+// port's indent unit is always spaces, so it is the identity here.
+@Suppress("UNUSED_PARAMETER")
+private fun normalizeIndent(content: String, state: EditorState): String = content
+
+/**
+ * Whether the Markdown language is the innermost language at [pos], approximating upstream's
+ * `markdownLanguage.isActiveAt`: the top node of the innermost tree layer at the position is the
+ * document's own top node, so nested code and HTML regions do not count.
+ */
+private fun markdownActiveAt(state: EditorState, pos: Int, side: Int): Boolean {
+    val tree: Tree = syntaxTree(state)
+    var node: SyntaxNode? = tree.resolveInner(pos, side)
+    while (node != null && !node.type.isTop) node = node.parent
+    return node == null || node.type === tree.type
+}
+
+private val nonSpace = Regex("\\S")
+
+/**
+ * Returns a command like [insertNewlineContinueMarkup], allowing further configuration. When
+ * [nonTightLists] is false, pressing Enter on an empty list item always removes a level of
+ * markup instead of turning a tight two-item list into a non-tight one. Matches upstream's
+ * `insertNewlineContinueMarkupCommand({nonTightLists})`.
+ */
+fun insertNewlineContinueMarkupCommand(nonTightLists: Boolean = true): (EditorSession) -> Boolean =
+    { view ->
+        val state = view.state
+        val tree = syntaxTree(state)
+        val doc = state.doc
+        var dont = false
+        val spec = state.changeByRange { range ->
+            if (!range.empty ||
+                !markdownActiveAt(state, range.from.value, -1) &&
+                !markdownActiveAt(state, range.from.value, 1)
             ) {
-                val mark = cur.firstChild
-                if (mark != null && isMark(mark)) {
-                    val line = doc.lineAt(DocPos(cur.from))
-                    val indent = DocPos(cur.from) - line.from
-                    nodes.add(
-                        0,
-                        Context(
-                            node = cur,
-                            from = DocPos(mark.from),
-                            to = DocPos(mark.to),
-                            spaceBefore = " ".repeat(indent),
-                            spaceAfter = if (mark.to < cur.to &&
-                                doc.sliceString(DocPos(mark.to), DocPos(mark.to + 1)) == " "
-                            ) {
-                                " "
-                            } else {
-                                ""
-                            },
-                            type = parent.name,
-                            item = cur
+                dont = true
+                return@changeByRange ChangeByRangeResult(range)
+            }
+            val pos = range.from.value
+            val line = doc.lineAt(range.from)
+            val lineFrom = line.from.value
+            val context = getContext(tree.resolveInner(pos, -1), doc).toMutableList()
+            while (context.isNotEmpty() &&
+                context.last().from > pos - lineFrom
+            ) {
+                context.removeAt(context.lastIndex)
+            }
+            if (context.isEmpty()) {
+                dont = true
+                return@changeByRange ChangeByRangeResult(range)
+            }
+            val inner = context.last()
+            if (inner.to - inner.spaceAfter.length > pos - lineFrom) {
+                dont = true
+                return@changeByRange ChangeByRangeResult(range)
+            }
+            val emptyLine = pos >= inner.to - inner.spaceAfter.length &&
+                !nonSpace.containsMatchIn(line.text.substring(minOf(inner.to, line.text.length)))
+            // Empty line in list
+            if (inner.item != null && emptyLine) {
+                val first = inner.node.firstChild!!
+                val second = inner.node.getChild("ListItem", "ListItem")
+                // Not second item or blank line before: delete a level of markup
+                if (first.to >= pos ||
+                    second != null &&
+                    second.to < pos ||
+                    lineFrom > 0 &&
+                    !Regex("[^\\s>]").containsMatchIn(doc.lineAt(DocPos(lineFrom - 1)).text) ||
+                    !nonTightLists
+                ) {
+                    val next = if (context.size > 1) context[context.size - 2] else null
+                    val delTo: Int
+                    var insert = ""
+                    if (next?.item != null) { // Re-add marker for the list at the next level
+                        delTo = lineFrom + next.from
+                        insert = next.marker(doc, 1)
+                    } else {
+                        delTo = lineFrom + (next?.to ?: 0)
+                    }
+                    val changes = mutableListOf<ChangeSpec>(
+                        ChangeSpec.Single(
+                            DocPos(delTo),
+                            DocPos(pos),
+                            InsertContent.StringContent(insert)
+                        )
+                    )
+                    if (inner.node.name == "OrderedList") renumberList(inner.item, doc, changes, -2)
+                    if (next != null &&
+                        next.node.name == "OrderedList"
+                    ) {
+                        renumberList(next.item!!, doc, changes)
+                    }
+                    return@changeByRange ChangeByRangeResult(
+                        EditorSelection.cursor(DocPos(delTo + insert.length)),
+                        ChangeSpec.Multi(changes)
+                    )
+                } else { // Move second item down, making tight two-item list non-tight
+                    val insert = blankLine(context, state, line)
+                    return@changeByRange ChangeByRangeResult(
+                        EditorSelection.cursor(DocPos(pos + insert.length + 1)),
+                        ChangeSpec.Single(
+                            line.from,
+                            insert = InsertContent.StringContent(
+                                insert + state.lineBreak
+                            )
                         )
                     )
                 }
             }
-        }
-        if (cur.name == "FencedCode") break
-        cur = cur.parent
-    }
-    return nodes
-}
-
-private fun blankLine(cx: Context, state: EditorState): Boolean {
-    val line = state.doc.lineAt(DocPos(cx.node.from))
-    val content = state.doc.sliceString(line.from, line.to).trim()
-    return content.isEmpty() ||
-        content == ">" ||
-        Regex("^\\d+[.)]\$").matches(content) ||
-        Regex("^[-*+]\$").matches(content)
-}
-
-fun insertNewlineContinueMarkupCommand(
-    continueOnBlank: Boolean = false
-): (EditorSession) -> Boolean = { view ->
-    val state = view.state
-    val tree = syntaxTree(state)
-    val specs = mutableListOf<ChangeSpec.Single>()
-    var canHandle = true
-
-    for (range in state.selection.ranges) {
-        val pos = range.from
-        val line = state.doc.lineAt(pos)
-        if (pos < line.to || !range.empty) {
-            canHandle = false
-            break
-        }
-
-        val node = tree.resolveInner(pos.value, -1)
-        val context = getContext(node, state.doc)
-        if (context.isEmpty()) {
-            canHandle = false
-            break
-        }
-
-        val isBlank = blankLine(context.last(), state)
-        if (isBlank && !continueOnBlank) {
-            specs.add(
-                ChangeSpec.Single(
-                    from = line.from,
-                    to = line.to,
-                    insert = InsertContent.StringContent("")
-                )
-            )
-        } else {
-            val insert = buildString {
-                append("\n")
-                for (cx in context) {
-                    append(cx.blank())
+            if (inner.node.name == "Blockquote" && emptyLine && lineFrom > 0) {
+                val prevLine = doc.lineAt(DocPos(lineFrom - 1))
+                val quoted = Regex(">\\s*\$").find(prevLine.text)
+                // Two aligned empty quoted lines in a row
+                if (quoted != null && quoted.range.first == inner.from) {
+                    val changes = state.changes(
+                        ChangeSpec.Multi(
+                            listOf(
+                                ChangeSpec.Single(
+                                    DocPos(prevLine.from.value + quoted.range.first),
+                                    prevLine.to
+                                ),
+                                ChangeSpec.Single(DocPos(lineFrom + inner.from), line.to)
+                            )
+                        )
+                    )
+                    return@changeByRange ChangeByRangeResult(
+                        range.map(changes),
+                        ChangeSpec.Set(changes)
+                    )
                 }
             }
-            specs.add(
+            val changes = mutableListOf<ChangeSpec>()
+            if (inner.node.name == "OrderedList") renumberList(inner.item!!, doc, changes)
+            val continued = inner.item != null && inner.item.from < lineFrom
+            var insert = ""
+            // If not dedented
+            if (!continued ||
+                Regex("^[\\s\\d.)\\-+*>]*").find(line.text)!!.value.length >= inner.to
+            ) {
+                val e = context.size - 1
+                for (i in 0..e) {
+                    insert += if (i == e && !continued) {
+                        context[i].marker(doc, 1)
+                    } else {
+                        context[i].blank(
+                            if (i <
+                                e
+                            ) {
+                                countColumn(line.text, 4, context[i + 1].from) - insert.length
+                            } else {
+                                null
+                            }
+                        )
+                    }
+                }
+            }
+            var from = pos
+            while (from > lineFrom && line.text[from - lineFrom - 1].isJsWhitespace()) from--
+            insert = normalizeIndent(insert, state)
+            if (nonTightList(inner.node, doc)) {
+                insert =
+                    blankLine(context, state, line) + state.lineBreak + insert
+            }
+            changes +=
                 ChangeSpec.Single(
-                    from = pos,
-                    insert = InsertContent.StringContent(insert)
+                    DocPos(from),
+                    DocPos(pos),
+                    InsertContent.StringContent(
+                        state.lineBreak + insert
+                    )
                 )
+            ChangeByRangeResult(
+                EditorSelection.cursor(DocPos(from + insert.length + 1)),
+                ChangeSpec.Multi(changes)
             )
         }
-    }
-
-    if (canHandle && specs.isNotEmpty()) {
-        val changes: ChangeSpec = if (specs.size == 1) {
-            specs[0]
+        if (dont) {
+            false
         } else {
-            ChangeSpec.Multi(specs)
+            view.dispatch(spec.copy(scrollIntoView = true, userEvent = "input"))
+            true
         }
-        view.dispatch(TransactionSpec(changes = changes))
-        true
-    } else {
-        false
     }
-}
 
+/**
+ * This command, when invoked in Markdown context with cursor selection(s), will create a new
+ * line with the markup for blockquotes and lists that were active on the old line. If the cursor
+ * was directly after the end of the markup for the old line, trailing whitespace and list markers
+ * are removed from that line.
+ *
+ * The command does nothing in non-Markdown context, so it should not be used as the only binding
+ * for Enter (even in a Markdown document, HTML and code regions might use a different language).
+ */
 val insertNewlineContinueMarkup: (EditorSession) -> Boolean =
     insertNewlineContinueMarkupCommand()
 
+private fun isMark(node: SyntaxNode): Boolean = node.name == "QuoteMark" || node.name == "ListMark"
+
+private fun nonTightList(node: SyntaxNode, doc: Text): Boolean {
+    if (node.name != "OrderedList" && node.name != "BulletList") return false
+    val first = node.firstChild!!
+    val second = node.getChild("ListItem", "ListItem") ?: return false
+    val line1 = doc.lineAt(DocPos(first.to))
+    val line2 = doc.lineAt(DocPos(second.from))
+    val empty = Regex("^[\\s>]*\$").matches(line1.text)
+    return line1.number.value + (if (empty) 0 else 1) < line2.number.value
+}
+
+private fun blankLine(context: List<Context>, state: EditorState, line: Line): String {
+    var insert = ""
+    val e = context.size - 2
+    for (i in 0..e) {
+        insert += context[i].blank(
+            if (i < e) countColumn(line.text, 4, context[i + 1].from) - insert.length else null,
+            i < e
+        )
+    }
+    return normalizeIndent(insert, state)
+}
+
+private fun contextNodeForDelete(tree: Tree, pos: Int): SyntaxNode {
+    var node = tree.resolveInner(pos, -1)
+    var scan = pos
+    if (isMark(node)) {
+        scan = node.from
+        node = node.parent!!
+    }
+    while (true) {
+        val prev = node.childBefore(scan) ?: break
+        if (isMark(prev)) {
+            scan = prev.from
+        } else if (prev.name == "OrderedList" || prev.name == "BulletList") {
+            node = prev.lastChild!!
+            scan = node.to
+        } else {
+            break
+        }
+    }
+    return node
+}
+
+/**
+ * This command will, when invoked in a Markdown context with the cursor directly after list or
+ * blockquote markup, delete one level of markup. When the markup is for a list, it will be
+ * replaced by spaces on the first invocation (a further invocation will delete the spaces), to
+ * make it easy to continue a list.
+ *
+ * When not after Markdown block markup, this command will return false, so it is intended to be
+ * bound alongside other deletion commands, with a higher precedence than the more generic
+ * commands.
+ */
 val deleteMarkupBackward: (EditorSession) -> Boolean = { view ->
     val state = view.state
     val tree = syntaxTree(state)
-    val specs = mutableListOf<ChangeSpec.Single>()
-
-    for (range in state.selection.ranges) {
-        val pos = range.from
-        if (pos == DocPos.ZERO || !range.empty) continue
-
-        val node = tree.resolveInner(pos.value, -1)
-        val context = getContext(node, state.doc)
-        if (context.isEmpty()) continue
-
-        val lastCtx = context.last()
-        if (pos <= lastCtx.to + lastCtx.spaceAfter.length) {
-            specs.add(
-                ChangeSpec.Single(
-                    from = lastCtx.from - lastCtx.spaceBefore.length,
-                    to = pos,
-                    insert = InsertContent.StringContent("")
-                )
-            )
+    val doc = state.doc
+    var dont = false
+    val spec = state.changeByRange { range ->
+        val pos = range.from.value
+        if (range.empty && markdownActiveAt(state, pos, 0)) {
+            val line = doc.lineAt(range.from)
+            val lineFrom = line.from.value
+            val context = getContext(contextNodeForDelete(tree, pos), doc)
+            if (context.isNotEmpty()) {
+                val inner = context.last()
+                val spaceEnd =
+                    inner.to - inner.spaceAfter.length + if (inner.spaceAfter.isNotEmpty()) 1 else 0
+                // Delete extra trailing space after markup
+                if (pos - lineFrom > spaceEnd &&
+                    !nonSpace.containsMatchIn(line.text.substring(spaceEnd, pos - lineFrom))
+                ) {
+                    return@changeByRange ChangeByRangeResult(
+                        EditorSelection.cursor(DocPos(lineFrom + spaceEnd)),
+                        ChangeSpec.Single(DocPos(lineFrom + spaceEnd), DocPos(pos))
+                    )
+                }
+                if (pos - lineFrom == spaceEnd &&
+                    // Only apply this if we're on the line that has the construct's syntax, or
+                    // there's only indentation in the target range
+                    (
+                        inner.item == null ||
+                            lineFrom <= inner.item.from ||
+                            !nonSpace.containsMatchIn(line.text.substring(0, inner.to))
+                        )
+                ) {
+                    val start = lineFrom + inner.from
+                    // Replace a list item marker with blank space
+                    if (inner.item != null &&
+                        inner.node.from < inner.item.from &&
+                        nonSpace.containsMatchIn(line.text.substring(inner.from, inner.to))
+                    ) {
+                        var insert = inner.blank(
+                            countColumn(line.text, 4, inner.to) -
+                                countColumn(line.text, 4, inner.from)
+                        )
+                        if (start == lineFrom) insert = normalizeIndent(insert, state)
+                        return@changeByRange ChangeByRangeResult(
+                            EditorSelection.cursor(DocPos(start + insert.length)),
+                            ChangeSpec.Single(
+                                DocPos(start),
+                                DocPos(lineFrom + inner.to),
+                                InsertContent.StringContent(insert)
+                            )
+                        )
+                    }
+                    // Delete one level of indentation
+                    if (start < pos) {
+                        return@changeByRange ChangeByRangeResult(
+                            EditorSelection.cursor(DocPos(start)),
+                            ChangeSpec.Single(DocPos(start), DocPos(pos))
+                        )
+                    }
+                }
+            }
         }
+        dont = true
+        ChangeByRangeResult(range)
     }
-
-    if (specs.isNotEmpty()) {
-        val changes: ChangeSpec = if (specs.size == 1) {
-            specs[0]
-        } else {
-            ChangeSpec.Multi(specs)
-        }
-        view.dispatch(TransactionSpec(changes = changes))
-        true
-    } else {
+    if (dont) {
         false
+    } else {
+        view.dispatch(spec.copy(scrollIntoView = true, userEvent = "delete"))
+        true
     }
 }
 
+/** JavaScript `\s`, as upstream's `/\s/` tests it. */
+private fun Char.isJsWhitespace(): Boolean = this == '\uFEFF' || isWhitespace()
+
+/**
+ * Renumber the ordered list containing [pos] so its items count up from 1. A kodemirror
+ * addition; upstream renumbers only the items following an edit.
+ */
 fun renumberList(state: EditorState, pos: Int): TransactionSpec? {
     val tree = syntaxTree(state)
     val node = tree.resolveInner(pos, -1)
