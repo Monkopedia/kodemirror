@@ -205,7 +205,7 @@ private fun skipForList(bl: CompositeBlock, cx: BlockContext, line: Line): Boole
 }
 
 internal val DefaultSkipMarkup: Map<Int, (CompositeBlock, BlockContext, Line) -> Boolean> = mapOf(
-    Type.Blockquote to { _, cx, line ->
+    Type.Blockquote to { bl, cx, line ->
         if (line.next != 62) { // '>'
             false
         } else {
@@ -214,6 +214,8 @@ internal val DefaultSkipMarkup: Map<Int, (CompositeBlock, BlockContext, Line) ->
             )
             val hasSpace = line.text.getOrNull(line.pos + 1)?.code?.let { space(it) } == true
             line.moveBase(line.pos + (if (hasSpace) 2 else 1))
+            // The quote covers its continuation lines to their end, trailing space included.
+            bl.end = cx.lineStart + line.text.length
             true
         }
     },
