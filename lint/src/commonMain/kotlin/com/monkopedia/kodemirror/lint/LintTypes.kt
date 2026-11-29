@@ -23,6 +23,7 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.EditorTheme
 import com.monkopedia.kodemirror.view.ThemeKey
+import com.monkopedia.kodemirror.view.ViewUpdate
 import kotlin.jvm.JvmName
 
 /** Theme color for hint-level diagnostics. */
@@ -79,12 +80,16 @@ data class Action(val name: String, val apply: (EditorSession) -> Unit)
  * @param delay Milliseconds the document must be idle before the sources run. Every linter in an
  *   editor shares one delay: the largest of the delays the configs set, or 750 when none sets one.
  *   Leaving it `null` keeps this config out of that choice, as omitting upstream's `delay` does.
+ * @param needsRefresh Called for each view update that does not change the document; returning
+ *   true schedules a new lint run, for a source that depends on something other than the
+ *   document. The functions of every config are combined, so any of them can ask.
  */
 data class LintConfig(
     val delay: Long? = null,
     val markerFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val tooltipFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
-    val autoPanel: Boolean = false
+    val autoPanel: Boolean = false,
+    val needsRefresh: ((update: ViewUpdate) -> Boolean)? = null
 ) {
     /**
      * The 0.3.x constructor, kept for binary compatibility. A 0.3.x caller that omitted `delay`

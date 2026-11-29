@@ -27,6 +27,8 @@ import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.SelectionSpec
+import com.monkopedia.kodemirror.state.StateEffect
+import com.monkopedia.kodemirror.state.StateEffectType
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
@@ -380,5 +382,72 @@ class LintPluginTest {
         wait(400)
         assertEquals("count=1 [B@6-8]", dump(view))
         assertEquals(listOf("boom"), logged.map { it.message })
+    }
+
+    // #548: needsRefresh, against @codemirror/lint 6.9.5 (probe548.mjs in the PR).
+
+    private val ping = StateEffect.define<Unit>()
+    private val pong = StateEffect.define<Unit>()
+
+    private fun refreshOn(effect: StateEffectType<Unit>): (ViewUpdate) -> Boolean = { update ->
+        update.transactions.any { tr -> tr.effects.any { it.asType(effect) != null } }
+    }
+
+    /** Calls at 200 ms and 400 ms, sending [send] at 200 ms with no document change. */
+    private fun TestScope.callsAround(
+        send: StateEffectType<Unit>,
+        vararg configs: LintConfig
+    ): String {
+        var calls = 0
+        val source: LintSource = { _ ->
+            calls++
+            emptyList()
+        }
+        val view = session(*configs.map { linter(source, it) }.toTypedArray())
+        wait(200)
+        val before = calls
+        view.dispatch(TransactionSpec(effects = listOf(send.of(Unit))))
+        wait(200)
+        return "@200:calls=$before @400:calls=$calls"
+    }
+
+    @Test
+    fun withoutNeedsRefreshAnEffectDoesNotLintAgain() = runTest {
+        assertEquals("@200:calls=1 @400:calls=1", callsAround(ping, LintConfig(delay = 100)))
+    }
+
+    @Test
+    fun needsRefreshSchedulesARunForAnUpdateWithoutADocChange() = runTest {
+        val config = LintConfig(delay = 100, needsRefresh = refreshOn(ping))
+        assertEquals("@200:calls=1 @400:calls=2", callsAround(ping, config))
+        assertEquals("@200:calls=1 @400:calls=1", callsAround(pong, config))
+    }
+
+    @Test
+    fun needsRefreshOfEveryConfigIsConsulted() = runTest {
+        assertEquals(
+            "@200:calls=2 @400:calls=4",
+            callsAround(
+                pong,
+                LintConfig(delay = 100, needsRefresh = refreshOn(ping)),
+                LintConfig(delay = 100, needsRefresh = refreshOn(pong))
+            )
+        )
+        assertEquals(
+            "@200:calls=2 @400:calls=4",
+            callsAround(
+                ping,
+                LintConfig(delay = 100, needsRefresh = refreshOn(ping)),
+                LintConfig(delay = 100, needsRefresh = refreshOn(pong))
+            )
+        )
+        assertEquals(
+            "@200:calls=2 @400:calls=4",
+            callsAround(
+                ping,
+                LintConfig(delay = 100, needsRefresh = refreshOn(ping)),
+                LintConfig(delay = 100)
+            )
+        )
     }
 }

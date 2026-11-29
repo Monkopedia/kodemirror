@@ -426,7 +426,8 @@ internal class CombinedLintConfig(
     val delay: Long,
     val markerFilter: DiagnosticFilter?,
     val tooltipFilter: DiagnosticFilter?,
-    val autoPanel: Boolean
+    val autoPanel: Boolean,
+    val needsRefresh: ((ViewUpdate) -> Boolean)?
 )
 
 /** Apply [a], then [b], like upstream's `combineFilter`. */
@@ -457,7 +458,17 @@ internal val lintConfig: Facet<LintConfigInput, CombinedLintConfig> = Facet.defi
             tooltipFilter = inputs.fold(null as DiagnosticFilter?) { acc, input ->
                 combineFilters(acc, input.config.tooltipFilter)
             },
-            autoPanel = inputs.any { it.config.autoPanel }
+            autoPanel = inputs.any { it.config.autoPanel },
+            needsRefresh = inputs.fold(null as ((ViewUpdate) -> Boolean)?) { acc, input ->
+                val next = input.config.needsRefresh
+                if (acc == null) {
+                    next
+                } else if (next == null) {
+                    acc
+                } else {
+                    { u -> acc(u) || next(u) }
+                }
+            }
         )
     }
 )
@@ -494,9 +505,15 @@ internal class LintPlugin(private val view: EditorSession) : PluginValue {
         if (update.docChanged) {
             runs.cancelChildren()
             schedule()
-        } else if (update.state.facet(lintConfig) != update.startState.facet(lintConfig)) {
-            // Like upstream, a config change lints again but lets a run in flight land.
-            schedule()
+        } else {
+            // Like upstream, a config change or a needsRefresh request lints again but lets a run
+            // in flight land.
+            val config = update.state.facet(lintConfig)
+            if (config != update.startState.facet(lintConfig) ||
+                config.needsRefresh?.invoke(update) == true
+            ) {
+                schedule()
+            }
         }
     }
 
