@@ -134,8 +134,14 @@ fun jsRegex(pattern: String): Regex = Regex(jsRegexPattern(pattern))
 
 /** A [Regex] for [pattern] with JavaScript's `\s`/`\S` semantics; see [jsRegexPattern]. */
 fun jsRegex(pattern: String, option: RegexOption): Regex =
-    Regex(jsRegexPattern(pattern, option == RegexOption.DOT_MATCHES_ALL), option)
+    Regex(jsRegexPattern(pattern, option.isDotMatchesAll()), option)
 
 /** A [Regex] for [pattern] with JavaScript's `\s`/`\S` semantics; see [jsRegexPattern]. */
 fun jsRegex(pattern: String, options: Set<RegexOption>): Regex =
-    Regex(jsRegexPattern(pattern, RegexOption.DOT_MATCHES_ALL in options), options)
+    Regex(jsRegexPattern(pattern, options.any { it.isDotMatchesAll() }), options)
+
+/**
+ * `RegexOption.DOT_MATCHES_ALL` exists only on the JVM, so common code can't name it. A JVM
+ * caller can still pass it, and then `.` keeps Kotlin's dot-all meaning (#600).
+ */
+private fun RegexOption.isDotMatchesAll(): Boolean = name == "DOT_MATCHES_ALL"
