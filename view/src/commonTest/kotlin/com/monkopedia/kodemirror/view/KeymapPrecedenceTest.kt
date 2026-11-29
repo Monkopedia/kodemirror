@@ -79,4 +79,17 @@ class KeymapPrecedenceTest {
         simulateKeyPress(session, "Enter")
         assertEquals("A", log.joinToString(","))
     }
+
+    @Test
+    fun theComposeKeyPathUsesTheSameOrder() {
+        // handleKeyEvent's resolution (runKeyBindings), which a real Compose key event takes.
+        log.clear()
+        val session = EditorSession(
+            EditorState.create(
+                EditorStateConfig(extensions = ExtensionList(listOf(enter("A"), enter("B"))))
+            )
+        )
+        runKeyBindings(session, "Enter", null, null, isShift = false, event = null)
+        assertEquals("A", log.joinToString(","))
+    }
 }
