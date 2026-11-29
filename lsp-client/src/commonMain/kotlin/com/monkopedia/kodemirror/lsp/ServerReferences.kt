@@ -173,7 +173,9 @@ internal data class ReferenceEntry(
 /**
  * Build the renderable [ReferenceEntry] list for [locations], resolving line
  * previews from the document [resolveDoc] returns for each URI (null when the
- * file is not open).
+ * file is not open). A location in a file in [requestFiles] is mapped through
+ * the edits made to it since the request, as upstream maps it when it builds the
+ * panel.
  *
  * Ports upstream's per-entry construction in `createReferencePanel`: file names
  * have the [common prefix][findCommonPrefix] stripped, and for open files the
@@ -182,6 +184,7 @@ internal data class ReferenceEntry(
  */
 internal fun buildReferenceEntries(
     locations: List<ReferenceLocation>,
+    requestFiles: RequestFiles? = null,
     resolveDoc: (String) -> Text?
 ): List<ReferenceEntry> {
     val prefixLen = findCommonPrefix(locations.map { it.uri })
@@ -191,8 +194,13 @@ internal fun buildReferenceEntries(
         if (doc == null) {
             ReferenceEntry(loc, fileName, lineNumber = null, before = "", matched = "", after = "")
         } else {
-            val from = fromPosition(loc.range.start, doc)
-            val to = fromPosition(loc.range.end, doc).coerceAtLeast(from)
+            // Mapped like upstream's panel: start with assoc 1, end with assoc -1 (#564).
+            val from = requestFiles?.mapPosition(loc.uri, loc.range.start, 1)
+                ?: fromPosition(loc.range.start, doc)
+            val to = (
+                requestFiles?.mapPosition(loc.uri, loc.range.end, -1)
+                    ?: fromPosition(loc.range.end, doc)
+                ).coerceAtLeast(from)
             val line = doc.lineAt(DocPos(from))
             val lineStart = line.from.value
             val colFrom = (from - lineStart).coerceIn(0, line.length)
