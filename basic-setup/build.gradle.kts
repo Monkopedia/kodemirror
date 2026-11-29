@@ -17,5 +17,11 @@ kotlin {
             implementation(project(":lezer-highlight"))
             implementation(compose.runtime)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(project(":kodemirror-test"))
+            implementation(project(":lang-javascript"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }
