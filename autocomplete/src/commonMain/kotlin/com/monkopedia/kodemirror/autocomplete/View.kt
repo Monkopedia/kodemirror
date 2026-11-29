@@ -165,12 +165,41 @@ val completionKeymap: List<KeyBinding> = listOf(
 
 // ── Internal helpers ──
 
+/**
+ * The `autocomplete` language data key. A language registers a [CompletionSource], or a list of
+ * [Completion]s or strings, under it, as upstream's language packages do.
+ */
+private val autocompleteData = LanguageDataKey<Any?>("autocomplete")
+
+/**
+ * The sources the language data at the main selection's start registers, upstream's
+ * `languageDataAt("autocomplete", cur(state)).map(asSource)`.
+ */
+@Suppress("UNCHECKED_CAST")
+private fun languageDataSources(state: EditorState): List<CompletionSource> =
+    state.languageDataAt(autocompleteData, state.selection.main.from).mapNotNull { value ->
+        when (value) {
+            // Upstream's `asSource`: a list becomes a `completeFromList` source.
+            is List<*> -> completeFromList(
+                value.map { if (it is String) Completion(label = it) else it as Completion }
+            )
+            null -> null
+            else -> value as CompletionSource
+        }
+    }
+
 private fun triggerCompletion(view: EditorSession, explicit: Boolean) {
     val state = view.state
     val config = state.facet(completionConfig)
     val pos = state.selection.main.head
     val ctx = CompletionContext(state, pos, explicit)
-    val sources = config.override ?: emptyList()
+    // As upstream, `override` replaces the sources the language data at the cursor provides.
+    // `asyncOverride` is the port's suspend form of `override`, so it does too.
+    val sources = if (config.override == null && config.asyncOverride == null) {
+        languageDataSources(state)
+    } else {
+        config.override.orEmpty()
+    }
     val asyncSources = config.asyncOverride ?: emptyList()
     // Query ALL sync sources and MERGE their results, rather than stopping at the
     // first non-empty one. The merge (dedup by label, score-ordered, per-source
