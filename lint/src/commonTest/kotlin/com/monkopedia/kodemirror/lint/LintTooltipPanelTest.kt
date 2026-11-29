@@ -22,6 +22,8 @@ import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.EditorStateConfig
+import com.monkopedia.kodemirror.state.Extension
+import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
@@ -121,5 +123,47 @@ class LintTooltipPanelTest {
     fun aPanelClickSelectsTheDiagnosticsMappedRange() {
         assertEquals("a:0-5 b:3-8", selectedBy(cases[2]))
         assertEquals("gone:none kept:2-4", selectedBy(cases[4]))
+    }
+
+    // Review asks on #586, against 6.9.5 (probe586.mjs in the PR).
+
+    private fun stateWith(doc: String, diagnostics: List<Diagnostic>, vararg extensions: Extension) =
+        EditorState.create(
+            EditorStateConfig(doc = doc.asDoc(), extensions = ExtensionList(extensions.toList()))
+        ).update(TransactionSpec(effects = listOf(setDiagnosticsEffect.of(diagnostics)))).state
+
+    @Test
+    fun equalButDistinctDiagnosticsAreBothListed() {
+        // Upstream's panel dedupes with a Set of objects, so by identity: "m0,m0".
+        val state = stateWith("\n\nb ", listOf(d(1, 4, "m0"), d(1, 4, "m0")), lintState)
+        assertEquals("m0,m0", panelDiagnostics(state.field(lintState).pieceSet).joinToString(",") { it.message })
+    }
+
+    @Test
+    fun autoPanelClosesWhenAnEditLeavesNoDecoration() {
+        // The EOF point has no piece, so deleting 3-6 leaves none: upstream "panel=false size=0".
+        val set = stateWith(
+            "abcdef",
+            listOf(
+                Diagnostic(DocPos(6), DocPos(6), Severity.WARNING, "w"),
+                d(3, 6, "e")
+            ),
+            lintDisplay(LintConfig(autoPanel = true))
+        )
+        assertEquals(true, set.field(lintPanelOpen))
+        val changed = set.update(TransactionSpec(changes = delete(3, 6))).state
+        assertEquals(false, changed.field(lintPanelOpen))
+    }
+
+    @Test
+    fun tooltipShowsTheFilteredDiagnostics() {
+        // Upstream: tooltip at 4 from the right covers 3-5 and lists "a" once "b" is filtered out.
+        val state = stateWith(
+            "hello world",
+            listOf(d(0, 5, "a"), d(3, 8, "b")),
+            lintDisplay(LintConfig(tooltipFilter = { ds -> ds.filter { it.message != "b" } }))
+        )
+        val tip = lintTooltipAt(state, 4, side = 1)!!
+        assertEquals("3-5 a", "${tip.from.value}-${tip.to.value} " + tip.diagnostics.joinToString("+") { it.message })
     }
 }
