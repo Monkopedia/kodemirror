@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 
 plugins {
     id("com.android.library")
@@ -105,6 +106,8 @@ kotlin {
             testTask {
                 useKarma {
                     useChromeHeadless()
+                    // #614: sends karma-webpack's bundle to KODEMIRROR_KARMA_WEBPACK_OUTPUT.
+                    useConfigDirectory(rootDir.resolve("karma.config.d"))
                 }
             }
         }
@@ -239,6 +242,21 @@ afterEvaluate {
         tasks.named<ProcessResources>("wasmJsTestProcessResources") {
             from(unpackSkiko)
         }
+    }
+}
+
+// #614 — keep Karma's webpack bundle out of /tmp. karma-webpack writes every browser test run's
+// bundle (~46 MB) to `os.tmpdir()/_karma_webpack_<random>` and never removes it; where /tmp is
+// RAM-backed tmpfs, hundreds of local runs used up 20 GB of memory. `karma.config.d/` points the
+// bundle at a per-task directory under build/, which `clean` removes and each run clears first,
+// so at most one run's bundle is kept per task. (Setting TMPDIR instead would also move
+// Chrome's singleton socket, whose path then exceeds the 108-byte Unix socket limit.)
+tasks.withType<KotlinJsTest>().configureEach {
+    val bundleDir = layout.buildDirectory.dir("tmp/karma-webpack/$name").get().asFile
+    environment("KODEMIRROR_KARMA_WEBPACK_OUTPUT", bundleDir.absolutePath)
+    doFirst {
+        bundleDir.deleteRecursively()
+        bundleDir.mkdirs()
     }
 }
 
