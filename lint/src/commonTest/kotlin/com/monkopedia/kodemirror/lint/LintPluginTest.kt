@@ -438,6 +438,14 @@ class LintPluginTest {
             callsAround(
                 ping,
                 LintConfig(delay = 100, needsRefresh = refreshOn(ping)),
+                LintConfig(delay = 100, needsRefresh = refreshOn(pong))
+            )
+        )
+        assertEquals(
+            "@200:calls=2 @400:calls=4",
+            callsAround(
+                ping,
+                LintConfig(delay = 100, needsRefresh = refreshOn(ping)),
                 LintConfig(delay = 100)
             )
         )
