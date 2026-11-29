@@ -100,12 +100,6 @@ data class CollapseConfig(
 
 // -- Gutter marker for deleted chunks --
 
-private val deletedChunkGutterMarker = object : GutterMarker() {
-    @Composable
-    override fun Content(theme: EditorTheme) {
-    }
-}
-
 private val unifiedChangeGutter: Extension = Prec.low(
     gutter(
         GutterConfig(

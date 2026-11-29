@@ -111,20 +111,6 @@ internal class VimHelpers(val cm: VimEditor, val vim: VimState) {
 }
 
 /**
- * Convert vim key notation to a key name.
- * e.g., "C-r" → "Ctrl-r", "CR" → "Return", "BS" → "Backspace"
- */
-private fun vimKeyToKeyName(key: String): String = key.replace(Regex("[CS]-|CR|BS")) { match ->
-    when (match.value) {
-        "C-" -> "Ctrl-"
-        "S-" -> "Shift-"
-        "CR" -> "Return"
-        "BS" -> "Backspace"
-        else -> match.value
-    }
-}
-
-/**
  * Simulate typing a key in vim mode.
  * When in insert mode and the key is a printable character that vim doesn't handle,
  * insert it into the document (simulating what EditorView would do).

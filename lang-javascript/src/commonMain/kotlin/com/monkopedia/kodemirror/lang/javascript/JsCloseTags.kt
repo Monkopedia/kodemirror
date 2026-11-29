@@ -55,7 +55,7 @@ fun autoCloseTags(): Extension = transactionFilter.of { tr ->
         return@of TransactionFilterResult.Filtered(tr)
     }
 
-    val insertedText = getInsertedText(tr.changes, doc.length)
+    val insertedText = getInsertedText(tr.changes)
     if (insertedText == null || insertedText.length != 1) {
         return@of TransactionFilterResult.Filtered(tr)
     }
@@ -192,7 +192,7 @@ private fun findAncestor(node: SyntaxNode, name: String): SyntaxNode? {
     return null
 }
 
-private fun getInsertedText(changes: ChangeSet, docLength: Int): String? {
+private fun getInsertedText(changes: ChangeSet): String? {
     var result: String? = null
     changes.iterChanges(
         f = { _, _, _, _, inserted ->

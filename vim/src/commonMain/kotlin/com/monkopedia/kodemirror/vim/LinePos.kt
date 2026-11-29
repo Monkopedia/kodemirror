@@ -37,9 +37,6 @@ data class LinePos(val line: Int, val ch: Int, val sticky: String? = null) : Com
     override fun toString(): String = "LinePos($line, $ch)"
 }
 
-/** Create a LinePos, mirroring the CM5 `LinePos(line, ch)` constructor. */
-internal fun makeCursor(line: Int, ch: Int): LinePos = LinePos(line, ch)
-
 /** Returns true if [a] is before [b] in the document. */
 internal fun cursorIsBefore(a: LinePos, b: LinePos): Boolean =
     a.line < b.line || (a.line == b.line && a.ch < b.ch)

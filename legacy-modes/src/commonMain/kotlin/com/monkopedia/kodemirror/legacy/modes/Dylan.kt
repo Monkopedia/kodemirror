@@ -62,13 +62,6 @@ private val dylanSimpleDefinition =
 private val dylanKeyword = dylanStatement + dylanSeparator + dylanOther
 
 // Lookup tables
-private val dylanWordLookup: Map<String, String> = buildMap {
-    dylanKeyword.forEach { put(it, "keyword") }
-    dylanDefinition.forEach { put(it, "definition") }
-    dylanSimpleDefinition.forEach { put(it, "simpleDefinition") }
-    dylanSignalingCalls.forEach { put(it, "signalingCalls") }
-}
-
 private val dylanStyleLookup: Map<String, String> = buildMap {
     dylanKeyword.forEach { put(it, "keyword") }
     dylanDefinition.forEach { put(it, "def") }

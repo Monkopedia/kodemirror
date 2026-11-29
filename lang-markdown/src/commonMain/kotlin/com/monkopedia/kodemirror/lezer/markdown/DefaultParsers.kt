@@ -517,11 +517,6 @@ private class LinkReferenceParser(leaf: LeafBlock) : LeafBlockParser {
         return false
     }
 
-    private fun nextStageFailed(failed: Boolean): Boolean {
-        if (failed) stage = REF_STAGE_FAILED
-        return false
-    }
-
     private fun advance(content: String): Int {
         while (true) {
             when (stage) {

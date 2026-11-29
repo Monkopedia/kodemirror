@@ -31,12 +31,6 @@ class BidiTest {
     ): List<Triple<Int, Int, Int>> =
         computeOrder(line, direction).map { Triple(it.from, it.to, it.level) }
 
-    // Helper: assert a single span
-    private fun assertSpan(spans: List<Triple<Int, Int, Int>>, from: Int, to: Int, level: Int) {
-        val match = spans.any { it.first == from && it.second == to && it.third == level }
-        assertTrue(match, "Expected span ($from, $to, $level) in $spans")
-    }
-
     @Test
     fun emptyLine() {
         val spans = computeOrder("", Direction.LTR)

@@ -25,7 +25,6 @@ import com.monkopedia.kodemirror.language.StringStream
 private fun ozWordRegexp(words: List<String>): Regex =
     Regex("^(?:(?:${words.joinToString(")|(?:")}))\b")
 
-private val ozSingleOperators = Regex("[^@!|<>#~.*\\-+\\\\/,=]")
 private val ozDoubleOperators =
     Regex("^(?:<-|:=|=<|>=|<=|<:|>:|=:|\\\\=|\\\\=:|!!|==|::)")
 private val ozTripleOperators = Regex("^(?:::|\\.\\.\\.|=<:|>=:)")

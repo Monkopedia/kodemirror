@@ -96,7 +96,6 @@ internal class EditorSessionImpl(
      * content font; 7 until then, upstream's value when nothing can be measured.
      */
     internal var defaultCharacterWidth: Float = 7f
-    internal var lastLayoutHeight: Float = 0f
     internal var hasFocus: Boolean = false
     private var lastHasFocus: Boolean = false
 

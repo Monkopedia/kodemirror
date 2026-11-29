@@ -456,19 +456,6 @@ private val ClikeConfig.statementIndentUnit: Int? get() = null
 // Language-specific token helpers
 // ---------------------------------------------------------------------------
 
-private fun clikeTokenComment(stream: StringStream, state: ClikeState): String {
-    var maybeEnd = false
-    while (true) {
-        val ch = stream.next() ?: break
-        if (ch == "/" && maybeEnd) {
-            state.tokenize = null
-            break
-        }
-        maybeEnd = ch == "*"
-    }
-    return "comment"
-}
-
 private fun tokenAtString(stream: StringStream, state: ClikeState): String {
     var next: String?
     while (true) {
