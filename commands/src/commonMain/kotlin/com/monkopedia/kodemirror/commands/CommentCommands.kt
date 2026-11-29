@@ -21,93 +21,69 @@ package com.monkopedia.kodemirror.commands
 import com.monkopedia.kodemirror.language.CommentTokens
 import com.monkopedia.kodemirror.language.commentTokens
 import com.monkopedia.kodemirror.state.ChangeSpec
-import com.monkopedia.kodemirror.state.EditorSelection
+import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.SelectionSpec
-import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.endPos
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.KeyBinding
 
+// Comment commands as `@codemirror/commands` 6.10.2 defines them (#381).
+
 /**
- * Toggle line comments on selected lines.
- *
- * Adds or removes line comment markers (e.g. `//`) at the start of each
- * selected line. If all lines are commented, uncomments; otherwise comments.
+ * Comment or uncomment the current selection: with line comments when the language has them, or
+ * with block comments around the selected lines when it only has block comments.
  */
 val toggleComment: (EditorSession) -> Boolean = { view ->
-    val tokens = getCommentTokens(view.state)
-    val line = tokens?.line
-    val block = tokens?.block
-    if (line != null) {
-        changeLineComment(view, line, CommentOption.Toggle)
-    } else if (block != null) {
-        toggleBlockCommentCommand(view, block)
-    } else {
-        false
+    val state = view.state
+    val config = getConfig(state, state.doc.lineAt(state.selection.main.from).from)
+    when {
+        config?.line != null -> toggleLineComment(view)
+        config?.block != null -> toggleBlockCommentByLine(view)
+        else -> false
     }
 }
 
-/**
- * Add line comments to selected lines.
- */
-val lineComment: (EditorSession) -> Boolean = { view ->
-    val line = getCommentTokens(view.state)?.line
-    if (line != null) {
-        changeLineComment(view, line, CommentOption.Comment)
-    } else {
-        false
-    }
+/** Comment or uncomment the current selection using line comments. */
+val toggleLineComment: (EditorSession) -> Boolean = command(CommentOption.Toggle) { option, state ->
+    changeLineComment(option, state)
 }
 
-/**
- * Remove line comments from selected lines.
- */
-val lineUncomment: (EditorSession) -> Boolean = { view ->
-    val line = getCommentTokens(view.state)?.line
-    if (line != null) {
-        changeLineComment(view, line, CommentOption.Uncomment)
-    } else {
-        false
-    }
+/** Comment the current selection using line comments. */
+val lineComment: (EditorSession) -> Boolean = command(CommentOption.Comment) { option, state ->
+    changeLineComment(option, state)
 }
 
-/**
- * Toggle block comments around the selection.
- */
-val toggleBlockComment: (EditorSession) -> Boolean = { view ->
-    val block = getCommentTokens(view.state)?.block
-    if (block != null) {
-        toggleBlockCommentCommand(view, block)
-    } else {
-        false
-    }
+/** Uncomment the current selection using line comments. */
+val lineUncomment: (EditorSession) -> Boolean = command(CommentOption.Uncomment) { option, state ->
+    changeLineComment(option, state)
 }
 
-/**
- * Add a block comment around the selection.
- */
-val blockComment: (EditorSession) -> Boolean = { view ->
-    val block = getCommentTokens(view.state)?.block
-    if (block != null) {
-        applyBlockComment(view, block, add = true)
-    } else {
-        false
-    }
+/** Comment or uncomment the current selection using block comments. */
+val toggleBlockComment: (
+    EditorSession
+) -> Boolean = command(CommentOption.Toggle) { option, state ->
+    changeBlockComment(option, state)
 }
 
-/**
- * Remove a block comment around the selection.
- */
-val blockUncomment: (EditorSession) -> Boolean = { view ->
-    val block = getCommentTokens(view.state)?.block
-    if (block != null) {
-        applyBlockComment(view, block, add = false)
-    } else {
-        false
-    }
+/** Comment the current selection using block comments. */
+val blockComment: (EditorSession) -> Boolean = command(CommentOption.Comment) { option, state ->
+    changeBlockComment(option, state)
+}
+
+/** Uncomment the current selection using block comments. */
+val blockUncomment: (EditorSession) -> Boolean = command(CommentOption.Uncomment) { option, state ->
+    changeBlockComment(option, state)
+}
+
+/** Comment or uncomment the lines around the current selection using block comments. */
+val toggleBlockCommentByLine: (
+    EditorSession
+) -> Boolean = command(CommentOption.Toggle) { option, state ->
+    changeBlockComment(option, state, selectedLineRanges(state))
 }
 
 /** Key bindings for comment commands. */
@@ -116,42 +92,222 @@ val commentKeymap: List<KeyBinding> = listOf(
     KeyBinding(key = "Alt-Shift-a", run = toggleBlockComment)
 )
 
-private fun getCommentTokens(state: EditorState): CommentTokens? = state.facet(commentTokens)
-
 private enum class CommentOption { Toggle, Comment, Uncomment }
+
+/** Upstream's `command`: dispatch what [f] builds, unchanged; false when it builds nothing. */
+private fun command(
+    option: CommentOption,
+    f: (CommentOption, EditorState) -> TransactionSpec?
+): (EditorSession) -> Boolean = { view ->
+    val state = view.state
+    if (state.readOnly) {
+        false
+    } else {
+        val tr = f(option, state)
+        if (tr == null) {
+            false
+        } else {
+            view.dispatch(tr)
+            true
+        }
+    }
+}
+
+/**
+ * Upstream reads `commentTokens` from the language data at [pos]. The port's comment tokens are a
+ * single facet, so every position gets the same ones.
+ */
+@Suppress("UNUSED_PARAMETER")
+private fun getConfig(state: EditorState, pos: DocPos): CommentTokens? = state.facet(commentTokens)
+
+private const val SEARCH_MARGIN = 50
+
+/** JavaScript's `\s`, which upstream's regular expressions here use. */
+private val jsSpace =
+    Regex(
+        "[\\t\\n\\u000b\\u000c\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
+    )
+
+private fun leadingSpace(text: String): Int = text.takeWhile {
+    jsSpace.matches(it.toString())
+}.length
+
+private fun trailingSpace(text: String): Int = text.takeLastWhile {
+    jsSpace.matches(it.toString())
+}.length
+
+private class CommentEdge(val pos: DocPos, val margin: Int)
+
+private class BlockCommentAt(val open: CommentEdge, val close: CommentEdge)
+
+/** Upstream's `findBlockComment`: whether [from]..[to] is, or is inside, a block comment. */
+private fun findBlockComment(
+    state: EditorState,
+    token: CommentTokens.BlockComment,
+    from: DocPos,
+    to: DocPos
+): BlockCommentAt? {
+    val open = token.open
+    val close = token.close
+    val textBefore = state.sliceDoc(maxOf(DocPos.ZERO, from - SEARCH_MARGIN), from)
+    val textAfter = state.sliceDoc(to, minOf(state.doc.endPos, to + SEARCH_MARGIN))
+    val spaceBefore = trailingSpace(textBefore)
+    val spaceAfter = leadingSpace(textAfter)
+    val beforeOff = textBefore.length - spaceBefore
+    if (textBefore.substring(maxOf(0, beforeOff - open.length), beforeOff) == open &&
+        textAfter.substring(spaceAfter, minOf(textAfter.length, spaceAfter + close.length)) == close
+    ) {
+        return BlockCommentAt(
+            CommentEdge(from - spaceBefore, if (spaceBefore > 0) 1 else 0),
+            CommentEdge(to + spaceAfter, if (spaceAfter > 0) 1 else 0)
+        )
+    }
+    val startText: String
+    val endText: String
+    if (to - from <= 2 * SEARCH_MARGIN) {
+        startText = state.sliceDoc(from, to)
+        endText = startText
+    } else {
+        startText = state.sliceDoc(from, from + SEARCH_MARGIN)
+        endText = state.sliceDoc(to - SEARCH_MARGIN, to)
+    }
+    val startSpace = leadingSpace(startText)
+    val endSpace = trailingSpace(endText)
+    val endOff = endText.length - endSpace - close.length
+    if (startText.substring(
+            startSpace,
+            minOf(startText.length, startSpace + open.length)
+        ) == open &&
+        endOff >= 0 &&
+        endText.substring(endOff, minOf(endText.length, endOff + close.length)) == close
+    ) {
+        val afterOpen = startText.getOrNull(startSpace + open.length)
+        val beforeClose = endText.getOrNull(endOff - 1)
+        return BlockCommentAt(
+            CommentEdge(
+                from + startSpace + open.length,
+                if (afterOpen != null && jsSpace.matches(afterOpen.toString())) 1 else 0
+            ),
+            CommentEdge(
+                to - endSpace - close.length,
+                if (beforeClose != null && jsSpace.matches(beforeClose.toString())) 1 else 0
+            )
+        )
+    }
+    return null
+}
+
+private class LineRange(val from: DocPos, var to: DocPos)
+
+/** Upstream's `selectedLineRanges`: the selected lines, from their indentation to their end. */
+private fun selectedLineRanges(state: EditorState): List<LineRange> {
+    val ranges = mutableListOf<LineRange>()
+    for (r in state.selection.ranges) {
+        val fromLine = state.doc.lineAt(r.from)
+        var toLine = if (r.to <= fromLine.to) fromLine else state.doc.lineAt(r.to)
+        if (toLine.from > fromLine.from && toLine.from == r.to) {
+            toLine = if (r.to == fromLine.to + 1) fromLine else state.doc.lineAt(r.to - 1)
+        }
+        val last = ranges.lastOrNull()
+        if (last != null && last.to > fromLine.from) {
+            last.to = toLine.to
+        } else {
+            ranges.add(LineRange(fromLine.from + leadingSpace(fromLine.text), toLine.to))
+        }
+    }
+    return ranges
+}
+
+/** Upstream's `changeBlockComment` over [ranges] (by default, the selection). */
+private fun changeBlockComment(
+    option: CommentOption,
+    state: EditorState,
+    ranges: List<LineRange> = state.selection.ranges.map { LineRange(it.from, it.to) }
+): TransactionSpec? {
+    val tokens = ranges.map { getConfig(state, it.from)?.block }
+    if (!tokens.all { it != null }) return null
+    val blocks = tokens.map { it!! }
+    val comments = ranges.mapIndexed { i, r -> findBlockComment(state, blocks[i], r.from, r.to) }
+    if (option != CommentOption.Uncomment && !comments.all { it != null }) {
+        val changes = ranges.flatMapIndexed { i, range ->
+            if (comments[i] != null) {
+                emptyList()
+            } else {
+                listOf(
+                    ChangeSpec.Single(
+                        range.from,
+                        range.from,
+                        InsertContent.StringContent(
+                            blocks[i].open + " "
+                        )
+                    ),
+                    ChangeSpec.Single(
+                        range.to,
+                        range.to,
+                        InsertContent.StringContent(
+                            " " + blocks[i].close
+                        )
+                    )
+                )
+            }
+        }
+        return TransactionSpec(changes = ChangeSpec.Set(state.changes(ChangeSpec.Multi(changes))))
+    }
+    if (option != CommentOption.Comment && comments.any { it != null }) {
+        val changes = mutableListOf<ChangeSpec>()
+        for (i in comments.indices) {
+            val comment = comments[i] ?: continue
+            val token = blocks[i]
+            changes.add(
+                ChangeSpec.Single(
+                    comment.open.pos - token.open.length,
+                    comment.open.pos + comment.open.margin
+                )
+            )
+            changes.add(
+                ChangeSpec.Single(
+                    comment.close.pos - comment.close.margin,
+                    comment.close.pos + token.close.length
+                )
+            )
+        }
+        return TransactionSpec(changes = ChangeSpec.Multi(changes))
+    }
+    return null
+}
 
 private class LineCommentInfo(
     val line: Line,
     val comment: Int,
+    val token: String,
     var indent: Int,
     val empty: Boolean,
     var single: Boolean = false
 )
 
-/**
- * Comment or uncomment every line touched by the selection, mirroring
- * upstream `changeLineComment`: the marker goes at the block's minimum
- * indentation, blank lines inside a multi-line block are skipped, and a
- * range ending at the start of a line does not include that line.
- */
-private fun changeLineComment(view: EditorSession, token: String, option: CommentOption): Boolean {
-    val state = view.state
-    if (state.readOnly) return false
-
+/** Upstream's `changeLineComment` over the selection's ranges. */
+private fun changeLineComment(option: CommentOption, state: EditorState): TransactionSpec? {
     val lines = mutableListOf<LineCommentInfo>()
     var prevLine = -1
-    for (range in state.selection.ranges) {
+    ranges@ for (range in state.selection.ranges) {
+        val from = range.from
+        val to = range.to
         val startI = lines.size
         var minIndent = Int.MAX_VALUE
-        var pos = range.from
-        while (pos <= range.to) {
+        var token: String? = null
+        var pos = from
+        while (pos <= to) {
             val line = state.doc.lineAt(pos)
-            if (line.from.value > prevLine && (range.empty || range.to > line.from)) {
+            if (token == null) {
+                token = getConfig(state, line.from)?.line ?: continue@ranges
+            }
+            if (line.from.value > prevLine && (from == to || to > line.from)) {
                 prevLine = line.from.value
-                val indent = line.text.takeWhile { it.isWhitespace() }.length
+                val indent = leadingSpace(line.text)
+                val empty = indent == line.length
                 val comment = if (line.text.startsWith(token, indent)) indent else -1
                 if (indent < line.text.length && indent < minIndent) minIndent = indent
-                lines.add(LineCommentInfo(line, comment, indent, empty = indent == line.length))
+                lines.add(LineCommentInfo(line, comment, token, indent, empty))
             }
             pos = line.to + 1
         }
@@ -162,123 +318,27 @@ private fun changeLineComment(view: EditorSession, token: String, option: Commen
         }
         if (lines.size == startI + 1) lines[startI].single = true
     }
-
-    if (
-        option != CommentOption.Uncomment &&
+    if (option != CommentOption.Uncomment &&
         lines.any { it.comment < 0 && (!it.empty || it.single) }
     ) {
         val changes = lines.filter { it.single || !it.empty }.map {
             val at = it.line.from + it.indent
-            ChangeSpec.Single(at, at, InsertContent.StringContent("$token "))
+            ChangeSpec.Single(at, at, InsertContent.StringContent(it.token + " "))
         }
         val changeSet = state.changes(ChangeSpec.Multi(changes))
-        view.dispatch(
-            TransactionSpec(
-                changes = ChangeSpec.Set(changeSet),
-                selection = SelectionSpec.EditorSelectionSpec(state.selection.map(changeSet, 1)),
-                scrollIntoView = true,
-                userEvent = "comment.line",
-                annotations = listOf(Transaction.addToHistory.of(true))
-            )
+        return TransactionSpec(
+            changes = ChangeSpec.Set(changeSet),
+            selection = SelectionSpec.EditorSelectionSpec(state.selection.map(changeSet, 1))
         )
-        return true
     }
     if (option != CommentOption.Comment && lines.any { it.comment >= 0 }) {
         val changes = lines.filter { it.comment >= 0 }.map {
             val from = it.line.from + it.comment
-            var to = from + token.length
+            var to = from + it.token.length
             if (it.line.text.getOrNull(to - it.line.from) == ' ') to += 1
             ChangeSpec.Single(from, to)
         }
-        view.dispatch(
-            TransactionSpec(
-                changes = ChangeSpec.Multi(changes),
-                scrollIntoView = true,
-                userEvent = "uncomment.line",
-                annotations = listOf(Transaction.addToHistory.of(true))
-            )
-        )
-        return true
+        return TransactionSpec(changes = ChangeSpec.Multi(changes))
     }
-    return false
-}
-
-private fun toggleBlockCommentCommand(
-    view: EditorSession,
-    block: CommentTokens.BlockComment
-): Boolean {
-    val state = view.state
-    if (state.readOnly) return false
-
-    val sel = state.selection.main
-    val text = state.sliceDoc(sel.from, sel.to)
-
-    // Check if selection is already wrapped in block comment
-    val isCommented = text.startsWith(block.open) && text.endsWith(block.close)
-
-    return applyBlockComment(view, block, add = !isCommented)
-}
-
-private fun applyBlockComment(
-    view: EditorSession,
-    block: CommentTokens.BlockComment,
-    add: Boolean
-): Boolean {
-    val state = view.state
-    if (state.readOnly) return false
-
-    val sel = state.selection.main
-    val changes = mutableListOf<ChangeSpec>()
-
-    if (add) {
-        changes.add(
-            ChangeSpec.Single(
-                sel.from,
-                sel.from,
-                InsertContent.StringContent(block.open)
-            )
-        )
-        changes.add(
-            ChangeSpec.Single(
-                sel.to,
-                sel.to,
-                InsertContent.StringContent(block.close)
-            )
-        )
-    } else {
-        val text = state.sliceDoc(sel.from, sel.to)
-        if (text.startsWith(block.open) && text.endsWith(block.close)) {
-            changes.add(
-                ChangeSpec.Single(sel.from, sel.from + block.open.length)
-            )
-            changes.add(
-                ChangeSpec.Single(
-                    sel.to - block.close.length,
-                    sel.to
-                )
-            )
-        } else {
-            return false
-        }
-    }
-
-    val newSelFrom = sel.from
-    val newSelTo = if (add) {
-        sel.to + block.open.length + block.close.length
-    } else {
-        sel.to - block.open.length - block.close.length
-    }
-
-    view.dispatch(
-        TransactionSpec(
-            changes = ChangeSpec.Multi(changes),
-            selection = SelectionSpec.EditorSelectionSpec(
-                EditorSelection.single(newSelFrom, newSelTo)
-            ),
-            scrollIntoView = true,
-            userEvent = if (add) "comment.block" else "uncomment.block",
-            annotations = listOf(Transaction.addToHistory.of(true))
-        )
-    )
-    return true
+    return null
 }

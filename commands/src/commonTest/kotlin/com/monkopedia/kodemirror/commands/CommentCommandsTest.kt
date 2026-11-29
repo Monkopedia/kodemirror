@@ -28,7 +28,6 @@ import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * Ported from upstream `@codemirror/commands` `test/test-comment.ts` (#116).
@@ -93,16 +92,14 @@ class CommentCommandsTest {
     }
 
     @Test
-    fun blockCommentTogglesAroundSelectionRoundTrip() {
-        // Spacing of the inserted block tokens isn't pinned here (kodemirror omits the
-        // inner padding upstream adds — a cosmetic difference, tracked separately); this
-        // asserts the toggle wraps then cleanly removes the block tokens.
+    fun blockCommentOnACursorPadsAndDoesNotRoundTrip() {
+        // As upstream (`@codemirror/commands` 6.10.2, `issue-381/roundtrip.mjs`): the tokens are
+        // padded, and the cursor stays before the comment, so a second toggle finds no comment
+        // around it and comments again.
         val v = view("ab|c", blockConfig)
         toggleBlockComment(v)
-        val commented = v.state.doc.toString()
-        assertTrue(commented.contains("/*") && commented.contains("*/"), "wrapped: $commented")
-        assertTrue(commented != "abc", "should change the doc")
+        assertEquals("ab/*  */c", v.state.doc.toString())
         toggleBlockComment(v)
-        assertEquals("abc", v.state.doc.toString(), "block uncomment should restore original")
+        assertEquals("ab/*  *//*  */c", v.state.doc.toString())
     }
 }
