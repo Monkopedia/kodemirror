@@ -62,4 +62,11 @@ class CssUpstreamVersionTest {
             "NumberLiteral),\")\"),Block(\"{\",\"}\")))",
         parse("@container style(--a: 1) {}")
     )
+
+    // #595: the 1.3.1 tables recovered with the error nodes outside TagName.
+    @Test
+    fun errorRecoveryKeepsErrorsInsideTagName() = assertEquals(
+        "StyleSheet(RuleSet(TagSelector(TagName(⚠,⚠)),⚠))",
+        parse("a = 1")
+    )
 }
