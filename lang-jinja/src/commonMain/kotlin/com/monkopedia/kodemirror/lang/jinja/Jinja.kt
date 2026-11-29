@@ -39,7 +39,7 @@ import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun statementIndent(except: Regex): (TreeIndentContext) -> Int? = { context ->
     val back = except.containsMatchIn(context.textAfter)
     context.lineIndent(DocPos(context.node.from)) + (if (back) 0 else context.unit)
@@ -64,11 +64,13 @@ val jinjaTagLanguage: LRLanguage = LRLanguage.define(
                     when (type.name) {
                         "Tag" -> delimitedIndent(closing = "%}")
                         "IfStatement", "ForStatement" ->
-                            statementIndent(Regex("""^\s*(\{%-?\s*)?(endif|endfor|else|elif)\b"""))
+                            statementIndent(
+                                jsRegex("""^\s*(\{%-?\s*)?(endif|endfor|else|elif)\b""")
+                            )
                         "RawStatement", "BlockStatement", "MacroStatement", "CallStatement",
                         "FilterStatement", "SetStatement", "TransStatement", "WithStatement",
                         "AutoescapeStatement" ->
-                            statementIndent(Regex("""^\s*(\{%-?\s*)?end\w"""))
+                            statementIndent(jsRegex("""^\s*(\{%-?\s*)?end\w"""))
                         else -> null
                     }
                 },

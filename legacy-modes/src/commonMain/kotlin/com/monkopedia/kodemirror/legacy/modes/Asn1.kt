@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val asn1Keywords = (
     "DEFINITIONS OBJECTS IF DERIVED INFORMATION ACTION REPLY ANY " +
         "NAMED CHARACTERIZED BEHAVIOUR REGISTERED WITH AS IDENTIFIED " +
@@ -189,7 +189,7 @@ fun asn1(indentStatements: Boolean = true): StreamParser<Asn1State> =
 
         override val languageData: Map<String, Any>
             get() = mapOf(
-                "indentOnInput" to Regex("""^\s*[{}]$"""),
+                "indentOnInput" to jsRegex("""^\s*[{}]$"""),
                 "commentTokens" to mapOf("line" to "--")
             )
 

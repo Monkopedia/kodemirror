@@ -18,6 +18,8 @@
  */
 package com.monkopedia.kodemirror.legacy.modes
 
+import com.monkopedia.kodemirror.state.jsRegex
+
 val nsis = simpleMode(
     SimpleModeConfig(
         states = mapOf(
@@ -45,7 +47,7 @@ val nsis = simpleMode(
                 ),
                 // Compile Time Commands
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:!(addincludedir|addplugindir|appendfile|assert|cd|" +
                             "define|delfile|echo|error|execute|finalize|getdllversion|" +
                             "gettlbversion|include|insertmacro|macro|macroend|makensis|" +
@@ -58,7 +60,7 @@ val nsis = simpleMode(
                 ),
                 // Conditional Compilation
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:!(if(?:n?def)?|ifmacron?def|macro))\\b",
                         RegexOption.IGNORE_CASE
                     ),
@@ -67,7 +69,7 @@ val nsis = simpleMode(
                     sol = true
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:!(else|endif|macroend))\\b",
                         RegexOption.IGNORE_CASE
                     ),
@@ -78,7 +80,7 @@ val nsis = simpleMode(
                 // Runtime Commands
                 @Suppress("ktlint:standard:max-line-length")
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:Abort|AddBrandingImage|AddSize|AllowRootDirInstall|" +
                             "AllowSkipFiles|AutoCloseWindow|BGFont|BGGradient|" +
                             "BrandingText|BringToFront|Call|CallInstDLL|Caption|" +
@@ -140,7 +142,7 @@ val nsis = simpleMode(
                     sol = true
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:Function|PageEx|Section(?:Group)?)\\b",
                         RegexOption.IGNORE_CASE
                     ),
@@ -149,7 +151,7 @@ val nsis = simpleMode(
                     sol = true
                 ),
                 SimpleModeRule(
-                    regex = Regex(
+                    regex = jsRegex(
                         "^\\s*(?:(?:Function|PageEx|Section(?:Group)?)End)\\b",
                         RegexOption.IGNORE_CASE
                     ),

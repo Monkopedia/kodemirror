@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val puppetVariableRegex = Regex(
     "(\\{)?([a-z][a-z0-9_]*)?((::[a-z][a-z0-9_]*)*::)?[a-zA-Z0-9_]+(\\})?"
 )
@@ -83,10 +83,10 @@ private fun puppetTokenString(stream: StringStream, state: PuppetState): String 
 
 private fun puppetTokenize(stream: StringStream, state: PuppetState): String? {
     val word = stream.match(Regex("^[\\w]+"), false)
-    val attribute = stream.match(Regex("^(\\s+)?\\w+\\s+=>.*"), false)
-    val resource = stream.match(Regex("^(\\s+)?[\\w:_]+(\\s+)?\\{"), false)
+    val attribute = stream.match(jsRegex("^(\\s+)?\\w+\\s+=>.*"), false)
+    val resource = stream.match(jsRegex("^(\\s+)?[\\w:_]+(\\s+)?\\{"), false)
     val specialResource = stream.match(
-        Regex("^(\\s+)?@{1,2}[\\w:_]+(\\s+)?\\{"),
+        jsRegex("^(\\s+)?@{1,2}[\\w:_]+(\\s+)?\\{"),
         false
     )
 
@@ -106,26 +106,26 @@ private fun puppetTokenize(stream: StringStream, state: PuppetState): String? {
     }
     // In a definition?
     if (state.inDefinition) {
-        if (stream.match(Regex("^(\\s+)?[\\w:_]+(\\s+)?")) != null) {
+        if (stream.match(jsRegex("^(\\s+)?[\\w:_]+(\\s+)?")) != null) {
             return "def"
         }
-        stream.match(Regex("^\\s+\\{"))
+        stream.match(jsRegex("^\\s+\\{"))
         state.inDefinition = false
     }
     // In an include?
     if (state.inInclude) {
-        stream.match(Regex("^(\\s+)?\\S+(\\s+)?"))
+        stream.match(jsRegex("^(\\s+)?\\S+(\\s+)?"))
         state.inInclude = false
         return "def"
     }
     // Function call?
-    if (stream.match(Regex("^(\\s+)?\\w+\\(")) != null) {
+    if (stream.match(jsRegex("^(\\s+)?\\w+\\(")) != null) {
         stream.backUp(1)
         return "def"
     }
     // Attribute?
     if (attribute != null) {
-        stream.match(Regex("^(\\s+)?\\w+"))
+        stream.match(jsRegex("^(\\s+)?\\w+"))
         return "tag"
     }
     // Puppet specific word?
@@ -133,7 +133,7 @@ private fun puppetTokenize(stream: StringStream, state: PuppetState): String? {
     if (wordStr != null && puppetWords.containsKey(wordStr)) {
         stream.backUp(1)
         stream.match(Regex("^[\\w]+"))
-        if (stream.match(Regex("^\\s+\\S+\\s+\\{"), false) != null) {
+        if (stream.match(jsRegex("^\\s+\\S+\\s+\\{"), false) != null) {
             state.inDefinition = true
         }
         if (wordStr == "include") {
@@ -142,19 +142,19 @@ private fun puppetTokenize(stream: StringStream, state: PuppetState): String? {
         return puppetWords[wordStr]
     }
     // Reference?
-    if (wordStr != null && Regex("(^|\\s+)[A-Z][\\w:_]+").containsMatchIn(wordStr)) {
+    if (wordStr != null && jsRegex("(^|\\s+)[A-Z][\\w:_]+").containsMatchIn(wordStr)) {
         stream.backUp(1)
-        stream.match(Regex("^(^|\\s+)[A-Z][\\w:_]+"))
+        stream.match(jsRegex("^(^|\\s+)[A-Z][\\w:_]+"))
         return "def"
     }
     // Resource?
     if (resource != null) {
-        stream.match(Regex("^(\\s+)?[\\w:_]+"))
+        stream.match(jsRegex("^(\\s+)?[\\w:_]+"))
         return "def"
     }
     // Special resource?
     if (specialResource != null) {
-        stream.match(Regex("^(\\s+)?@{1,2}"))
+        stream.match(jsRegex("^(\\s+)?@{1,2}"))
         return "atom"
     }
     // Comment

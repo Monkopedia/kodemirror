@@ -31,7 +31,7 @@ import com.monkopedia.kodemirror.language.foldNodeProp
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer C++ parser, extended with
  * highlighting and indentation information.
@@ -43,9 +43,9 @@ val cppLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when {
                         type.name == "IfStatement" ->
-                            continuedIndent(except = Regex("""^\s*(\{|else\b)"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|else\b)"""))
                         type.name == "TryStatement" ->
-                            continuedIndent(except = Regex("""^\s*(\{|catch)\b"""))
+                            continuedIndent(except = jsRegex("""^\s*(\{|catch)\b"""))
                         type.name == "LabeledStatement" -> flatIndent
                         type.name == "CaseStatement" -> { cx -> cx.baseIndent + cx.unit }
                         type.name == "BlockComment" -> { _ -> null }

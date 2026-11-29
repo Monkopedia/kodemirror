@@ -38,19 +38,19 @@ import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val jsIndentProp: NodePropSource<*> = indentNodeProp.add { type ->
     when {
         type.name == "IfStatement" ->
-            continuedIndent(except = Regex("""^\s*(\{|else\b)"""))
+            continuedIndent(except = jsRegex("""^\s*(\{|else\b)"""))
         type.name == "TryStatement" ->
-            continuedIndent(except = Regex("""^\s*(\{|catch\b|finally\b)"""))
+            continuedIndent(except = jsRegex("""^\s*(\{|catch\b|finally\b)"""))
         type.name == "LabeledStatement" -> flatIndent
         type.name == "SwitchBody" -> { cx ->
             val after = cx.textAfter
-            val closed = Regex("""^\s*\}""").containsMatchIn(after)
+            val closed = jsRegex("""^\s*\}""").containsMatchIn(after)
             val isCase =
-                Regex("""^\s*(case|default)\b""").containsMatchIn(after)
+                jsRegex("""^\s*(case|default)\b""").containsMatchIn(after)
             val unit = getIndentUnit(cx.state)
             cx.baseIndent + (
                 if (closed) {
@@ -67,18 +67,18 @@ private val jsIndentProp: NodePropSource<*> = indentNodeProp.add { type ->
         type.name == "TemplateString" || type.name == "BlockComment" ->
             { _ -> null }
         type.name == "JSXElement" -> { cx ->
-            val closed = Regex("""^\s*</""").containsMatchIn(cx.textAfter)
+            val closed = jsRegex("""^\s*</""").containsMatchIn(cx.textAfter)
             cx.lineIndent(DocPos(cx.node.from)) + if (closed) 0 else cx.unit
         }
         type.name == "JSXEscape" -> { cx ->
-            val closed = Regex("""\s*\}""").containsMatchIn(cx.textAfter)
+            val closed = jsRegex("""\s*\}""").containsMatchIn(cx.textAfter)
             cx.lineIndent(DocPos(cx.node.from)) + if (closed) 0 else cx.unit
         }
         type.name == "JSXOpenTag" || type.name == "JSXSelfClosingTag" -> { cx ->
             cx.column(cx.node.from) + cx.unit
         }
         type.`is`("Statement") || type.name == "Property" ->
-            continuedIndent(except = Regex("""^\s*\{"""))
+            continuedIndent(except = jsRegex("""^\s*\{"""))
         else -> null
     }
 }

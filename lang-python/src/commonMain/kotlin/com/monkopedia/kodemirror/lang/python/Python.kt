@@ -31,7 +31,7 @@ import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.common.SyntaxNode
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun innerBody(context: TreeIndentContext): SyntaxNode? {
     val lineIndent = context.lineIndent(context.pos, -1)
     var found: SyntaxNode? = null
@@ -64,9 +64,9 @@ private fun indentBody(context: TreeIndentContext, node: SyntaxNode): Int? {
     val base = context.baseIndentFor(node)
     val line = context.lineAt(context.pos, -1)
     val to = line.from + line.text.length
-    if (Regex("""^\s*($|#)""").containsMatchIn(line.text) &&
+    if (jsRegex("""^\s*($|#)""").containsMatchIn(line.text) &&
         context.node.to < to.value + 100 &&
-        !Regex("""\S""").containsMatchIn(
+        !jsRegex("""\S""").containsMatchIn(
             context.state.doc.sliceString(to, DocPos(context.node.to))
         ) &&
         context.lineIndent(context.pos, -1) <= base
@@ -75,7 +75,7 @@ private fun indentBody(context: TreeIndentContext, node: SyntaxNode): Int? {
     }
     // A normally deindenting keyword that appears at a higher indentation than the block
     // should probably be handled by the next level.
-    if (Regex("""^\s*(else:|elif |except |finally:|case\s+[^=:]+:)""")
+    if (jsRegex("""^\s*(else:|elif |except |finally:|case\s+[^=:]+:)""")
             .containsMatchIn(context.textAfter) &&
         context.lineIndent(context.pos, -1) > base
     ) {
@@ -96,7 +96,7 @@ val pythonLanguage: LRLanguage = LRLanguage.define(
                     when (type.name) {
                         "Body" -> { cx ->
                             val body =
-                                if (Regex("""^\s*(#|$)""").containsMatchIn(cx.textAfter)) {
+                                if (jsRegex("""^\s*(#|$)""").containsMatchIn(cx.textAfter)) {
                                     innerBody(cx) ?: cx.node
                                 } else {
                                     cx.node
@@ -108,7 +108,7 @@ val pythonLanguage: LRLanguage = LRLanguage.define(
                             indentBody(cx, inner ?: cx.node) ?: cx.continueAt()
                         }
                         "IfStatement" -> { cx ->
-                            if (Regex("""^\s*(else:|elif )""")
+                            if (jsRegex("""^\s*(else:|elif )""")
                                     .containsMatchIn(cx.textAfter)
                             ) {
                                 cx.baseIndent
@@ -117,14 +117,14 @@ val pythonLanguage: LRLanguage = LRLanguage.define(
                             }
                         }
                         "ForStatement", "WhileStatement" -> { cx ->
-                            if (Regex("""^\s*else:""").containsMatchIn(cx.textAfter)) {
+                            if (jsRegex("""^\s*else:""").containsMatchIn(cx.textAfter)) {
                                 cx.baseIndent
                             } else {
                                 cx.continueAt()
                             }
                         }
                         "TryStatement" -> { cx ->
-                            if (Regex("""^\s*(except[ :]|finally:|else:)""")
+                            if (jsRegex("""^\s*(except[ :]|finally:|else:)""")
                                     .containsMatchIn(cx.textAfter)
                             ) {
                                 cx.baseIndent
@@ -133,7 +133,7 @@ val pythonLanguage: LRLanguage = LRLanguage.define(
                             }
                         }
                         "MatchStatement" -> { cx ->
-                            if (Regex("""^\s*case """).containsMatchIn(cx.textAfter)) {
+                            if (jsRegex("""^\s*case """).containsMatchIn(cx.textAfter)) {
                                 cx.baseIndent + cx.unit
                             } else {
                                 cx.continueAt()

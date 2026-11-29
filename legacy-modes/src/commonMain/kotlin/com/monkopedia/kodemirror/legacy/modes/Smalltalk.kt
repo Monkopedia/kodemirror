@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val stSpecialChars = Regex("[+\\-/\\\\*~<>=@%|&?!.,:;^]")
 private val stKeywords = Regex("^(true|false|nil|self|super|thisContext)$")
 
@@ -66,7 +66,7 @@ private fun stNext(stream: StringStream, context: StContext, state: SmalltalkSta
             stream.next()
             token = stNextSymbol(stream, StContext(::stNextSymbol, context), state)
         } else {
-            if (stream.eatWhile(Regex("[^\\s.{}\\[\\]()]")) != null) {
+            if (stream.eatWhile(jsRegex("[^\\s.{}\\[\\]()]")) != null) {
                 token = StToken("string.special", context, false)
             } else {
                 token = StToken("meta", context, false)
@@ -74,7 +74,7 @@ private fun stNext(stream: StringStream, context: StContext, state: SmalltalkSta
         }
     } else if (aChar == "$") {
         if (stream.next() == "<") {
-            stream.eatWhile(Regex("[^\\s>]"))
+            stream.eatWhile(jsRegex("[^\\s>]"))
             stream.next()
         }
         token = StToken("string.special", context, false)
@@ -176,7 +176,7 @@ val smalltalk: StreamParser<SmalltalkState> = object : StreamParser<SmalltalkSta
     override val name: String get() = "smalltalk"
 
     override val languageData: Map<String, Any>
-        get() = mapOf("indentOnInput" to Regex("^\\s*\\]$"))
+        get() = mapOf("indentOnInput" to jsRegex("^\\s*\\]$"))
 
     override fun startState(indentUnit: Int): SmalltalkState {
         val state = SmalltalkState()

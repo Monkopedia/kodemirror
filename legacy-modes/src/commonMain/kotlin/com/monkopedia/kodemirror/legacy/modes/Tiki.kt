@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class TikiContext(
     val prev: TikiContext?,
     val pluginName: String?,
@@ -130,7 +130,7 @@ val tiki: StreamParser<TikiState> = object : StreamParser<TikiState> {
             state.tokenize = inAttribute(ch)
             return state.tokenize(stream, state)
         } else {
-            stream.eatWhile(Regex("[^\\s\\u00a0=\"'/?]"))
+            stream.eatWhile(jsRegex("[^\\s\\u00a0=\"'/?]"))
             return "keyword"
         }
     }
@@ -148,7 +148,7 @@ val tiki: StreamParser<TikiState> = object : StreamParser<TikiState> {
             "{" -> {
                 stream.eat("/")
                 stream.eatSpace()
-                stream.eatWhile(Regex("[^\\s\\u00a0=\"'/?}(]"))
+                stream.eatWhile(jsRegex("[^\\s\\u00a0=\"'/?}(]"))
                 state.tokenize = ::inPlugin
                 return "tag"
             }

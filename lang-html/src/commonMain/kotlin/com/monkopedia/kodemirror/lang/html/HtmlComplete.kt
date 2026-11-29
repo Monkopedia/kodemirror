@@ -28,7 +28,7 @@ import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.endPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * Specification for a single HTML tag's attributes. Attribute values
  * of `null` mean free-form text; a list of strings provides
@@ -555,7 +555,7 @@ private fun completeTag(
     from: DocPos,
     to: DocPos
 ): CompletionResult {
-    val end = if (Regex(
+    val end = if (jsRegex(
             "\\s*>"
         ).containsMatchIn(
             state.doc.sliceString(to, minOf(to + 5, state.doc.endPos))
@@ -586,7 +586,7 @@ private fun completeCloseTag(
     from: DocPos,
     to: DocPos
 ): CompletionResult {
-    val end = if (Regex(
+    val end = if (jsRegex(
             "\\s*>"
         ).containsMatchIn(
             state.doc.sliceString(to, minOf(to + 5, state.doc.endPos))
@@ -688,7 +688,7 @@ private fun completeAttrValue(
                 textBase = base.substring(1)
                 adjustedFrom += 1
             } else {
-                token = Regex("^[^\\s<>='\"]*$")
+                token = jsRegex("^[^\\s<>='\"]*$")
             }
             for (value in attrs) {
                 options.add(

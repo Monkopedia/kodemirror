@@ -647,6 +647,13 @@ public final class com/monkopedia/kodemirror/state/InsertContent$TextContent : c
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/monkopedia/kodemirror/state/JsRegexKt {
+	public static final fun jsRegex (Ljava/lang/String;)Lkotlin/text/Regex;
+	public static final fun jsRegex (Ljava/lang/String;Ljava/util/Set;)Lkotlin/text/Regex;
+	public static final fun jsRegex (Ljava/lang/String;Lkotlin/text/RegexOption;)Lkotlin/text/Regex;
+	public static final fun jsRegexPattern (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class com/monkopedia/kodemirror/state/LanguageDataEntry {
 	public fun <init> (Lcom/monkopedia/kodemirror/state/LanguageDataKey;Ljava/lang/Object;)V
 	public final fun component1 ()Lcom/monkopedia/kodemirror/state/LanguageDataKey;

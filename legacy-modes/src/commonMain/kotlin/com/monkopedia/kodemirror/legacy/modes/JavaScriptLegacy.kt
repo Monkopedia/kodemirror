@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private data class JsKw(val type: String, val style: String)
 
 private val jsKeywords: Map<String, JsKw> = run {
@@ -55,8 +55,8 @@ private val jsIsOperatorChar = Regex("[+\\-*&%=<>!?|~^@]")
 private const val JS_BRACKETS = "([{}])"
 private val jsStringDelimiter = Regex("[\"'/`]")
 private val jsTsReturnType =
-    Regex(":\\s*(?:\\w+(?:<[^>]*>|\\[\\])?|\\{[^}]*\\})\\s*\$")
-private val jsElseAhead = Regex("^\\s*else\\b")
+    jsRegex(":\\s*(?:\\w+(?:<[^>]*>|\\[\\])?|\\{[^}]*\\})\\s*\$")
+private val jsElseAhead = jsRegex("^\\s*else\\b")
 private val jsNoPopAfter = Regex("^[,\\.=+\\-*:?\\[\\(]")
 private val jsCaseAhead = Regex("^(?:case|default)\\b")
 private val jsIsJsonldKeyword =
@@ -151,7 +151,7 @@ internal fun mkJavaScript(config: JavaScriptConfig): StreamParser<JavaScriptStat
             ).containsMatchIn(state.lastType) ||
             (
                 state.lastType == "quasi" &&
-                    Regex("\\{\\s*\$").containsMatchIn(
+                    jsRegex("\\{\\s*\$").containsMatchIn(
                         stream.string.substring(0, stream.pos - backUp)
                     )
                 )
@@ -239,7 +239,7 @@ internal fun mkJavaScript(config: JavaScriptConfig): StreamParser<JavaScriptStat
             (
                 ch == "-" &&
                     stream.match("->") &&
-                    !Regex("\\S").containsMatchIn(
+                    !jsRegex("\\S").containsMatchIn(
                         stream.string.substring(0, stream.start)
                     )
                 )
@@ -269,7 +269,7 @@ internal fun mkJavaScript(config: JavaScriptConfig): StreamParser<JavaScriptStat
                 }
                 if (word == "async" &&
                     stream.match(
-                        Regex("^(\\s|\\/\\*([^*]|\\*(?!\\/))*?\\*\\/)*[\\[(\\w]"),
+                        jsRegex("^(\\s|\\/\\*([^*]|\\*(?!\\/))*?\\*\\/)*[\\[(\\w]"),
                         false
                     ) != null
                 ) {
@@ -541,7 +541,7 @@ internal fun mkJavaScript(config: JavaScriptConfig): StreamParser<JavaScriptStat
         // Upstream sets `commentTokens: undefined` in JSON mode; a Kotlin map can't hold that, so
         // the key is left out instead.
         override val languageData: Map<String, Any> = buildMap {
-            put("indentOnInput", Regex("""^\s*(?:case .*?:|default:|\{|\})$"""))
+            put("indentOnInput", jsRegex("""^\s*(?:case .*?:|default:|\{|\})$"""))
             if (!jsonMode) {
                 put(
                     "commentTokens",

@@ -28,7 +28,7 @@ import com.monkopedia.kodemirror.language.foldNodeProp
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer XML parser, extended with
  * highlighting and indentation information.
@@ -47,7 +47,7 @@ val xmlLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when (type.name) {
                         "Element" -> { cx ->
-                            val closed = Regex("""^\s*</""").containsMatchIn(cx.textAfter)
+                            val closed = jsRegex("""^\s*</""").containsMatchIn(cx.textAfter)
                             cx.lineIndent(DocPos(cx.node.from)) + if (closed) 0 else cx.unit
                         }
                         "OpenTag", "CloseTag", "SelfClosingTag" -> { cx ->

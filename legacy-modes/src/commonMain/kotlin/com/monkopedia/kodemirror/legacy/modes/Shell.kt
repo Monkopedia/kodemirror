@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val shellWords: Map<String, String> = buildMap {
     val commonAtoms = listOf("true", "false")
     val commonKeywords = listOf(
@@ -94,7 +94,7 @@ private fun shellTokenBase(stream: StringStream, state: ShellState): String? {
     if (ch == "<") {
         if (stream.match("<<")) return "operator"
         val heredoc = stream.match(
-            Regex("^<-?\\s*(?:['\"]([^'\"]*)['\"]|([^'\"\\s]*))")
+            jsRegex("^<-?\\s*(?:['\"]([^'\"]*)['\"]|([^'\"\\s]*))")
         )
         if (heredoc != null) {
             val delim = if (heredoc.groupValues[1].isNotEmpty()) {

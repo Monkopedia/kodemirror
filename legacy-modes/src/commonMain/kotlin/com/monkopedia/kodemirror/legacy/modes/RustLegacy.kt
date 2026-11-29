@@ -19,7 +19,7 @@
 package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
-
+import com.monkopedia.kodemirror.state.jsRegex
 /** Stream parser for Rust. */
 val rustLegacy: StreamParser<SimpleModeState> = simpleMode(
     SimpleModeConfig(
@@ -51,7 +51,7 @@ val rustLegacy: StreamParser<SimpleModeState> = simpleMode(
                     token = "number"
                 ),
                 SimpleModeRule(
-                    Regex(
+                    jsRegex(
                         """(let(?:\s+mut)?|fn|enum|mod|struct|type|union)""" +
                             """(\s+)([a-zA-Z_][a-zA-Z0-9_]*)"""
                     ),
@@ -79,7 +79,7 @@ val rustLegacy: StreamParser<SimpleModeState> = simpleMode(
                     token = "builtin"
                 ),
                 SimpleModeRule(
-                    Regex("""\b(fn)(\s+)([a-zA-Z_][a-zA-Z0-9_]*)"""),
+                    jsRegex("""\b(fn)(\s+)([a-zA-Z_][a-zA-Z0-9_]*)"""),
                     token = listOf("keyword", null, "def")
                 ),
                 SimpleModeRule(Regex("""#!?\[.*\]"""), token = "meta"),
@@ -110,7 +110,7 @@ val rustLegacy: StreamParser<SimpleModeState> = simpleMode(
         ),
         languageData = mapOf(
             "dontIndentStates" to listOf("comment"),
-            "indentOnInput" to Regex("^\\s*}$"),
+            "indentOnInput" to jsRegex("^\\s*}$"),
             "commentTokens" to mapOf(
                 "line" to "//",
                 "block" to mapOf("open" to "/*", "close" to "*/")

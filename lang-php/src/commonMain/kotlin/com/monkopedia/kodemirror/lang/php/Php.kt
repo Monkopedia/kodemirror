@@ -31,7 +31,7 @@ import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.indentNodeProp
 import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer PHP parser, extended with
  * highlighting and indentation information.
@@ -43,16 +43,16 @@ val phpLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when {
                         type.name == "IfStatement" -> continuedIndent(
-                            except = Regex("""^\s*(\{|else\b|elseif\b|endif\b)""")
+                            except = jsRegex("""^\s*(\{|else\b|elseif\b|endif\b)""")
                         )
                         type.name == "TryStatement" -> continuedIndent(
-                            except = Regex("""^\s*(\{|catch\b|finally\b)""")
+                            except = jsRegex("""^\s*(\{|catch\b|finally\b)""")
                         )
                         type.name == "SwitchBody" -> { cx ->
                             val after = cx.textAfter
-                            val closed = Regex("""^\s*\}""").containsMatchIn(after)
+                            val closed = jsRegex("""^\s*\}""").containsMatchIn(after)
                             val isCase =
-                                Regex("""^\s*(case|default)\b""").containsMatchIn(after)
+                                jsRegex("""^\s*(case|default)\b""").containsMatchIn(after)
                             val unit = getIndentUnit(cx.state)
                             cx.baseIndent + (
                                 if (closed) {

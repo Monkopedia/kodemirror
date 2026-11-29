@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val swiftKeywords = (
     "_,var,let,actor,class,enum,extension,import,protocol,struct,func,typealias," +
         "associatedtype,open,public,internal,fileprivate,private,deinit,init,new,override," +
@@ -223,7 +223,7 @@ val swiftLang: StreamParser<SwiftState> = object : StreamParser<SwiftState> {
     }
 
     private fun pushContext(state: SwiftState, stream: StringStream) {
-        val matchRes = stream.match(Regex("^\\s*($|/[/*]|[)}\\]])"), false)
+        val matchRes = stream.match(jsRegex("^\\s*($|/[/*]|[)}\\]])"), false)
         val align = if (matchRes != null) null else stream.column() + 1
         state.context = SwiftContext(
             prev = state.context,

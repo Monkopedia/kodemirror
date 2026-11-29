@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val textileTokenStyles = mapOf(
     "addition" to "inserted",
     "attributes" to "propertyName",
@@ -139,14 +139,14 @@ private val textileSingles: Map<String, Any> = mapOf(
     "bc" to "bc",
     "bq" to "bq",
     "definitionList" to Regex("- .*?:=+"),
-    "definitionListEnd" to Regex(".*=:\\s*$"),
+    "definitionListEnd" to jsRegex(".*=:\\s*$"),
     "div" to "div",
     "drawTable" to Regex("\\|.*\\|"),
     "foot" to Regex("fn\\d+"),
     "header" to Regex("h[1-6]"),
-    "html" to Regex("\\s*<(?:/)?(\\w+)(?:[^>]+)?>(?:[^<]+<\\/\\1>)?"),
-    "link" to Regex("[^\"]+ \":\\S"),
-    "linkDefinition" to Regex("\\[[^\\s\\]]+\\]\\S+"),
+    "html" to jsRegex("\\s*<(?:/)?(\\w+)(?:[^>]+)?>(?:[^<]+<\\/\\1>)?"),
+    "link" to jsRegex("[^\"]+ \":\\S"),
+    "linkDefinition" to jsRegex("\\[[^\\s\\]]+\\]\\S+"),
     "list" to Regex("(?:#+|\\*+)"),
     "notextile" to "notextile",
     "para" to "p",
@@ -174,7 +174,7 @@ private fun textileMakeRe(vararg parts: Any): Regex {
             else -> arg.toString()
         }
     }
-    return Regex(pattern)
+    return jsRegex(pattern)
 }
 
 private fun textileChoiceRe(vararg parts: Any): Regex {
@@ -284,7 +284,7 @@ private fun textileTogglePhraseModifier(
     if (getTextileFlag(state, phraseModifier)) {
         if ((charAfter == null || Regex("\\W").containsMatchIn(charAfter)) &&
             charBefore != null &&
-            Regex("\\S").containsMatchIn(charBefore)
+            jsRegex("\\S").containsMatchIn(charBefore)
         ) {
             val type = textileTokenStyles(state)
             setTextileFlag(state, phraseModifier, false)
@@ -292,8 +292,8 @@ private fun textileTogglePhraseModifier(
         }
     } else if ((charBefore == null || Regex("\\W").containsMatchIn(charBefore)) &&
         charAfter != null &&
-        Regex("\\S").containsMatchIn(charAfter) &&
-        stream.match(Regex("^.*\\S${closeRE.pattern}(?:\\W|$)"), consume = false) != null
+        jsRegex("\\S").containsMatchIn(charAfter) &&
+        stream.match(jsRegex("^.*\\S${closeRE.pattern}(?:\\W|$)"), consume = false) != null
     ) {
         setTextileFlag(state, phraseModifier, true)
         state.mode = ::textileModeAttributes
@@ -348,7 +348,7 @@ private fun textileHandlePhraseModifier(
     if (ch == "!") {
         val type =
             textileTogglePhraseModifier(stream, state, "image", Regex("(?:\\([^)]+\\))?!"), 1)
-        stream.match(Regex("^:\\S+"))
+        stream.match(jsRegex("^:\\S+"))
         return type
     }
     return textileTokenStyles(state)
@@ -444,7 +444,7 @@ private fun textileModeList(stream: StringStream, state: TextileState): String? 
 private fun textileModeLink(stream: StringStream, state: TextileState): String? {
     state.mode = ::textileModeText
     return if (stream.match(textileRe("link")) != null) {
-        stream.match(Regex("\\S+"))
+        stream.match(jsRegex("\\S+"))
         textileTokenStyles["link"]
     } else {
         textileTokenStyles(state)
@@ -459,7 +459,7 @@ private fun textileModeLinkDefinition(stream: StringStream, state: TextileState)
 private fun textileModeDefinitionList(stream: StringStream, state: TextileState): String? {
     stream.match(textileRe("definitionList"))
     state.layoutType = "definitionList"
-    if (stream.match(Regex("\\s*$")) != null) {
+    if (stream.match(jsRegex("\\s*$")) != null) {
         state.spanningLayout = true
     } else {
         state.mode = ::textileModeAttributes

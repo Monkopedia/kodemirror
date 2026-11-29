@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val dLangBlockKeywordsStr =
     "body catch class do else enum for foreach foreach_reverse if in interface mixin " +
         "out scope struct switch try union unittest version while with"
@@ -242,7 +242,7 @@ val d: StreamParser<DState> = object : StreamParser<DState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*[{}]$"),
+            "indentOnInput" to jsRegex("^\\s*[{}]$"),
             "commentTokens" to mapOf(
                 "line" to "//",
                 "block" to mapOf("open" to "/*", "close" to "*/")

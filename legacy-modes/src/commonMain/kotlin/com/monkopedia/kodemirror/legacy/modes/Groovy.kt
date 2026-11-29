@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val groovyKeywords = (
     "abstract as assert boolean break byte case catch char class const continue def default " +
         "do double else enum extends final finally float for goto if implements import in " +
@@ -337,7 +337,7 @@ val groovy: StreamParser<GroovyState> = object : StreamParser<GroovyState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*[{}]$"),
+            "indentOnInput" to jsRegex("^\\s*[{}]$"),
             "commentTokens" to mapOf(
                 "line" to "//",
                 "block" to mapOf("open" to "/*", "close" to "*/")

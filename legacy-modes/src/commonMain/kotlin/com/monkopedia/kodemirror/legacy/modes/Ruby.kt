@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val rubyKeywordList = listOf(
     "alias", "and", "BEGIN", "begin", "break", "case", "class", "def", "defined?", "do", "else",
     "elsif", "END", "end", "ensure", "false", "for", "if", "in", "module", "next", "not", "or",
@@ -192,7 +192,7 @@ private fun rubyTokenBase(stream: StringStream, state: RubyState): String? {
             style = "string"
             embed = false
         }
-        val delim = stream.eat(Regex("[^\\w\\s=]")) ?: return "operator"
+        val delim = stream.eat(jsRegex("[^\\w\\s=]")) ?: return "operator"
         val end = rubyOpening[delim] ?: delim
         return rubyChain(
             rubyReadQuoted(end, style, embed, rubyOpening.containsKey(delim)),
@@ -363,7 +363,7 @@ val ruby: StreamParser<RubyState> = object : StreamParser<RubyState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*(?:end|rescue|elsif|else|})$"),
+            "indentOnInput" to jsRegex("^\\s*(?:end|rescue|elsif|else|})$"),
             "commentTokens" to mapOf("line" to "#"),
             "autocomplete" to rubyKeywordList
         )

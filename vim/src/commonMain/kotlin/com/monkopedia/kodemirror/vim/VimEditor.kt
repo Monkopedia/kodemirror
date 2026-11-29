@@ -49,6 +49,7 @@ import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asInsert
 import com.monkopedia.kodemirror.state.endPos
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.state.makeCategorizer
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.ViewUpdate
@@ -516,7 +517,7 @@ internal fun VimEditor.hardWrap(options: HardWrapOptions): Int {
         if (line.length > max) {
             val space = findSpace(line, max, 5)
             if (space != null) {
-                val indentation = Regex("^\\s*").find(line)?.value ?: ""
+                val indentation = jsRegex("^\\s*").find(line)?.value ?: ""
                 replaceRange(
                     "\n$indentation",
                     LinePos(row, space.start),
@@ -524,9 +525,9 @@ internal fun VimEditor.hardWrap(options: HardWrapOptions): Int {
                 )
             }
             endRow[0]++
-        } else if (allowMerge && Regex("\\S").containsMatchIn(line) && row != endRow[0]) {
+        } else if (allowMerge && jsRegex("\\S").containsMatchIn(line) && row != endRow[0]) {
             val nextLine = getLine(row + 1)
-            if (nextLine.isNotEmpty() && Regex("\\S").containsMatchIn(nextLine)) {
+            if (nextLine.isNotEmpty() && jsRegex("\\S").containsMatchIn(nextLine)) {
                 val trimmedLine = line.trimEnd()
                 val trimmedNextLine = nextLine.trimStart()
                 val mergedLine = "$trimmedLine $trimmedNextLine"
@@ -563,8 +564,8 @@ private fun findSpace(line: String, max: Int, min: Int): SpaceResult? {
     val before = line.substring(0, max)
     val after = line.substring(max)
 
-    val spaceAfter = Regex("^(?:(\\s+)|(\\S+)(\\s+))").find(after)
-    val spaceBefore = Regex("(?:(\\s+)|(\\s+)(\\S+))$").find(before)
+    val spaceAfter = jsRegex("^(?:(\\s+)|(\\S+)(\\s+))").find(after)
+    val spaceBefore = jsRegex("(?:(\\s+)|(\\s+)(\\S+))$").find(before)
 
     var start = 0
     var end = 0

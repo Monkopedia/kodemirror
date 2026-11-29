@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun cssKeySet(array: List<String>): Set<String> = array.map { it.lowercase() }.toSet()
 
 private val cssDocumentTypes = cssKeySet(listOf("domain", "regexp", "url", "url-prefix"))
@@ -463,7 +463,7 @@ fun mkCSS(config: CssConfig): StreamParser<CssState> {
             stream.eatWhile(Regex("[\\w\\\\-]"))
             return ret("atom", "hash")
         } else if (ch == "!") {
-            stream.match(Regex("^\\s*\\w*"))
+            stream.match(jsRegex("^\\s*\\w*"))
             return ret("keyword", "important")
         } else if (Regex("\\d").containsMatchIn(ch) ||
             (ch == "." && stream.eat(Regex("\\d")) != null)
@@ -476,7 +476,7 @@ fun mkCSS(config: CssConfig): StreamParser<CssState> {
                 return ret("number", "unit")
             } else if (stream.match(Regex("^-[\\w\\\\-]*")) != null) {
                 stream.eatWhile(Regex("[\\w\\\\-]"))
-                if (stream.match(Regex("^\\s*:"), false) != null) {
+                if (stream.match(jsRegex("^\\s*:"), false) != null) {
                     return ret("def", "variable-definition")
                 }
                 return ret("variableName", "variable")
@@ -602,7 +602,7 @@ fun mkCSS(config: CssConfig): StreamParser<CssState> {
                 override = if (highlightNonStd) "string.special" else "property"
                 return "maybeprop"
             } else if (allowNested) {
-                override = if (stream.match(Regex("^\\s*:(?:\\s|\$)"), false) != null) {
+                override = if (stream.match(jsRegex("^\\s*:(?:\\s|\$)"), false) != null) {
                     "property"
                 } else {
                     "tag"
@@ -844,7 +844,7 @@ fun mkCSS(config: CssConfig): StreamParser<CssState> {
                 3 -> {
                     // parenthesized
                     stream.next() // Must be '('
-                    if (stream.match(Regex("^\\s*[\"')]"), false) == null) {
+                    if (stream.match(jsRegex("^\\s*[\"')]"), false) == null) {
                         // tokenString for ")" -- simplified: just read to )
                         var escaped = false
                         while (true) {
@@ -958,7 +958,7 @@ val sCSS: StreamParser<CssState> = mkCSS(
                 }
             },
             ":" to { stream, _ ->
-                if (stream.match(Regex("^\\s*\\{"), false) != null) {
+                if (stream.match(jsRegex("^\\s*\\{"), false) != null) {
                     listOf(null, null)
                 } else {
                     false
@@ -966,7 +966,7 @@ val sCSS: StreamParser<CssState> = mkCSS(
             },
             "$" to { stream, _ ->
                 stream.match(Regex("^[\\w-]+"))
-                if (stream.match(Regex("^\\s*:"), false) != null) {
+                if (stream.match(jsRegex("^\\s*:"), false) != null) {
                     listOf("def", "variable-definition")
                 } else {
                     listOf("variableName.special", "variable")
@@ -1016,7 +1016,7 @@ val less: StreamParser<CssState> = mkCSS(
                     false
                 } else {
                     stream.eatWhile(Regex("[\\w\\\\-]"))
-                    if (stream.match(Regex("^\\s*:"), false) != null) {
+                    if (stream.match(jsRegex("^\\s*:"), false) != null) {
                         listOf("def", "variable-definition")
                     } else {
                         listOf("variableName", "variable")

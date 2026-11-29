@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val luaBuiltins = setOf(
     "_G", "_VERSION", "assert", "collectgarbage", "dofile", "error",
     "getfenv", "getmetatable", "ipairs", "load", "loadfile", "loadstring",
@@ -163,7 +163,7 @@ val lua: StreamParser<LuaState> = object : StreamParser<LuaState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("""^\s*(?:end|until|else|\)|\})$"""),
+            "indentOnInput" to jsRegex("""^\s*(?:end|until|else|\)|\})$"""),
             "commentTokens" to mapOf(
                 "line" to "--",
                 "block" to mapOf("open" to "--[[", "close" to "]]--")

@@ -36,7 +36,7 @@ import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
-
+import com.monkopedia.kodemirror.state.jsRegex
 /**
  * A language provider based on the Lezer HTML parser, extended with
  * highlighting and indentation information.
@@ -55,7 +55,7 @@ val htmlLanguage: LRLanguage = LRLanguage.define(
                 indentNodeProp.add { type ->
                     when (type.name) {
                         "Element" -> { cx ->
-                            val match = Regex("""^(\s*)(<\/)?""").find(cx.textAfter)
+                            val match = jsRegex("""^(\s*)(<\/)?""").find(cx.textAfter)
                             val matchLen = match?.value?.length ?: 0
                             if (DocPos(cx.node.to) <= cx.pos + matchLen) {
                                 cx.continueAt()
@@ -68,7 +68,7 @@ val htmlLanguage: LRLanguage = LRLanguage.define(
                             cx.column(cx.node.from) + cx.unit
                         }
                         "Document" -> { cx ->
-                            val wsMatch = Regex("""\s*""").find(cx.textAfter)
+                            val wsMatch = jsRegex("""\s*""").find(cx.textAfter)
                             val wsLen = wsMatch?.value?.length ?: 0
                             if (cx.pos + wsLen < DocPos(cx.node.to)) {
                                 cx.continueAt()

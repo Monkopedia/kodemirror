@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val clSpecialForm = Regex(
     "^(block|let\\*|return-from|catch|load-time-value|setq|eval-when|locally|" +
         "symbol-macrolet|flet|macrolet|tagbody|function|multiple-value-call|the|go|" +
@@ -33,7 +33,7 @@ private val clNumLiteral = Regex(
         "[+\\-]?\\d+(?:/[+\\-]?\\d+)?|" +
         "#b[+\\-]?[01]+|#o[+\\-]?[0-7]+|#x[+\\-]?[\\da-fA-F]+)"
 )
-private val clSymbol = Regex("[^\\s'`,@()\\[\\]\";]")
+private val clSymbol = jsRegex("[^\\s'`,@()\\[\\]\";]")
 
 data class ClCtx(
     val prev: ClCtx?,

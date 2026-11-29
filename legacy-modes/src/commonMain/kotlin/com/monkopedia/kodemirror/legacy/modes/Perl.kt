@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 class PerlState(
     var tokenize: (StringStream, PerlState) -> String? = ::perlTokenPerl,
     var chain: String? = null,
@@ -417,7 +417,7 @@ private fun perlTokenPerl(stream: StringStream, state: PerlState): String? {
     if (ch == "`") return perlTokenChain(stream, state, listOf(ch), "builtin")
 
     if (ch == "/") {
-        return if (!Regex("~\\s*$").containsMatchIn(perlPrefix(stream))) {
+        return if (!jsRegex("~\\s*$").containsMatchIn(perlPrefix(stream))) {
             "operator"
         } else {
             perlTokenChain(stream, state, listOf(ch), rxStyle, rxModifiers)

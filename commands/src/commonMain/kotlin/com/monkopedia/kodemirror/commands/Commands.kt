@@ -37,6 +37,7 @@ import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.endPos
 import com.monkopedia.kodemirror.state.findClusterBreak
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.groupAt
 import com.monkopedia.kodemirror.view.moveByChar
@@ -792,7 +793,7 @@ val deleteTrailingWhitespace: (EditorSession) -> Boolean = { view ->
     if (state.readOnly) {
         false
     } else {
-        val trailingWs = Regex("\\s+$")
+        val trailingWs = jsRegex("\\s+$")
         val changes = mutableListOf<ChangeSpec>()
         for (i in 1..state.doc.lines) {
             val line = state.doc.line(LineNumber(i))

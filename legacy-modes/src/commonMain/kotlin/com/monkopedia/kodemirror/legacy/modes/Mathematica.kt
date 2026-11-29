@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val mmaIdentifier = "[a-zA-Z\\$][a-zA-Z0-9\\$]*"
 private val mmaBase = "(?:\\d+)"
 private val mmaFloat = "(?:\\.\\d+|\\d+\\.\\d*|\\d+)"
@@ -84,7 +84,7 @@ private fun mmaTokenBase(stream: StringStream, state: MathematicaState): String?
     }
 
     if (stream.match(
-            Regex(
+            jsRegex(
                 "^([a-zA-Z\\$][a-zA-Z0-9\\$]*\\s*:)" +
                     "(?:(?:[a-zA-Z\\$][a-zA-Z0-9\\$]*)|(?:[^:=>~@\\^&*\\)\\[\\]'?,|])).*"
             )

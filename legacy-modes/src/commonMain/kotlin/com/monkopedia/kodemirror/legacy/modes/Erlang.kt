@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class ErlangToken(val token: String, val column: Int, val indent: Int, val type: String?)
 
 class ErlangState(
@@ -103,7 +103,7 @@ private fun erlDoubleQuote(stream: StringStream) = erlQuote(stream, "\"", "\\")
 private fun erlSingleQuote(stream: StringStream) = erlQuote(stream, "'", "\\")
 
 private fun erlLookahead(stream: StringStream): String {
-    val m = stream.match(Regex("^\\s*([^\\s%])"), false)
+    val m = stream.match(jsRegex("^\\s*([^\\s%])"), false)
     return if (m != null) m.groupValues[1] else ""
 }
 
@@ -302,7 +302,7 @@ private fun erlTokenizer(stream: StringStream, state: ErlangState): String? {
     // attributes and type specs
     if (erlPeekToken(state) == null &&
         stream.match(
-            Regex(
+            jsRegex(
                 "-\\s*[a-z\u00DF-\u00F6\u00F8-\u00FF]" +
                     "[\\w\u00D8-\u00DE\u00C0-\u00D6\u00DF-\u00F6\u00F8-\u00FF]*"
             )
@@ -344,12 +344,12 @@ private fun erlTokenizer(stream: StringStream, state: ErlangState): String? {
         val finished = erlSingleQuote(stream)
         if (finished) {
             state.in_atom = false
-            if (stream.match(Regex("\\s*/\\s*[0-9]"), false) != null) {
-                stream.match(Regex("\\s*/\\s*[0-9]"), true)
+            if (stream.match(jsRegex("\\s*/\\s*[0-9]"), false) != null) {
+                stream.match(jsRegex("\\s*/\\s*[0-9]"), true)
                 return erlRval(state, stream, "fun")
             }
-            if (stream.match(Regex("\\s*\\("), false) != null ||
-                stream.match(Regex("\\s*:"), false) != null
+            if (stream.match(jsRegex("\\s*\\("), false) != null ||
+                stream.match(jsRegex("\\s*:"), false) != null
             ) {
                 return erlRval(state, stream, "function")
             }
@@ -371,8 +371,8 @@ private fun erlTokenizer(stream: StringStream, state: ErlangState): String? {
 
     if (Regex("[a-z_\u00DF-\u00F6\u00F8-\u00FF]").containsMatchIn(ch)) {
         stream.eatWhile(erlAnumRE)
-        if (stream.match(Regex("\\s*/\\s*[0-9]"), false) != null) {
-            stream.match(Regex("\\s*/\\s*[0-9]"), true)
+        if (stream.match(jsRegex("\\s*/\\s*[0-9]"), false) != null) {
+            stream.match(jsRegex("\\s*/\\s*[0-9]"), true)
             return erlRval(state, stream, "fun")
         }
         val w = stream.current()
@@ -380,7 +380,7 @@ private fun erlTokenizer(stream: StringStream, state: ErlangState): String? {
             return erlRval(state, stream, "keyword")
         } else if (erlIsMember(w, erlOperatorAtomWords)) {
             return erlRval(state, stream, "operator")
-        } else if (stream.match(Regex("\\s*\\("), false) != null) {
+        } else if (stream.match(jsRegex("\\s*\\("), false) != null) {
             if (erlIsMember(w, erlBifWords) &&
                 (
                     erlPeekToken(state)?.token != ":" ||

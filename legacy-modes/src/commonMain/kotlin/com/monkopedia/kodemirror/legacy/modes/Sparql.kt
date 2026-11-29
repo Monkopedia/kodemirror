@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun sparqlWordRegexp(words: List<String>): Regex =
     Regex("^(?:${words.joinToString("|")})$", RegexOption.IGNORE_CASE)
 
@@ -98,7 +98,7 @@ private fun sparqlTokenBase(stream: StringStream, state: SparqlState): String? {
     state.curPunc = null
 
     if (ch == "\$" || ch == "?") {
-        if (ch == "?" && stream.match(Regex("\\s"), consume = false) != null) {
+        if (ch == "?" && stream.match(jsRegex("\\s"), consume = false) != null) {
             return "operator"
         }
         stream.match(
@@ -112,8 +112,8 @@ private fun sparqlTokenBase(stream: StringStream, state: SparqlState): String? {
             )
         )
         return "variableName.local"
-    } else if (ch == "<" && stream.match(Regex("^[\\s\u00a0=]"), consume = false) == null) {
-        stream.match(Regex("^[^\\s\u00a0>]*>?"))
+    } else if (ch == "<" && stream.match(jsRegex("^[\\s\u00a0=]"), consume = false) == null) {
+        stream.match(jsRegex("^[^\\s\u00a0>]*>?"))
         return "atom"
     } else if (ch == "\"" || ch == "'") {
         state.tokenize = sparqlTokenLiteral(ch)

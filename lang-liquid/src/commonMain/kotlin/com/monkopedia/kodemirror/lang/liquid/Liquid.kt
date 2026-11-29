@@ -39,7 +39,7 @@ import com.monkopedia.kodemirror.lezer.lr.ParserConfig
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
-
+import com.monkopedia.kodemirror.state.jsRegex
 private fun directiveIndent(except: Regex): (TreeIndentContext) -> Int? = { context ->
     val back = except.containsMatchIn(context.textAfter)
     context.lineIndent(DocPos(context.node.from)) + (if (back) 0 else context.unit)
@@ -58,11 +58,11 @@ val liquidTagLanguage: LRLanguage = LRLanguage.define(
                         "Tag" -> delimitedIndent(closing = "%}")
                         "UnlessDirective", "ForDirective", "TablerowDirective",
                         "CaptureDirective" ->
-                            directiveIndent(Regex("""^\s*(\{%-?\s*)?end\w"""))
+                            directiveIndent(jsRegex("""^\s*(\{%-?\s*)?end\w"""))
                         "IfDirective" ->
-                            directiveIndent(Regex("""^\s*(\{%-?\s*)?(endif|else|elsif)\b"""))
+                            directiveIndent(jsRegex("""^\s*(\{%-?\s*)?(endif|else|elsif)\b"""))
                         "CaseDirective" ->
-                            directiveIndent(Regex("""^\s*(\{%-?\s*)?(endcase|when)\b"""))
+                            directiveIndent(jsRegex("""^\s*(\{%-?\s*)?(endcase|when)\b"""))
                         else -> null
                     }
                 },

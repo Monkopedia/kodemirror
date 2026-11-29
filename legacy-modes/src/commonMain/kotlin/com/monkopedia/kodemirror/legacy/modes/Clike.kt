@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -121,7 +121,7 @@ fun mkClike(config: ClikeConfig): StreamParser<ClikeState> {
     fun typeBefore(stream: StringStream, state: ClikeState, pos: Int): Boolean {
         if (state.prevToken == "variable" || state.prevToken == "type") return true
         val slice = stream.string.substring(0, pos)
-        if (Regex("\\S(?:[^- ]>|[*\\]])\\s*$|\\*$").containsMatchIn(slice)) return true
+        if (jsRegex("\\S(?:[^- ]>|[*\\]])\\s*$|\\*$").containsMatchIn(slice)) return true
         if (state.typeAtEndOfLine && stream.column() == stream.indentation()) return true
         return false
     }
@@ -322,7 +322,7 @@ fun mkClike(config: ClikeConfig): StreamParser<ClikeState> {
             if (ctx.align == null) ctx.align = true
 
             val trailingCommaEnd = curPunc == "," &&
-                stream.match(Regex("^\\s*(?://.*)?$"), consume = false) != null
+                stream.match(jsRegex("^\\s*(?://.*)?$"), consume = false) != null
             if (curPunc == ";" || curPunc == ":" || trailingCommaEnd) {
                 while (state.context.type == "statement") popContext(state)
             } else if (curPunc == "{") {
@@ -357,7 +357,7 @@ fun mkClike(config: ClikeConfig): StreamParser<ClikeState> {
                 val typeFirstDef = config.typeFirstDefinitions &&
                     typeBefore(stream, state, stream.start) &&
                     isTopScope(state.context) &&
-                    stream.match(Regex("^\\s*\\("), consume = false) != null
+                    stream.match(jsRegex("^\\s*\\("), consume = false) != null
                 if (prevIsDef || typeFirstDef) finalStyle = "def"
             }
 
@@ -433,9 +433,9 @@ fun mkClike(config: ClikeConfig): StreamParser<ClikeState> {
         override val languageData: Map<String, Any>
             get() {
                 val indentOnInput = if (config.indentSwitch) {
-                    Regex("^\\s*(?:case .*?:|default:|\\{}?|\\})$")
+                    jsRegex("^\\s*(?:case .*?:|default:|\\{}?|\\})$")
                 } else {
-                    Regex("^\\s*[{}]$")
+                    jsRegex("^\\s*[{}]$")
                 }
                 val base = mapOf(
                     "indentOnInput" to indentOnInput,
@@ -607,7 +607,7 @@ private fun cpp11StringHook(stream: StringStream, state: ClikeState): Any {
     stream.backUp(1)
     // Raw strings
     if (stream.match(Regex("^(?:R|u8R|uR|UR|LR)")) != null) {
-        val match = stream.match(Regex("^\"([^\\s\\\\()]{0,16})\\("))
+        val match = stream.match(jsRegex("^\"([^\\s\\\\()]{0,16})\\("))
         if (match == null) {
             return false
         }
@@ -627,7 +627,7 @@ private fun cpp11StringHook(stream: StringStream, state: ClikeState): Any {
 }
 
 private fun tokenRawString(stream: StringStream, state: ClikeState): String {
-    val delim = state.cpp11RawStringDelim.replace(Regex("[^\\w\\s]"), "\\$0")
+    val delim = state.cpp11RawStringDelim.replace(jsRegex("[^\\w\\s]"), "\\$0")
     val match = stream.match(Regex(".*?\\)$delim\""))
     if (match != null) {
         state.tokenize = null
@@ -987,7 +987,7 @@ private val scalaConfig = ClikeConfig(
             }
         },
         "'" to { stream, _ ->
-            if (stream.match(Regex("^(\\\\[^'\\s]+|[^\\\\'])'")) != null) {
+            if (stream.match(jsRegex("^(\\\\[^'\\s]+|[^\\\\'])'")) != null) {
                 "character"
             } else {
                 stream.eatWhile(Regex("[\\w\$_\u00a1-\uffff]"))
@@ -1333,7 +1333,7 @@ private val ceylonConfig = ClikeConfig(
             }
         },
         "'" to { stream, _ ->
-            if (stream.match(Regex("^(\\\\[^'\\s]+|[^\\\\'])'")) != null) {
+            if (stream.match(jsRegex("^(\\\\[^'\\s]+|[^\\\\'])'")) != null) {
                 "string.special"
             } else {
                 stream.eatWhile(Regex("[\\w\$_\u00a1-\uffff]"))

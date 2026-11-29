@@ -20,7 +20,7 @@ package com.monkopedia.kodemirror.legacy.modes
 
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val pascalKeywords = (
     "absolute and array asm begin case const constructor destructor " +
         "div do downto else end file for function goto if " +
@@ -143,7 +143,7 @@ val pascal: StreamParser<PascalState> =
 
         override val languageData: Map<String, Any>
             get() = mapOf(
-                "indentOnInput" to Regex("""^\s*[{}]$"""),
+                "indentOnInput" to jsRegex("""^\s*[{}]$"""),
                 "commentTokens" to mapOf(
                     "block" to mapOf("open" to "(*", "close" to "*)")
                 )

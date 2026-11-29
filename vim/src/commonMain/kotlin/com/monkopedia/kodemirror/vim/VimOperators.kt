@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.vim
 
+import com.monkopedia.kodemirror.state.jsRegex
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------------
@@ -48,7 +49,7 @@ internal val operators: MutableMap<String, OperatorFn> = mutableMapOf(
             val lastState = vim.lastEditInputState
             if (lastState?.motion == "moveByWords" && !isWhiteSpaceString(text)) {
                 // Exclude trailing whitespace if the range is not all whitespace.
-                val match = Regex("\\s+$").find(text)
+                val match = jsRegex("\\s+$").find(text)
                 if (match != null && lastState.motionArgs?.forward == true) {
                     head = offsetCursor(head, 0, -match.value.length)
                     text = text.substring(0, text.length - match.value.length)

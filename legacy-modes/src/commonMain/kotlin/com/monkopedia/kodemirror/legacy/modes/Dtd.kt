@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 data class DtdState(
     var tokenize: (StringStream, DtdState) -> String? = ::dtdTokenBase,
     var baseIndent: Int = 0,
@@ -189,6 +189,6 @@ val dtd: StreamParser<DtdState> = object : StreamParser<DtdState> {
 
     override val languageData: Map<String, Any>
         get() = mapOf(
-            "indentOnInput" to Regex("^\\s*[\\]>]$")
+            "indentOnInput" to jsRegex("^\\s*[\\]>]$")
         )
 }

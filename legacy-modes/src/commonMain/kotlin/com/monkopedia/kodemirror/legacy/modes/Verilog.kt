@@ -21,7 +21,7 @@ package com.monkopedia.kodemirror.legacy.modes
 import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.StreamParser
 import com.monkopedia.kodemirror.language.StringStream
-
+import com.monkopedia.kodemirror.state.jsRegex
 private val verilogKeywords = (
     "accept_on alias always always_comb always_ff always_latch and assert assign assume " +
         "automatic before begin bind bins binsof bit break buf bufif0 bufif1 byte case casex " +
@@ -52,10 +52,12 @@ private val verilogKeywords = (
 private val verilogIsOperatorChar = Regex("[+\\-*/!~&|^%=?:]")
 private val verilogIsBracketChar = Regex("[\\[\\]{}()]")
 private val verilogUnsignedNumber = Regex("^\\d[0-9_]*")
-private val verilogDecimalLiteral = Regex("^\\d*\\s*'s?d\\s*\\d[0-9_]*", RegexOption.IGNORE_CASE)
-private val verilogBinaryLiteral = Regex("^\\d*\\s*'s?b\\s*[xz01][xz01_]*", RegexOption.IGNORE_CASE)
-private val verilogOctLiteral = Regex("^\\d*\\s*'s?o\\s*[xz0-7][xz0-7_]*", RegexOption.IGNORE_CASE)
-private val verilogHexLiteral = Regex(
+private val verilogDecimalLiteral = jsRegex("^\\d*\\s*'s?d\\s*\\d[0-9_]*", RegexOption.IGNORE_CASE)
+private val verilogBinaryLiteral =
+    jsRegex("^\\d*\\s*'s?b\\s*[xz01][xz01_]*", RegexOption.IGNORE_CASE)
+private val verilogOctLiteral =
+    jsRegex("^\\d*\\s*'s?o\\s*[xz0-7][xz0-7_]*", RegexOption.IGNORE_CASE)
+private val verilogHexLiteral = jsRegex(
     "^\\d*\\s*'s?h\\s*[0-9a-fxz?][0-9a-fxz?_]*",
     RegexOption.IGNORE_CASE
 )
