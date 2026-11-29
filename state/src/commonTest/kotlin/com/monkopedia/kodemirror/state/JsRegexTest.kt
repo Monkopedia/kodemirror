@@ -73,7 +73,7 @@ class JsRegexTest {
         // An escaped backslash followed by `s` is a literal backslash and `s`.
         assertEquals("^\\\\s$", jsRegexPattern("^\\\\s$"))
         assertEquals(true, jsRegex("^\\\\s$").matches("\\s"))
-        // Patterns without \s or \S are returned unchanged.
+        // Patterns without \s, \S or . are returned unchanged.
         assertEquals("^a[b-c]+$", jsRegexPattern("^a[b-c]+$"))
         // Other escapes inside and outside classes survive.
         assertEquals(true, jsRegex("^[\\s\\]]\\d$").matches("]1"))
@@ -112,5 +112,43 @@ class JsRegexTest {
                 notSpaceClass.matches(ch) == expected
         }.map { it.toString(16) }
         assertEquals(emptyList(), wrong)
+    }
+
+    /**
+     * `.` matches everything but the four JavaScript line terminators: node's `/^.$/` over the
+     * BMP rejects exactly U+000A, U+000D, U+2028 and U+2029, and accepts U+0085 (#600).
+     */
+    @Test
+    fun dotMatchesLikeJavaScriptOnEveryBmpCodePoint() {
+        val dot = jsRegex("^.$")
+        val terminators = setOf(0xa, 0xd, 0x2028, 0x2029)
+        val wrong = (0..0xFFFF).filter { cp ->
+            dot.matches(cp.toChar().toString()) ==
+                cp in terminators
+        }
+            .map { it.toString(16) }
+        assertEquals(emptyList(), wrong)
+    }
+
+    /** Ported patterns the #591 review found differing on U+0085; node results (#600). */
+    @Test
+    fun dotPatternsMatchLikeJavaScript() {
+        fun first(pattern: String, input: String): List<String?>? =
+            jsRegex(pattern).find(input)?.groups?.map { it?.value }
+        assertEquals(listOf("\u0085", "\u0085"), first("^\\s*(.+?)\\b", "\u0085ab cd"))
+        assertEquals(listOf("&a\u0085b", "&"), first("^(\\{|\\s*&).*", "&a\u0085b"))
+        assertEquals(listOf("\u0085"), first("^\\s+|.", "\u0085"))
+        assertEquals(listOf("&\u0085x"), first("^\\s*&.*", "&\u0085x\u2028y"))
+        assertEquals(listOf("a\u0085c"), first("^a.c$", "a\u0085c"))
+        // An escaped dot, and a dot inside a class, stay literal.
+        assertEquals(null, first("^a\\.c$", "a\u0085c"))
+        assertEquals(null, first("^[.]$", "\u0085"))
+    }
+
+    @Test
+    fun dotMatchesAllIsLeftToTheOption() {
+        assertEquals(true, jsRegex("^a.c$", RegexOption.DOT_MATCHES_ALL).matches("a\nc"))
+        assertEquals(true, jsRegex("^a.c$", setOf(RegexOption.DOT_MATCHES_ALL)).matches("a\u2028c"))
+        assertEquals(false, jsRegex("^a.c$").matches("a\u2028c"))
     }
 }
