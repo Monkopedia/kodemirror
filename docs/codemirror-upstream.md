@@ -148,20 +148,20 @@ ported by hand from the same version.
 | Kodemirror Module | Grammar Package | Tables Version | npm Resolves |
 |---|---|---|---|
 | `:lang-angular` | `@codemirror/lang-angular` | 0.1.4 | (same package) |
-| `:lang-cpp` | `@lezer/cpp` | 1.1.5 | 1.1.6 (`^1.0.0`) **behind** |
+| `:lang-cpp` | `@lezer/cpp` | 1.1.6 | 1.1.6 (`^1.0.0`) |
 | `:lang-css` | `@lezer/css` | 1.3.9 | 1.3.9 (`^1.1.7`) |
 | `:lang-go` | `@lezer/go` | 1.0.1 | 1.0.1 (`^1.0.0`) |
-| `:lang-grammar` | `@lezer/lezer` | 1.1.2 | 1.1.3 (`^1.0.0`) **behind** |
+| `:lang-grammar` | `@lezer/lezer` | 1.1.3 | 1.1.3 (`^1.0.0`) |
 | `:lang-html` | `@lezer/html` | 1.3.13 | 1.3.13 (`^1.3.12`) |
-| `:lang-java` | `@lezer/java` | 1.1.3 | 1.2.1 (`^1.0.0`) **behind** |
-| `:lang-javascript` | `@lezer/javascript` | 1.5.4 | 1.5.7 (`^1.0.0`) **behind** |
+| `:lang-java` | `@lezer/java` | 1.2.1 | 1.2.1 (`^1.0.0`) |
+| `:lang-javascript` | `@lezer/javascript` | 1.5.7 | 1.5.7 (`^1.0.0`) |
 | `:lang-jinja` | `@codemirror/lang-jinja` | 6.0.0 | (same package) |
 | `:lang-json` | `@lezer/json` | 1.0.3 | 1.0.3 (`^1.0.0`) |
 | `:lang-less` | `@codemirror/lang-less` | 6.0.2 | (same package) |
 | `:lang-liquid` | `@codemirror/lang-liquid` | 6.3.2 | (same package) |
-| `:lang-php` | `@lezer/php` | 1.0.5 | 1.0.6 (`^1.0.0`) **behind** |
+| `:lang-php` | `@lezer/php` | 1.0.6 | 1.0.6 (`^1.0.0`) |
 | `:lang-python` | `@lezer/python` | 1.1.20 | 1.1.20 (`^1.1.4`) |
-| `:lang-rust` | `@lezer/rust` | 1.0.2 | 1.0.3 (`^1.0.0`) **behind** |
+| `:lang-rust` | `@lezer/rust` | 1.0.3 | 1.0.3 (`^1.0.0`) |
 | `:lang-sass` | `@lezer/sass` | 1.1.0 | 1.1.0 (`^1.0.0`) |
 | `:lang-sql` | `@codemirror/lang-sql` | 6.10.0 | (same package) |
 | `:lang-vue` | `@codemirror/lang-vue` | 0.1.3 | (same package) |

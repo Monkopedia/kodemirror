@@ -18,16 +18,16 @@
     "file": "lang-cpp/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/cpp/CppParser.kt",
     "package": "@lezer/cpp",
     "sha256": {
-      "goto": "f0ad9d4c85a9a7aca3b598243749e1666b8f90cb2cf148388d5e2d6b5ec6e246",
-      "maxTerm": "0a1f1256f9bac68e806442aa76455bb761af5414855efa23c1b3fd54477c0ba1",
+      "goto": "465c39ec9a906b4128fd91b7c2549523ad1a056420706c68f22f1ffa2e588227",
+      "maxTerm": "aaf01d71b55e51b1a3051cbb3cdc0646578dcda722b2922072a81f257b1a9821",
       "nodeNames": "1e6f1daf41718a9527e5508f7f25f8d960ea1f09c23a3d445dd5399f10ada628",
-      "repeatNodeCount": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
-      "stateData": "cc86d286dbbd3511fe5ea053d30a823d01a80e2d944ad849fc6189888357f621",
-      "states": "129cf144a8132584437aec17355c825a854435c8d31b663b3bb7b4f1e73d0456",
-      "tokenData": "12bf0138792379842b2c5d74a95634814b82379a8898d79d7b6cdbf589a7a7ac",
-      "tokenPrec": "93d700834fbd648e14c06ac2a2d7b4c48b4a5251dcb0be5e766ef40b20385d3a"
+      "repeatNodeCount": "44cb730c420480a0477b505ae68af508fb90f96cf0ec54c6ad16949dd427f13a",
+      "stateData": "64bf5eba413840210e4a015609bc9f339602770c2fd62f117a163b4ab50f94fe",
+      "states": "2c1c8daee4873dd08ab910864a1f00fcd6a35175d3f5a9a6bb1836f162c469ec",
+      "tokenData": "821c17192daeb6e8544ccdd3357c48417fb742b93641319490af7c16b6543cd7",
+      "tokenPrec": "2f66b3e6afa85c0646914634305b776ff138f1d2098859fb07e1319e404bc870"
     },
-    "version": "1.1.5"
+    "version": "1.1.6"
   },
   "lang-css": {
     "file": "lang-css/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/css/CssParser.kt",
@@ -63,16 +63,16 @@
     "file": "lang-grammar/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/grammar/LezerParser.kt",
     "package": "@lezer/lezer",
     "sha256": {
-      "goto": "1c2a62f0766bb294b8d76b553c99af14b926ddd17b6f772dd96c3fbcf854777e",
-      "maxTerm": "0f8ef3377b30fc47f96b48247f463a726a802f62f3faa03d56403751d2f66c67",
-      "nodeNames": "ebca30ad930b246f1d931f41b837aff7a2c0c7c9db48bcd60ed8662227f6d76b",
-      "repeatNodeCount": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
-      "stateData": "3e26bcb44f65a45c16f5fe77f64f4e991f0078ebb115a9bf499b152dc6e3d94d",
-      "states": "a047408667b0092b14a2feb27224365eee5afb9b9ed0b6a500ed7bd65d099afb",
-      "tokenData": "4622e901fe7a86d2b7ba2f212ff2e834294ca9317ff8b60cb64f1cde53c32d30",
-      "tokenPrec": "084ae23e6996e701addeeb7dcf33696f32dcb4ab78c0ca2026f8f5dbbe5a81d0"
+      "goto": "834837f36423770bcef09f4a679dd43dda79f2db608d05342d859c60b63850b8",
+      "maxTerm": "2747b7c718564ba5f066f0523b03e17f6a496b06851333d2d59ab6d863225848",
+      "nodeNames": "0a0a442dc1c47e055ff15102ce92fb5fa1a00dd2313f108c7b82b231e5741d1d",
+      "repeatNodeCount": "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
+      "stateData": "03532cbe7cb0bc852f7492de9fae3b1cc087187747e605243e714efe1612a632",
+      "states": "a6bbf80a929243f69ecfd8023d23f26a0f29119bc3a02f4f686ad5a5ccaa3a3a",
+      "tokenData": "cf300f67a3a7ae3709ddf079a59e4bec6c3789420c7cb91ab0082dca26d35ec8",
+      "tokenPrec": "589302a339e5059513c12b404e3dd270ffef4c8651619c2d3a07787ea6fc0577"
     },
-    "version": "1.1.2"
+    "version": "1.1.3"
   },
   "lang-html": {
     "file": "lang-html/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/html/HtmlParser.kt",
@@ -93,31 +93,31 @@
     "file": "lang-java/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/java/JavaParser.kt",
     "package": "@lezer/java",
     "sha256": {
-      "goto": "0c50c09bf12da1d401a5e5b17cf0e99065a144b213732bfc0a4d66b0dae22039",
-      "maxTerm": "c76b405781134be1dab7fe45adfb8c32104805a01de7b863e1004b66d56edf9f",
-      "nodeNames": "d25becbb79b527806ccd58d4e2ea2e88050b5d91220fd7fca3bd34571580a582",
-      "repeatNodeCount": "59e19706d51d39f66711c2653cd7eb1291c94d9b55eb14bda74ce4dc636d015a",
-      "stateData": "49bbf294afaba31325ad09617af3f99e88809034e3fdeec5109f85851603f3d8",
-      "states": "0f26bbcc3550a79759904e898cb24deb7378e7e840cdd438d0fb5575996fd59b",
-      "tokenData": "6b1b4519a4319702019efe2a728555829892d5fca3a936203d68e36324e6d17b",
-      "tokenPrec": "025f8e0fc8234530d6ae7302adf682509f0f7fb68666391122e16d00bd7107e3"
+      "goto": "d911cb0d0c00a007ef5db3f85e96ab797cb94825be1512504d329bfbbf50c8dc",
+      "maxTerm": "308831041ea4863c3f87d222c31f759411898c874a9006b4bd6c745858b8f3bd",
+      "nodeNames": "0c9918390f21ee8b278b05d204543213f861d6703dac42d279c66ac208257451",
+      "repeatNodeCount": "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+      "stateData": "c8f49756dd801e8a458c213d511282efff532cd418d1faee165bde3bdc4bccfc",
+      "states": "73c2371a20eefb17d850af6d642ca1baef6df430e68ca6bf684d472202e22cb3",
+      "tokenData": "b4da5e694ecb25e27f9c6689c13eb8855c1e58455b1ba28eb0288cab4360a010",
+      "tokenPrec": "857770863b7818560010af9ca943fd6654cc70a22d33de2180910c0ceb02216d"
     },
-    "version": "1.1.3"
+    "version": "1.2.1"
   },
   "lang-javascript": {
     "file": "lang-javascript/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/javascript/JsParser.kt",
     "package": "@lezer/javascript",
     "sha256": {
-      "goto": "6ee046d64e84d3aed9a4ed94682a422fb50c79bef9ad86ccf066df9fb031d0fc",
-      "maxTerm": "2af4dd48399a5cf64c23fc7933e11aaf6171d80001b4b1377498ae6056b1acbf",
-      "nodeNames": "654ca7d2828b4839ce77ac9cda3764bec775c7ba0139a509c30f8ed2fd7f4d40",
+      "goto": "0bfedf2aeb18d0127d8c465799e79cd765fdafea03252b24f076577ee003b4c0",
+      "maxTerm": "392a52e4f77c40bf3321dc2feac356fac2a906a80c961748170af4ce2bce1e6a",
+      "nodeNames": "532c8c01ff27f66ae042de067d0aa9a7ef441fa3fb19f13f377e5c396328f87b",
       "repeatNodeCount": "7a61b53701befdae0eeeffaecc73f14e20b537bb0f8b91ad7c2936dc63562b25",
-      "stateData": "3aac891b16c1b0eecbaa8e0355f3b7d98219ad7060a5866744791794d479bb9f",
-      "states": "a601f69eec00ea5b2791a308b5ecdc37b2d0c718a6c015eed857ffb7e961b886",
-      "tokenData": "63949923acdbe4dc72b5ecd7dff63eb29099a367b14c4b7e2b0961efa9360bf0",
-      "tokenPrec": "ac92418ce76958c8e5a2db66912e634865bdcc710727e821864b04ba21bd07ec"
+      "stateData": "3c454c058703363d490f377bd213e8a7b590bd4349520702a2b7d0813f19ce87",
+      "states": "afa06ac782191478729f680dbd7a5984376bf88a861d3c6d87f2555f67544904",
+      "tokenData": "c81862acdc72ac3b12096f11edd62f18614c2fa57d41354ed0a3c9985ba6d45b",
+      "tokenPrec": "2c2b084e950f82e91f21e00b59d6cfe8b8adcdfe5945b9c8faf3efda6aeea779"
     },
-    "version": "1.5.4"
+    "version": "1.5.7"
   },
   "lang-jinja": {
     "file": "lang-jinja/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/jinja/JinjaParser.kt",
@@ -183,16 +183,16 @@
     "file": "lang-php/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/php/PhpParser.kt",
     "package": "@lezer/php",
     "sha256": {
-      "goto": "c761d6dd2b7a18031a11c6a60938921c7ddbae569072b772d9824cf921cf67e0",
-      "maxTerm": "aae02129362d611717b6c00ad8d73bf820a0f6d88fca8e515cafe78d3a335965",
+      "goto": "0c0c59164063dc6424fa60459ebae3af9081fdca308a173750435d34cd10c3ce",
+      "maxTerm": "88820462180e5c893eff2ed73f4ec33e205d1cd5acc4d17fa7b2bca2495d3448",
       "nodeNames": "aaad1b6f5fdedc88975889269723b98cc54d3c13b7d8fc7a27cf4bfc10c1fd52",
-      "repeatNodeCount": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
-      "stateData": "d012c65d4d7013ecf6f8114862a6e4d2085e1eec57500717faca95fa890b77d0",
-      "states": "e01491c2c20399f8c1a55ed2318bf70d92c52659b0fdf1c0c4d01b4e15514df4",
-      "tokenData": "cbbc5b1df593eb99dae881612215f598f6f9ee5ffbf828adab084b2d2c7a8e3d",
-      "tokenPrec": "0e9d52a137a46ccb4b8f22a082108acb476ff493564521b7ccf9a2c1961fe673"
+      "repeatNodeCount": "c6f3ac57944a531490cd39902d0f777715fd005efac9a30622d5f5205e7f6894",
+      "stateData": "350f6b0663e62b75c6a36a5d645aebece7d78f2699ea2610da0d41b3eb6e5939",
+      "states": "9a5b9c1a6a7bc5800ecbf7ce2776bc28d8776c2e1876280b81ee9f1f314cd614",
+      "tokenData": "8d2be034dee0e86bdc8a919f1cbafc96c9aeb7cb4fc8514cdfe33434769a5856",
+      "tokenPrec": "cdf419bc004471d21164247b25784bd8aa6d5e26f87f5fdec458a48ea0fdf9c2"
     },
-    "version": "1.0.5"
+    "version": "1.0.6"
   },
   "lang-python": {
     "file": "lang-python/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/python/PythonParser.kt",
@@ -213,16 +213,16 @@
     "file": "lang-rust/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/rust/RustParser.kt",
     "package": "@lezer/rust",
     "sha256": {
-      "goto": "c9cad0c2c414dcc9ad0249995d8028894ea09e85f1069964c42965544497e201",
-      "maxTerm": "9197e4844abed2fea3569a2acf7b0d584c979c333ab7ae10ba6c339898776f5a",
-      "nodeNames": "28f0bee84fb32f670dab25e5b215fb8979c396af68340ae2f2e0d733db996ea0",
-      "repeatNodeCount": "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
-      "stateData": "e7a61d852fa202ee8689c239ad3978d0533782ead4758bc367b11ef867ff7358",
-      "states": "aa6ed63330d805c20fc6139b93ab40495dc13c3ac631863501be72825ff82bcc",
-      "tokenData": "5033397232a3146c5e67e5399b49a1f413343e9f748435bbd90ce10ab6d5312f",
-      "tokenPrec": "315b1eb597178e38a27dde823e95c738c724a9b33ea72a8db8944986ecbae7e4"
+      "goto": "a4d087728e22b974040100c4a0fd0bdbe3a5a615ae4077914f9ce4ff4003e889",
+      "maxTerm": "3c1b7053f0edd447b778edbc0ad8359b0fa892d69857d9bd5e6b19007bb3f01e",
+      "nodeNames": "c6fb38ddc83e0050bb00f0b0a6e212d10440107385d52155406ea527affd9c1c",
+      "repeatNodeCount": "76a50887d8f1c2e9301755428990ad81479ee21c25b43215cf524541e0503269",
+      "stateData": "b9e15063b0f774513f61a331e460dba5138139dab91075178cfdf80f49d7fcdc",
+      "states": "ce0e61abf0dcc01732d287f6e582025a4b768fb3e312d9e3b2b86d0baf2bcdcd",
+      "tokenData": "60bc1c49e13c9e468dd58f1a09c11fd6857db2482e74e6302a5d759e3b75f878",
+      "tokenPrec": "09efec19659dbf1ea630c96ab53743f60329a2296b7911444cedc243c8923801"
     },
-    "version": "1.0.2"
+    "version": "1.0.3"
   },
   "lang-sass": {
     "file": "lang-sass/src/commonMain/kotlin/com/monkopedia/kodemirror/lang/sass/SassParser.kt",
