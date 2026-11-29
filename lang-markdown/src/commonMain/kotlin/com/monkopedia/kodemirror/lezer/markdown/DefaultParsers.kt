@@ -409,11 +409,13 @@ internal val DefaultBlockParsers: Map<String, ((BlockContext, Line) -> BlockResu
             if (after == endOfSpace || after == off || !space(line.text[after - 1].code)) {
                 after = line.text.length
             }
+            // Upstream's `slice` returns "" when the heading has no content (`#` alone puts the
+            // start one past `after`), so clamp the start instead of letting substring throw.
             val buf = cx.buffer
                 .write(Type.HeaderMark, 0, size)
                 .writeElements(
                     cx.parser.parseInline(
-                        line.text.substring(off + size + 1, after),
+                        line.text.substring(minOf(off + size + 1, after), after),
                         from + size + 1
                     ),
                     -from
