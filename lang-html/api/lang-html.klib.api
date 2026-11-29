@@ -40,6 +40,44 @@ final class com.monkopedia.kodemirror.lang.html/HtmlSchema { // com.monkopedia.k
     }
 }
 
+final class com.monkopedia.kodemirror.lang.html/NestedAttribute { // com.monkopedia.kodemirror.lang.html/NestedAttribute|null[0]
+    constructor <init>(kotlin/String, com.monkopedia.kodemirror.lezer.common/Parser, kotlin/String? = ...) // com.monkopedia.kodemirror.lang.html/NestedAttribute.<init>|<init>(kotlin.String;com.monkopedia.kodemirror.lezer.common.Parser;kotlin.String?){}[0]
+
+    final val name // com.monkopedia.kodemirror.lang.html/NestedAttribute.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedAttribute.name.<get-name>|<get-name>(){}[0]
+    final val parser // com.monkopedia.kodemirror.lang.html/NestedAttribute.parser|{}parser[0]
+        final fun <get-parser>(): com.monkopedia.kodemirror.lezer.common/Parser // com.monkopedia.kodemirror.lang.html/NestedAttribute.parser.<get-parser>|<get-parser>(){}[0]
+    final val tagName // com.monkopedia.kodemirror.lang.html/NestedAttribute.tagName|{}tagName[0]
+        final fun <get-tagName>(): kotlin/String? // com.monkopedia.kodemirror.lang.html/NestedAttribute.tagName.<get-tagName>|<get-tagName>(){}[0]
+
+    final fun component1(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedAttribute.component1|component1(){}[0]
+    final fun component2(): com.monkopedia.kodemirror.lezer.common/Parser // com.monkopedia.kodemirror.lang.html/NestedAttribute.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.monkopedia.kodemirror.lang.html/NestedAttribute.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., com.monkopedia.kodemirror.lezer.common/Parser = ..., kotlin/String? = ...): com.monkopedia.kodemirror.lang.html/NestedAttribute // com.monkopedia.kodemirror.lang.html/NestedAttribute.copy|copy(kotlin.String;com.monkopedia.kodemirror.lezer.common.Parser;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.monkopedia.kodemirror.lang.html/NestedAttribute.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.monkopedia.kodemirror.lang.html/NestedAttribute.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedAttribute.toString|toString(){}[0]
+}
+
+final class com.monkopedia.kodemirror.lang.html/NestedLanguage { // com.monkopedia.kodemirror.lang.html/NestedLanguage|null[0]
+    constructor <init>(kotlin/String, com.monkopedia.kodemirror.lezer.common/Parser, kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Boolean>? = ...) // com.monkopedia.kodemirror.lang.html/NestedLanguage.<init>|<init>(kotlin.String;com.monkopedia.kodemirror.lezer.common.Parser;kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.String>,kotlin.Boolean>?){}[0]
+
+    final val attrs // com.monkopedia.kodemirror.lang.html/NestedLanguage.attrs|{}attrs[0]
+        final fun <get-attrs>(): kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Boolean>? // com.monkopedia.kodemirror.lang.html/NestedLanguage.attrs.<get-attrs>|<get-attrs>(){}[0]
+    final val parser // com.monkopedia.kodemirror.lang.html/NestedLanguage.parser|{}parser[0]
+        final fun <get-parser>(): com.monkopedia.kodemirror.lezer.common/Parser // com.monkopedia.kodemirror.lang.html/NestedLanguage.parser.<get-parser>|<get-parser>(){}[0]
+    final val tag // com.monkopedia.kodemirror.lang.html/NestedLanguage.tag|{}tag[0]
+        final fun <get-tag>(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedLanguage.tag.<get-tag>|<get-tag>(){}[0]
+
+    final fun component1(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedLanguage.component1|component1(){}[0]
+    final fun component2(): com.monkopedia.kodemirror.lezer.common/Parser // com.monkopedia.kodemirror.lang.html/NestedLanguage.component2|component2(){}[0]
+    final fun component3(): kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Boolean>? // com.monkopedia.kodemirror.lang.html/NestedLanguage.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., com.monkopedia.kodemirror.lezer.common/Parser = ..., kotlin/Function1<kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Boolean>? = ...): com.monkopedia.kodemirror.lang.html/NestedLanguage // com.monkopedia.kodemirror.lang.html/NestedLanguage.copy|copy(kotlin.String;com.monkopedia.kodemirror.lezer.common.Parser;kotlin.Function1<kotlin.collections.Map<kotlin.String,kotlin.String>,kotlin.Boolean>?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.monkopedia.kodemirror.lang.html/NestedLanguage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.monkopedia.kodemirror.lang.html/NestedLanguage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.monkopedia.kodemirror.lang.html/NestedLanguage.toString|toString(){}[0]
+}
+
 final class com.monkopedia.kodemirror.lang.html/TagSpec { // com.monkopedia.kodemirror.lang.html/TagSpec|null[0]
     constructor <init>(kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>?>? = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/String>? = ...) // com.monkopedia.kodemirror.lang.html/TagSpec.<init>|<init>(kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>?>?;kotlin.Boolean;kotlin.collections.List<kotlin.String>?){}[0]
 
@@ -66,5 +104,6 @@ final val com.monkopedia.kodemirror.lang.html/htmlCompletionSource // com.monkop
 final val com.monkopedia.kodemirror.lang.html/htmlLanguage // com.monkopedia.kodemirror.lang.html/htmlLanguage|{}htmlLanguage[0]
     final fun <get-htmlLanguage>(): com.monkopedia.kodemirror.language/LRLanguage // com.monkopedia.kodemirror.lang.html/htmlLanguage.<get-htmlLanguage>|<get-htmlLanguage>(){}[0]
 
-final fun com.monkopedia.kodemirror.lang.html/html(com.monkopedia.kodemirror.lang.html/HtmlCompletionConfig = ..., kotlin/Boolean = ...): com.monkopedia.kodemirror.language/LanguageSupport // com.monkopedia.kodemirror.lang.html/html|html(com.monkopedia.kodemirror.lang.html.HtmlCompletionConfig;kotlin.Boolean){}[0]
+final fun com.monkopedia.kodemirror.lang.html/configureNesting(kotlin.collections/List<com.monkopedia.kodemirror.lang.html/NestedLanguage> = ..., kotlin.collections/List<com.monkopedia.kodemirror.lang.html/NestedAttribute> = ...): kotlin/Function4<com.monkopedia.kodemirror.lezer.common/PartialParse, com.monkopedia.kodemirror.lezer.common/Input, kotlin.collections/List<com.monkopedia.kodemirror.lezer.common/TreeFragment>, kotlin.collections/List<com.monkopedia.kodemirror.lezer.common/TextRange>, com.monkopedia.kodemirror.lezer.common/PartialParse> // com.monkopedia.kodemirror.lang.html/configureNesting|configureNesting(kotlin.collections.List<com.monkopedia.kodemirror.lang.html.NestedLanguage>;kotlin.collections.List<com.monkopedia.kodemirror.lang.html.NestedAttribute>){}[0]
+final fun com.monkopedia.kodemirror.lang.html/html(com.monkopedia.kodemirror.lang.html/HtmlCompletionConfig = ..., kotlin/Boolean = ..., kotlin.collections/List<com.monkopedia.kodemirror.lang.html/NestedLanguage> = ..., kotlin.collections/List<com.monkopedia.kodemirror.lang.html/NestedAttribute> = ...): com.monkopedia.kodemirror.language/LanguageSupport // com.monkopedia.kodemirror.lang.html/html|html(com.monkopedia.kodemirror.lang.html.HtmlCompletionConfig;kotlin.Boolean;kotlin.collections.List<com.monkopedia.kodemirror.lang.html.NestedLanguage>;kotlin.collections.List<com.monkopedia.kodemirror.lang.html.NestedAttribute>){}[0]
 final fun com.monkopedia.kodemirror.lang.html/htmlCompletionSourceWith(com.monkopedia.kodemirror.lang.html/HtmlCompletionConfig = ...): kotlin/Function1<com.monkopedia.kodemirror.autocomplete/CompletionContext, com.monkopedia.kodemirror.autocomplete/CompletionResult?> // com.monkopedia.kodemirror.lang.html/htmlCompletionSourceWith|htmlCompletionSourceWith(com.monkopedia.kodemirror.lang.html.HtmlCompletionConfig){}[0]
