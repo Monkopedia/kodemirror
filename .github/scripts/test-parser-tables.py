@@ -78,26 +78,99 @@ class Extraction(unittest.TestCase):
 
 
 class Check(unittest.TestCase):
+    FILE = "lang-x/src/commonMain/kotlin/P.kt"
+
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        (self.root / "P.kt").write_text(KOTLIN, encoding="utf-8")
+        self.write(KOTLIN)
         tables = pt.js_tables(JS)
         self.manifest = {"lang-x": {
-            "package": "@lezer/x", "version": "1.0.0", "file": "P.kt",
+            "package": "@lezer/x", "version": "1.0.0", "file": self.FILE,
             "sha256": {k: pt.digest(v) for k, v in tables.items()},
         }}
 
+    def write(self, text, file=FILE):
+        path = self.root / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def check(self, **kw):
+        return pt.check(self.manifest, self.root, **kw)
+
     def test_matching_tables_pass(self):
-        self.assertEqual(pt.check(self.manifest, self.root), [])
+        self.assertEqual(self.check(), [])
 
     def test_a_corrupted_table_fails(self):
-        (self.root / "P.kt").write_text(KOTLIN.replace("ab\\$c", "ab\\$C"), encoding="utf-8")
-        self.assertEqual(pt.check(self.manifest, self.root),
-                         ["lang-x: states differs from @lezer/x@1.0.0"])
+        self.write(KOTLIN.replace("ab\\$c", "ab\\$C"))
+        self.assertEqual(self.check(), ["lang-x: states differs from @lezer/x@1.0.0"])
 
     def test_a_missing_table_fails(self):
-        (self.root / "P.kt").write_text(KOTLIN.replace("tokenPrec = 7", ""), encoding="utf-8")
-        self.assertEqual(pt.check(self.manifest, self.root), ["lang-x: tokenPrec not found in P.kt"])
+        self.write(KOTLIN.replace("tokenPrec = 7", ""))
+        self.assertEqual(self.check(), [f"lang-x: tokenPrec not found in {self.FILE}"])
+
+    def test_a_module_missing_from_the_manifest_fails(self):
+        self.write(KOTLIN, "lang-y/src/commonMain/kotlin/Q.kt")
+        self.assertEqual(self.check(), ["lang-y: has a ParserSpec but no entry in parser-tables.json"])
+
+    def test_an_explicit_exclusion_skips_a_module(self):
+        self.write(KOTLIN, "lang-y/src/commonMain/kotlin/Q.kt")
+        self.assertEqual(self.check(excluded={"lang-y": "reason"}), [])
+
+    def test_an_entry_missing_a_field_fails(self):
+        del self.manifest["lang-x"]["sha256"]["goto"]
+        self.write(KOTLIN.replace('"g$"', '"G$"'))
+        self.assertEqual(self.check(), ["lang-x: manifest entry lacks goto"])
+
+    def test_an_entry_without_tables_fails(self):
+        self.write("val nothing = 1\n")
+        self.assertEqual(self.check(), ["lang-x: in parser-tables.json but has no ParserSpec"])
+
+    def test_a_broken_escape_is_reported_not_raised(self):
+        self.write(KOTLIN.replace("\\u26A0x", "\\u26Gx"))
+        failures = self.check()
+        self.assertEqual(len(failures), 1)
+        self.assertTrue(failures[0].startswith("lang-x: cannot read tables:"), failures[0])
+
+
+class CommandLine(unittest.TestCase):
+    """`check` exits non-zero on the gaps above, run as CI runs it, against a copy of the repo."""
+
+    def run_check(self, mutate):
+        import shutil
+        import subprocess
+        root = Path(tempfile.mkdtemp())
+        shutil.copytree(pt.ROOT / ".github", root / ".github")
+        for m in pt.parser_modules():
+            src = pt.module_file(m)
+            dest = root / src.relative_to(pt.ROOT)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, dest)
+        mutate(root)
+        return subprocess.run(["python3", str(root / ".github/scripts/parser_tables.py"), "check"],
+                              capture_output=True, text=True)
+
+    def test_clean_copy_passes(self):
+        self.assertEqual(self.run_check(lambda root: None).returncode, 0)
+
+    def test_missing_module_exits_1(self):
+        def drop(root):
+            path = root / ".github/parser-tables.json"
+            manifest = json.loads(path.read_text())
+            del manifest["lang-json"]
+            path.write_text(json.dumps(manifest))
+        result = self.run_check(drop)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("lang-json: has a ParserSpec but no entry", result.stdout)
+
+    def test_missing_field_exits_1(self):
+        def drop(root):
+            path = root / ".github/parser-tables.json"
+            manifest = json.loads(path.read_text())
+            del manifest["lang-css"]["sha256"]["goto"]
+            path.write_text(json.dumps(manifest))
+        result = self.run_check(drop)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("lang-css: manifest entry lacks goto", result.stdout)
 
 
 class Manifest(unittest.TestCase):
