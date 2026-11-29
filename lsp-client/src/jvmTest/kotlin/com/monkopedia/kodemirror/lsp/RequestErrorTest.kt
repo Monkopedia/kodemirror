@@ -26,14 +26,22 @@ import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.exceptionSink
 import com.monkopedia.lsp.BooleanOr
+import com.monkopedia.lsp.InitializeParams
+import com.monkopedia.lsp.InitializeResult
+import com.monkopedia.lsp.LanguageServer
+import com.monkopedia.lsp.RenameParams
 import com.monkopedia.lsp.ServerCapabilities
+import com.monkopedia.lsp.SignatureHelp
 import com.monkopedia.lsp.SignatureHelpContext
 import com.monkopedia.lsp.SignatureHelpOptions
+import com.monkopedia.lsp.SignatureHelpParams
 import com.monkopedia.lsp.SignatureHelpTriggerKind
+import com.monkopedia.lsp.WorkspaceEdit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
@@ -50,7 +58,12 @@ class RequestErrorTest {
     private val logged = mutableListOf<Throwable>()
     private val reported = mutableListOf<LSPRequestException>()
 
-    private fun client(method: String, report: Boolean = false): LSPClient {
+    private fun client(
+        method: String,
+        report: Boolean = false,
+        initialize: Boolean = true,
+        wrap: (LanguageServer) -> LanguageServer = { it }
+    ): LSPClient {
         val fixture = TestLanguageServer(
             capabilities = ServerCapabilities(
                 documentFormattingProvider = BooleanOr.BooleanValue(true),
@@ -63,7 +76,9 @@ class RequestErrorTest {
             throwingMethods = setOf(method)
         )
         val config = LSPClientConfig(onRequestError = if (report) ({ reported += it }) else null)
-        return LSPClient(fixture.server, config).also { runBlocking { it.initialize() } }
+        val client = LSPClient(wrap(fixture.server), config)
+        if (initialize) runBlocking { client.initialize() }
+        return client
     }
 
     private class TestSession(state: EditorState) : EditorSession by EditorSession(state) {
@@ -198,6 +213,65 @@ class RequestErrorTest {
         // A notification, not a request: logged, never passed to onRequestError.
         assertEquals("Broken Pipe", logged.single().message)
         assertTrue(reported.isEmpty())
+    }
+
+    // --- cancellation is not a failure ---
+
+    /** Never answers, so a request on it stays in flight until cancelled. */
+    private val never = CompletableDeferred<Nothing>()
+
+    @Test
+    fun aCancelledRenameIsNeitherReportedNorLogged() {
+        val client = client("none", report = true) { server ->
+            object : LanguageServer by server {
+                override suspend fun textDocumentRename(params: RenameParams): WorkspaceEdit =
+                    never.await()
+            }
+        }
+        val session = session(client, renameSymbolExtension(client, URI, false))
+        confirmRename(session, RenameState(4, 7, "foo"), "bar")
+        client.scope.coroutineContext.job.children.forEach { it.cancel() }
+        client.finish()
+
+        assertTrue(reported.isEmpty())
+        assertTrue(logged.isEmpty())
+    }
+
+    @Test
+    fun destroyingThePluginDuringTheHandshakeLogsNothing() {
+        val client = client("none", initialize = false) { server ->
+            object : LanguageServer by server {
+                override suspend fun initialize(params: InitializeParams): InitializeResult =
+                    never.await()
+            }
+        }
+        val session = session(client, ExtensionList(emptyList()))
+        val plugin = LSPPlugin(session, client, URI, "kotlin")
+        plugin.destroy()
+        client.finish()
+
+        assertTrue(logged.isEmpty())
+    }
+
+    @Test
+    fun aSupersededInvokedSignatureRequestIsNotReported() {
+        var calls = 0
+        val client = client("none", report = true) { server ->
+            object : LanguageServer by server {
+                override suspend fun textDocumentSignatureHelp(
+                    params: SignatureHelpParams
+                ): SignatureHelp? = if (calls++ == 0) never.await() else null
+            }
+        }
+        val session = session(client, signatureHelp(client, URI))
+        val plugin = SignatureHelpPlugin(session)
+        plugin.startRequest(context(SignatureHelpTriggerKind.INVOKED))
+        // The second request cancels the first, which is still waiting on the server.
+        plugin.startRequest(context(SignatureHelpTriggerKind.INVOKED))
+
+        assertEquals(2, calls)
+        assertTrue(reported.isEmpty())
+        assertTrue(logged.isEmpty())
     }
 
     private fun context(kind: SignatureHelpTriggerKind) =
