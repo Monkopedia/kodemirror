@@ -22,8 +22,8 @@ export const KM_READY_TIMEOUT = parseInt(
 export const KM_UNAVAILABLE = "km-unavailable";
 
 /**
- * Open the Kodemirror showcase at [url] and wait until it is ready, or return null when the
- * Kodemirror side is not expected ([kmExpected] is false). When it is expected, any failure to
+ * Open the Kodemirror showcase at [url] and wait until it is ready. When the Kodemirror side is
+ * not expected ([kmExpected] is false) the test is skipped. When it is expected, any failure to
  * load or become ready fails the test, with the page's console and uncaught errors attached:
  * a page that never reaches `ready` is a Kodemirror defect, not an unavailable environment.
  */
@@ -38,6 +38,9 @@ export async function openKmPage(
       type: KM_UNAVAILABLE,
       description: "no DISPLAY (set GAP_REQUIRE_KM=1 to require Kodemirror)",
     });
+    // Skip rather than pass: a test that never exercised Kodemirror must not count as green.
+    // The CM6-only reference is covered by the expectation-capture projects.
+    testInfo.skip(true, "Kodemirror unavailable: no DISPLAY (set GAP_REQUIRE_KM=1 to require it)");
     return null;
   }
   const page = await context.newPage();
