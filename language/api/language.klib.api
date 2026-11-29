@@ -132,6 +132,22 @@ final class com.monkopedia.kodemirror.language/HighlightStyleBuilder { // com.mo
     final fun (kotlin.collections/List<com.monkopedia.kodemirror.lezer.highlight/Tag>).styles(androidx.compose.ui.text/SpanStyle) // com.monkopedia.kodemirror.language/HighlightStyleBuilder.styles|styles@kotlin.collections.List<com.monkopedia.kodemirror.lezer.highlight.Tag>(androidx.compose.ui.text.SpanStyle){}[0]
 }
 
+final class com.monkopedia.kodemirror.language/IndentLine { // com.monkopedia.kodemirror.language/IndentLine|null[0]
+    constructor <init>(kotlin/String, com.monkopedia.kodemirror.state/DocPos) // com.monkopedia.kodemirror.language/IndentLine.<init>|<init>(kotlin.String;com.monkopedia.kodemirror.state.DocPos){}[0]
+
+    final val from // com.monkopedia.kodemirror.language/IndentLine.from|{}from[0]
+        final fun <get-from>(): com.monkopedia.kodemirror.state/DocPos // com.monkopedia.kodemirror.language/IndentLine.from.<get-from>|<get-from>(){}[0]
+    final val text // com.monkopedia.kodemirror.language/IndentLine.text|{}text[0]
+        final fun <get-text>(): kotlin/String // com.monkopedia.kodemirror.language/IndentLine.text.<get-text>|<get-text>(){}[0]
+
+    final fun component1(): kotlin/String // com.monkopedia.kodemirror.language/IndentLine.component1|component1(){}[0]
+    final fun component2(): com.monkopedia.kodemirror.state/DocPos // com.monkopedia.kodemirror.language/IndentLine.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., com.monkopedia.kodemirror.state/DocPos = ...): com.monkopedia.kodemirror.language/IndentLine // com.monkopedia.kodemirror.language/IndentLine.copy|copy(kotlin.String;com.monkopedia.kodemirror.state.DocPos){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.monkopedia.kodemirror.language/IndentLine.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.monkopedia.kodemirror.language/IndentLine.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.monkopedia.kodemirror.language/IndentLine.toString|toString(){}[0]
+}
+
 final class com.monkopedia.kodemirror.language/LRLanguage : com.monkopedia.kodemirror.language/Language { // com.monkopedia.kodemirror.language/LRLanguage|null[0]
     constructor <init>(com.monkopedia.kodemirror.lezer.common/Parser, kotlin/String = ...) // com.monkopedia.kodemirror.language/LRLanguage.<init>|<init>(com.monkopedia.kodemirror.lezer.common.Parser;kotlin.String){}[0]
 
@@ -288,7 +304,7 @@ open class com.monkopedia.kodemirror.language/IndentContext { // com.monkopedia.
         final fun <get-unit>(): kotlin/Int // com.monkopedia.kodemirror.language/IndentContext.unit.<get-unit>|<get-unit>(){}[0]
 
     final fun column(kotlin/Int, kotlin/Int = ...): kotlin/Int // com.monkopedia.kodemirror.language/IndentContext.column|column(kotlin.Int;kotlin.Int){}[0]
-    final fun lineAt(com.monkopedia.kodemirror.state/DocPos, kotlin/Int = ...): com.monkopedia.kodemirror.state/Line // com.monkopedia.kodemirror.language/IndentContext.lineAt|lineAt(com.monkopedia.kodemirror.state.DocPos;kotlin.Int){}[0]
+    final fun lineAt(com.monkopedia.kodemirror.state/DocPos, kotlin/Int = ...): com.monkopedia.kodemirror.language/IndentLine // com.monkopedia.kodemirror.language/IndentContext.lineAt|lineAt(com.monkopedia.kodemirror.state.DocPos;kotlin.Int){}[0]
     final fun lineContentAt(com.monkopedia.kodemirror.state/DocPos, kotlin/Int): kotlin/Pair<kotlin/String, kotlin/Int> // com.monkopedia.kodemirror.language/IndentContext.lineContentAt|lineContentAt(com.monkopedia.kodemirror.state.DocPos;kotlin.Int){}[0]
     final fun lineIndent(com.monkopedia.kodemirror.state/DocPos, kotlin/Int = ...): kotlin/Int // com.monkopedia.kodemirror.language/IndentContext.lineIndent|lineIndent(com.monkopedia.kodemirror.state.DocPos;kotlin.Int){}[0]
     final fun textAfterPos(com.monkopedia.kodemirror.state/DocPos, kotlin/Int = ...): kotlin/String // com.monkopedia.kodemirror.language/IndentContext.textAfterPos|textAfterPos(com.monkopedia.kodemirror.state.DocPos;kotlin.Int){}[0]
@@ -319,6 +335,7 @@ final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyle$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyle$stableprop|#static{}com_monkopedia_kodemirror_language_HighlightStyle$stableprop[0]
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop|#static{}com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop[0]
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentContext$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentContext$stableprop|#static{}com_monkopedia_kodemirror_language_IndentContext$stableprop[0]
+final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentLine$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentLine$stableprop|#static{}com_monkopedia_kodemirror_language_IndentLine$stableprop[0]
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LRLanguage$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LRLanguage$stableprop|#static{}com_monkopedia_kodemirror_language_LRLanguage$stableprop[0]
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_Language$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_Language$stableprop|#static{}com_monkopedia_kodemirror_language_Language$stableprop[0]
 final val com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LanguageDescription$stableprop // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LanguageDescription$stableprop|#static{}com_monkopedia_kodemirror_language_LanguageDescription$stableprop[0]
@@ -382,6 +399,7 @@ final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyle$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyle$stableprop_getter|com_monkopedia_kodemirror_language_HighlightStyle$stableprop_getter(){}[0]
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop_getter|com_monkopedia_kodemirror_language_HighlightStyleBuilder$stableprop_getter(){}[0]
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentContext$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentContext$stableprop_getter|com_monkopedia_kodemirror_language_IndentContext$stableprop_getter(){}[0]
+final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentLine$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_IndentLine$stableprop_getter|com_monkopedia_kodemirror_language_IndentLine$stableprop_getter(){}[0]
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LRLanguage$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LRLanguage$stableprop_getter|com_monkopedia_kodemirror_language_LRLanguage$stableprop_getter(){}[0]
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_Language$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_Language$stableprop_getter|com_monkopedia_kodemirror_language_Language$stableprop_getter(){}[0]
 final fun com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LanguageDescription$stableprop_getter(): kotlin/Int // com.monkopedia.kodemirror.language/com_monkopedia_kodemirror_language_LanguageDescription$stableprop_getter|com_monkopedia_kodemirror_language_LanguageDescription$stableprop_getter(){}[0]

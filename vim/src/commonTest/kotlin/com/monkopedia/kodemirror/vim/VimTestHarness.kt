@@ -274,9 +274,9 @@ internal fun testVim(
                     // When simulateBreak is set, the break position's
                     // line determines indent. Otherwise, use the
                     // previous line.
-                    val line = context.lineAt(pos)
+                    val line = context.state.doc.lineAt(pos)
                     val textBefore = if (context.simulateBreak != null) {
-                        val breakLine = context.lineAt(context.simulateBreak!!)
+                        val breakLine = context.state.doc.lineAt(context.simulateBreak!!)
                         val col = context.simulateBreak!!.value -
                             breakLine.from.value
                         breakLine.text.substring(0, col)
