@@ -121,6 +121,7 @@ public final class com/monkopedia/kodemirror/view/DropCursorKt {
 }
 
 public final class com/monkopedia/kodemirror/view/EditorLayout {
+	public fun <init> ()V
 	public synthetic fun <init> (FFFFFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (FFFFFFFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-D9Ej5fM ()F
@@ -191,6 +192,7 @@ public final class com/monkopedia/kodemirror/view/EditorSessionKt {
 }
 
 public final class com/monkopedia/kodemirror/view/EditorTheme {
+	public fun <init> ()V
 	public synthetic fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJZLcom/monkopedia/kodemirror/view/EditorLayout;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (JJJJJJJJJJJJJJJJJJJJJJJJZLcom/monkopedia/kodemirror/view/EditorLayout;Ljava/util/Map;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-0d7_KjU ()J

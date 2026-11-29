@@ -44,7 +44,8 @@ version = "0.3.7"
 
 android {
     namespace = "com.monkopedia.kodemirror.${project.name.replace("-", ".")}"
-    compileSdk = 36
+    // 37: Compose 1.12's AARs require it of every module that depends on them (#445).
+    compileSdk = 37
     defaultConfig {
         minSdk = 24
     }
@@ -71,10 +72,10 @@ kotlin {
     // flag and `java/util/List.removeLast` without it.
     //
     // It does NOT guard the android compilation, and #258 was an Android bug. `androidTarget`
-    // resolves against `compileSdk 36`'s `android.jar` rather than the JDK's `ct.sym`, and that
-    // `android.jar` exports `removeLast`/`removeFirst`/`reversed`, so the same line still emits
-    // `java/util/List.removeLast` for Android with the flag present — measured, and
-    // `jvmToolchain(11)` has the identical blind spot. The Android-side guard for that class is
+    // resolves against the `compileSdk` `android.jar` (36 when measured) rather than the JDK's
+    // `ct.sym`, and that `android.jar` exports `removeLast`/`removeFirst`/`reversed`, so the same
+    // line still emits `java/util/List.removeLast` for Android with the flag present — measured,
+    // and `jvmToolchain(11)` has the identical blind spot. The Android-side guard for that class is
     // `NewApi` in Android Lint, which reads `commonMain` at all only because of the source
     // registration further down this file (#263); `:state:lintDebug` fails that probe with
     // "requires API level 35 (current min is 24)". The flag is still declared on both targets so
@@ -240,6 +241,16 @@ afterEvaluate {
             from(unpackSkiko)
         }
     }
+}
+
+// Compose 1.12 fails a wasm Compose UI test run up front unless the wasmJs target declares
+// `binaries.executable()` (CMP-4906), on the theory that otherwise nothing bundles the skiko
+// runtime. This build already provides it: Compose-plugin modules get `skiko.mjs` from the plugin's
+// own `processSkikoRuntimeForKWasm`, and the rest unpack it above (#202), and the wasm Compose UI
+// suites run and pass that way. Declaring an executable in every library instead would add a
+// production link to each module's `assemble`, so the check is switched off (#445).
+tasks.matching { it.name.startsWith("checkComposeUiTestConfigurationFor") }.configureEach {
+    enabled = false
 }
 
 // #423 — at most two Kotlin/Wasm links at a time, build-wide. Every link runs in the one shared
