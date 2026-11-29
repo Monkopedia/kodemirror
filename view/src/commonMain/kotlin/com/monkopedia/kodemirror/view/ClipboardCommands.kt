@@ -21,6 +21,7 @@ package com.monkopedia.kodemirror.view
 import androidx.compose.ui.text.AnnotatedString
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.Facet
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asInsert
@@ -78,7 +79,24 @@ val clipboardCut: (EditorSession) -> Boolean = { view ->
 }
 
 /**
- * Paste text from the system clipboard at the current cursor position.
+ * Handlers [clipboardPaste] consults, in order, before it inserts the clipboard text. A handler
+ * that returns true has handled the paste, and nothing more is inserted. This is the port's
+ * counterpart of an upstream `EditorView.domEventHandlers({paste})` handler. It sees pastes that
+ * go through [clipboardPaste] (the Mod-v binding), not text a platform text field inserts on its
+ * own.
+ */
+val pasteHandlers: Facet<
+    (
+        EditorSession,
+        String
+    ) -> Boolean,
+    List<(EditorSession, String) -> Boolean>
+    > =
+    Facet.define()
+
+/**
+ * Paste text from the system clipboard at the current cursor position, unless one of the
+ * [pasteHandlers] handles it.
  */
 val clipboardPaste: (EditorSession) -> Boolean = { view ->
     val impl = view as? EditorSessionImpl
@@ -96,7 +114,12 @@ val clipboardPaste: (EditorSession) -> Boolean = { view ->
     } catch (_: Throwable) {
         null
     } ?: impl?.internalClipboard
-    if (text != null && text.isNotEmpty()) {
+    if (text != null &&
+        text.isNotEmpty() &&
+        view.state.facet(pasteHandlers).any { it(view, text) }
+    ) {
+        true
+    } else if (text != null && text.isNotEmpty()) {
         val sel = view.state.selection.main
         view.dispatch(
             TransactionSpec(

@@ -457,6 +457,9 @@ data class LanguageDescription(
         return this.filename.any { it.containsMatchIn(filename) }
     }
 
+    /** Upstream's `alias`: the aliases followed by the name, lowercased. */
+    private val lowerAliases: List<String> by lazy { (alias + name).map { it.lowercase() } }
+
     /**
      * Check whether this language matches a given name or alias.
      */
@@ -476,13 +479,54 @@ data class LanguageDescription(
         ): LanguageDescription? = descriptions.firstOrNull { it.matchFilename(filename) }
 
         /**
-         * Find a language description matching a language name from
-         * a list of descriptions.
+         * Find a language description matching a language name from a list of descriptions,
+         * as upstream `LanguageDescription.matchLanguageName(descs, name)` with its default
+         * `fuzzy = true`.
          */
         fun matchLanguageName(
             descriptions: List<LanguageDescription>,
             name: String
-        ): LanguageDescription? = descriptions.firstOrNull { it.matchLanguageName(name) }
+        ): LanguageDescription? = matchLanguageName(descriptions, name, fuzzy = true)
+
+        /**
+         * Find a language whose name or alias matches [name] case-insensitively. With [fuzzy],
+         * when there is no direct match, also accept a language whose name or alias occurs in
+         * [name]; a name or alias shorter than three characters must then be surrounded by
+         * non-word characters. Mirrors upstream `LanguageDescription.matchLanguageName`.
+         */
+        fun matchLanguageName(
+            descriptions: List<LanguageDescription>,
+            name: String,
+            fuzzy: Boolean
+        ): LanguageDescription? {
+            val lower = name.lowercase()
+            for (d in descriptions) if (d.lowerAliases.any { it == lower }) return d
+            if (fuzzy) {
+                for (d in descriptions) {
+                    for (a in d.lowerAliases) {
+                        val found = lower.indexOf(a)
+                        if (found > -1 &&
+                            (
+                                a.length > 2 ||
+                                    !isWordAt(lower, found - 1) &&
+                                    !isWordAt(lower, found + a.length)
+                                )
+                        ) {
+                            return d
+                        }
+                    }
+                }
+            }
+            return null
+        }
+
+        // JS `/\w/.test(name[i])`: an out-of-range index reads `undefined`, which tests as the
+        // string "undefined" and so matches `\w`.
+        private fun isWordAt(s: String, i: Int): Boolean {
+            if (i < 0 || i >= s.length) return true
+            val c = s[i]
+            return c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
+        }
     }
 }
 

@@ -53,4 +53,15 @@ class MarkdownSupportConfigBinaryCompatTest {
         assertEquals(false, copy.addKeymap)
         assertSame(htmlTag.htmlTagLanguage, copy.htmlTagLanguage)
     }
+
+    @Test
+    fun oldCopyKeepsTheNewerFields() {
+        // #596's fields survive a 0.3.x-shaped copy.
+        val original =
+            MarkdownSupportConfig(codeLanguageDescriptions = emptyList(), completeHTMLTags = false)
+        val copy = MarkdownSupportConfig::class.java.getMethod("copy", *params)
+            .invoke(original, null, null, true, commonmarkLanguage, null) as MarkdownSupportConfig
+        assertEquals(emptyList(), copy.codeLanguageDescriptions)
+        assertEquals(false, copy.completeHTMLTags)
+    }
 }
