@@ -18,11 +18,14 @@
  */
 package com.monkopedia.kodemirror.commands
 
+import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.MatchResult
+import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentString
 import com.monkopedia.kodemirror.language.matchBrackets
 import com.monkopedia.kodemirror.language.syntaxTree
+import com.monkopedia.kodemirror.lezer.common.NodeProp
 import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.CharCategory
@@ -35,10 +38,12 @@ import com.monkopedia.kodemirror.state.SelectionRange
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.state.countColumn
 import com.monkopedia.kodemirror.state.endPos
 import com.monkopedia.kodemirror.state.findClusterBreak
 import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.atomicRanges
 import com.monkopedia.kodemirror.view.groupAt
 import com.monkopedia.kodemirror.view.moveByChar
 import com.monkopedia.kodemirror.view.moveByGroup
@@ -602,46 +607,22 @@ val selectLine: (EditorSession) -> Boolean = { view ->
 
 // --- Deletion commands ---
 
-/** Delete one character backward (Backspace). */
-val deleteCharBackward: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = false) { state, sel ->
-        val line = state.doc.lineAt(sel.head)
-        val lineOffset = sel.head - line.from
-        val prevOffset = findClusterBreak(line.text, lineOffset, forward = false)
-        line.from + prevOffset
-    }
-}
+/**
+ * Delete the selection, or, for cursor selections, the character or indentation unit before the
+ * cursor.
+ */
+val deleteCharBackward: (EditorSession) -> Boolean = { view -> deleteByChar(view, false, true) }
 
-/** Delete one character forward (Delete key). */
-val deleteCharForward: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = true) { state, sel ->
-        val line = state.doc.lineAt(sel.head)
-        val lineOffset = sel.head - line.from
-        if (lineOffset >= line.text.length) {
-            // At end of line, delete the line break
-            (sel.head + 1).coerceAtMost(state.doc.endPos)
-        } else {
-            val nextOffset = findClusterBreak(line.text, lineOffset, forward = true)
-            line.from + nextOffset
-        }
-    }
-}
+/** Delete the selection or the character after the cursor. */
+val deleteCharForward: (EditorSession) -> Boolean = { view -> deleteByChar(view, true, false) }
 
 /**
- * Delete one character backward without indent-unit awareness.
- *
- * Unlike [deleteCharBackward], which may delete an entire indent
- * unit of whitespace, this always deletes exactly one grapheme
- * cluster.
+ * Delete the selection or the character before the cursor. Unlike [deleteCharBackward], this never
+ * deletes a whole indentation unit in one go.
  */
-val deleteCharBackwardStrict: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = false) { state, sel ->
-        val line = state.doc.lineAt(sel.head)
-        val lineOffset = sel.head - line.from
-        val prevOffset = findClusterBreak(line.text, lineOffset, forward = false)
-        line.from + prevOffset
-    }
-}
+val deleteCharBackwardStrict: (
+    EditorSession
+) -> Boolean = { view -> deleteByChar(view, false, false) }
 
 /** Delete one word group backward. */
 val deleteGroupBackward: (EditorSession) -> Boolean = { view ->
@@ -659,40 +640,40 @@ val deleteGroupForward: (EditorSession) -> Boolean = { view ->
  * for proper Unicode cluster handling and skipping groups of whitespace
  * only when they consist of a single space.
  */
-private fun deleteByGroup(view: EditorSession, forward: Boolean): Boolean =
-    deleteBy(view, forward) { state, sel ->
-        var pos = sel.head
-        val line = state.doc.lineAt(pos)
-        val categorize = state.charCategorizer(pos)
-        var cat: CharCategory? = null
-        while (true) {
-            if (pos == (if (forward) line.to else line.from)) {
-                if (pos == sel.head &&
-                    line.number != (
-                        if (forward) LineNumber(state.doc.lines) else LineNumber.FIRST
-                        )
-                ) {
-                    pos += if (forward) 1 else -1
-                }
-                break
+private fun deleteByGroup(view: EditorSession, forward: Boolean): Boolean = deleteBy(view) { sel ->
+    val state = view.state
+    var pos = sel.head
+    val line = state.doc.lineAt(pos)
+    val categorize = state.charCategorizer(pos)
+    var cat: CharCategory? = null
+    while (true) {
+        if (pos == (if (forward) line.to else line.from)) {
+            if (pos == sel.head &&
+                line.number != (
+                    if (forward) LineNumber(state.doc.lines) else LineNumber.FIRST
+                    )
+            ) {
+                pos += if (forward) 1 else -1
             }
-            val next = DocPos(
-                findClusterBreak(line.text, (pos - line.from), forward) +
-                    line.from.value
-            )
-            val nextCharFrom = minOf(pos, next)
-            val nextCharTo = maxOf(pos, next)
-            val nextChar = line.text.substring(
-                (nextCharFrom - line.from),
-                (nextCharTo - line.from)
-            )
-            val nextCat = categorize(nextChar)
-            if (cat != null && nextCat != cat) break
-            if (nextChar != " " || pos != sel.head) cat = nextCat
-            pos = next
+            break
         }
-        pos
+        val next = DocPos(
+            findClusterBreak(line.text, (pos - line.from), forward) +
+                line.from.value
+        )
+        val nextCharFrom = minOf(pos, next)
+        val nextCharTo = maxOf(pos, next)
+        val nextChar = line.text.substring(
+            (nextCharFrom - line.from),
+            (nextCharTo - line.from)
+        )
+        val nextCat = categorize(nextChar)
+        if (cat != null && nextCat != cat) break
+        if (nextChar != " " || pos != sel.head) cat = nextCat
+        pos = next
     }
+    pos
+}
 
 /**
  * Delete to the start of the next word group (Windows
@@ -702,44 +683,54 @@ private fun deleteByGroup(view: EditorSession, forward: Boolean): Boolean =
  * @see cursorGroupForwardWin
  */
 val deleteGroupForwardWin: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = true) { state, sel ->
-        moveToGroupStart(state, sel, forward = true, extend = false).head
+    deleteBy(view) { sel ->
+        moveToGroupStart(view.state, sel, forward = true, extend = false).head
     }
 }
 
 /**
- * Delete to the line boundary in the backward direction.
- * In the absence of soft line wrapping, this is equivalent
- * to [deleteToLineStart].
+ * Delete the selection, or, if it is a cursor selection, delete to the start of the line or the
+ * next line wrap before the cursor. Without line wrapping that is the start of the line; at the
+ * start of a line, the line break before it.
  */
 val deleteLineBoundaryBackward: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = false) { state, sel ->
-        state.doc.lineAt(sel.head).from
+    deleteBy(view) { sel ->
+        val lineStart = view.state.doc.lineAt(sel.head).from
+        if (sel.head > lineStart) lineStart else maxOf(DocPos.ZERO, sel.head - 1)
     }
 }
 
 /**
- * Delete to the line boundary in the forward direction.
- * In the absence of soft line wrapping, this is equivalent
- * to [deleteToLineEnd].
+ * Delete the selection, or, if it is a cursor selection, delete to the end of the line or the next
+ * line wrap after the cursor. Without line wrapping that is the end of the line; at the end of a
+ * line, the line break after it.
  */
 val deleteLineBoundaryForward: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = true) { state, sel ->
-        state.doc.lineAt(sel.head).to
+    deleteBy(view) { sel ->
+        val lineEnd = view.state.doc.lineAt(sel.head).to
+        if (sel.head < lineEnd) lineEnd else minOf(view.state.doc.endPos, sel.head + 1)
     }
 }
 
-/** Delete from cursor to the start of the line. */
+/**
+ * Delete the selection, or, if it is a cursor selection, delete to the start of the line. If the
+ * cursor is directly at the start of the line, delete the line break before it.
+ */
 val deleteToLineStart: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = false) { state, sel ->
-        state.doc.lineAt(sel.head).from
+    deleteBy(view) { sel ->
+        val lineStart = view.state.doc.lineAt(sel.head).from
+        if (sel.head > lineStart) lineStart else maxOf(DocPos.ZERO, sel.head - 1)
     }
 }
 
-/** Delete from cursor to the end of the line. */
+/**
+ * Delete the selection, or, if it is a cursor selection, delete to the end of the line. If the
+ * cursor is directly at the end of the line, delete the line break after it.
+ */
 val deleteToLineEnd: (EditorSession) -> Boolean = { view ->
-    deleteBy(view, forward = true) { state, sel ->
-        state.doc.lineAt(sel.head).to
+    deleteBy(view) { sel ->
+        val lineEnd = view.state.doc.lineAt(sel.head).to
+        if (sel.head < lineEnd) lineEnd else minOf(view.state.doc.endPos, sel.head + 1)
     }
 }
 
@@ -819,66 +810,115 @@ val deleteTrailingWhitespace: (EditorSession) -> Boolean = { view ->
 }
 
 /**
- * Helper for deletion commands. If selection is non-empty, deletes the
- * selection. Otherwise, calls [target] to find the deletion boundary.
+ * Upstream's `deleteBy`: delete each non-empty range, or from each cursor to where [by] puts it,
+ * widened over any [atomicRanges] the deletion would cut into. False, with nothing dispatched,
+ * when nothing would be deleted.
  */
-private fun deleteBy(
-    view: EditorSession,
-    forward: Boolean,
-    target: (EditorState, SelectionRange) -> DocPos
-): Boolean {
+private fun deleteBy(view: EditorSession, by: (SelectionRange) -> DocPos): Boolean {
     val state = view.state
     if (state.readOnly) return false
-    // As upstream: "delete.selection" unless a cursor deletion sets its direction.
     var event = "delete.selection"
-    val spec = state.changeByRange { sel ->
-        if (!sel.empty) {
-            ChangeByRangeResult(
-                range = EditorSelection.cursor(sel.from),
-                changes = ChangeSpec.Single(sel.from, sel.to)
-            )
-        } else {
-            val boundary = target(state, sel)
-            val from = minOf(sel.head, boundary)
-            val to = maxOf(sel.head, boundary)
-            if (from == to) {
-                // Handle cross-line deletion for backspace at line start
-                val crossLine = if (forward) {
-                    (sel.head + 1).coerceAtMost(state.doc.endPos)
-                } else {
-                    (sel.head - 1).coerceAtLeast(DocPos.ZERO)
-                }
-                if (crossLine == sel.head) {
-                    ChangeByRangeResult(range = sel)
-                } else {
-                    event = if (forward) "delete.forward" else "delete.backward"
-                    val newFrom = minOf(sel.head, crossLine)
-                    val newTo = maxOf(sel.head, crossLine)
-                    ChangeByRangeResult(
-                        range = EditorSelection.cursor(newFrom),
-                        changes = ChangeSpec.Single(newFrom, newTo)
-                    )
-                }
-            } else {
-                event = if (boundary < sel.head) "delete.backward" else "delete.forward"
-                ChangeByRangeResult(
-                    range = EditorSelection.cursor(from),
-                    changes = ChangeSpec.Single(from, to)
-                )
+    val spec = state.changeByRange { range ->
+        var from = range.from
+        var to = range.to
+        if (from == to) {
+            var towards = by(range)
+            if (towards < from) {
+                event = "delete.backward"
+                towards = skipAtomic(view, towards, false)
+            } else if (towards > from) {
+                event = "delete.forward"
+                towards = skipAtomic(view, towards, true)
             }
+            from = minOf(from, towards)
+            to = maxOf(to, towards)
+        } else {
+            from = skipAtomic(view, from, false)
+            to = skipAtomic(view, to, true)
+        }
+        if (from == to) {
+            ChangeByRangeResult(range = range)
+        } else {
+            ChangeByRangeResult(
+                range = EditorSelection.cursor(from, if (from < range.head) -1 else 1),
+                changes = ChangeSpec.Single(from, to)
+            )
         }
     }
-    // Upstream returns false, dispatching nothing, when no range had anything to delete.
     if ((spec.changes as ChangeSpec.Set).changeSet.empty) return false
-    view.dispatch(
-        spec.copy(
-            scrollIntoView = true,
-            userEvent = event,
-            annotations = listOf(Transaction.addToHistory.of(true))
-        )
-    )
+    view.dispatch(spec.copy(scrollIntoView = true, userEvent = event))
     return true
 }
+
+/** Upstream's `skipAtomic`: move [pos] out of any atomic range it falls strictly inside. */
+private fun skipAtomic(view: EditorSession, pos: DocPos, forward: Boolean): DocPos {
+    var result = pos
+    for (ranges in view.state.facet(atomicRanges)) {
+        ranges.between(result, result) { from, to, _ ->
+            if (from < result.value && to > result.value) result = DocPos(if (forward) to else from)
+            null
+        }
+    }
+    return result
+}
+
+// Upstream's regular expressions here use JavaScript's `\s`, so these go through [jsRegex].
+private val jsWhitespaceChar = jsRegex("\\s")
+private val leadingJsWhitespace = jsRegex("^\\s*")
+private val nonSpace = jsRegex("\\S")
+
+private fun isJsWhitespace(c: Char): Boolean = jsWhitespaceChar.matches(c.toString())
+
+private val nonSpaceOrTab = Regex("[^ \\t]")
+private val variationSelector = Regex("[\\ufe00-\\ufe0f]")
+
+/**
+ * Upstream's `deleteByChar`. Going backward with [byIndentUnit] through leading whitespace, delete
+ * back to the previous indentation-unit column (or one tab). Otherwise delete one grapheme cluster,
+ * except that going backward only one extending character (such as a combining mark) goes, while a
+ * variation selector goes together with its base; at a line edge, delete the line break.
+ */
+private fun deleteByChar(view: EditorSession, forward: Boolean, byIndentUnit: Boolean): Boolean =
+    deleteBy(view) { range ->
+        val state = view.state
+        var pos = range.from
+        val line = state.doc.lineAt(pos)
+        val before = line.text.substring(0, pos - line.from)
+        if (byIndentUnit &&
+            !forward &&
+            pos > line.from &&
+            pos < line.from + 200 &&
+            !nonSpaceOrTab.containsMatchIn(before)
+        ) {
+            if (before.last() == '\t') return@deleteBy pos - 1
+            val unit = getIndentUnit(state)
+            val col = countColumn(before, state.tabSize)
+            val drop = (col % unit).takeIf { it != 0 } ?: unit
+            var i = 0
+            while (i < drop && before[before.length - 1 - i] == ' ') {
+                pos -= 1
+                i++
+            }
+            pos
+        } else {
+            var targetPos =
+                line.from + findClusterBreak(line.text, pos - line.from, forward, forward)
+            if (targetPos == pos && line.number.value != (if (forward) state.doc.lines else 1)) {
+                targetPos += if (forward) 1 else -1
+            } else if (!forward &&
+                variationSelector.containsMatchIn(
+                    line.text.substring(
+                        targetPos - line.from,
+                        pos - line.from
+                    )
+                )
+            ) {
+                targetPos =
+                    line.from + findClusterBreak(line.text, targetPos - line.from, false, false)
+            }
+            targetPos
+        }
+    }
 
 // --- Text insertion commands ---
 
@@ -898,83 +938,81 @@ val insertNewline: (EditorSession) -> Boolean = { view ->
 }
 
 /**
- * Check if the cursor is between matching bracket characters
- * (e.g., `{}`, `[]`, `()`). Returns true if bracket explosion
- * should occur when Enter is pressed.
+ * Upstream's `isBetweenBrackets`: the range to replace when Enter "explodes" a bracket pair, either
+ * the cursor itself between `()`, `[]` or `{}`, or the space between two syntax nodes the language
+ * marks as a matching pair on one line.
  */
-private fun isBetweenBrackets(state: EditorState, pos: DocPos): Boolean {
-    val line = state.doc.lineAt(pos)
-    val col = pos.value - line.from.value
-    if (col <= 0 || col >= line.text.length) return false
-    val pair = "${line.text[col - 1]}${line.text[col]}"
-    return pair == "()" || pair == "[]" || pair == "{}"
+private fun isBetweenBrackets(state: EditorState, pos: DocPos): Pair<DocPos, DocPos>? {
+    val around = state.sliceDoc(maxOf(DocPos.ZERO, pos - 1), minOf(state.doc.endPos, pos + 1))
+    if (around == "()" || around == "[]" || around == "{}") return pos to pos
+    val context = syntaxTree(state).resolveInner(pos.value)
+    val before = context.childBefore(pos.value)
+    val after = context.childAfter(pos.value)
+    if (before != null && after != null && before.to <= pos.value && after.from >= pos.value) {
+        val closedBy = before.type.prop(NodeProp.closedBy)
+        if (closedBy != null &&
+            after.name in closedBy &&
+            state.doc.lineAt(DocPos(before.to)).from == state.doc.lineAt(DocPos(after.from)).from &&
+            !nonSpace.containsMatchIn(state.sliceDoc(DocPos(before.to), DocPos(after.from)))
+        ) {
+            return DocPos(before.to) to DocPos(after.from)
+        }
+    }
+    return null
 }
 
 /**
- * Insert a newline and indent using language-aware indentation when
- * available, falling back to copying leading whitespace.
- *
- * When the cursor is between matching brackets (e.g., `{|}`),
- * performs "bracket explosion": inserts two newlines so the closing
- * bracket ends up on its own line, with the cursor indented on the
- * middle line.
+ * Replace the selection with a newline and indent the newly created line(s). If the current line
+ * consists only of whitespace, this also deletes that whitespace. When the cursor is between
+ * matching brackets, an additional newline is inserted after the cursor.
  */
-val insertNewlineAndIndent: (EditorSession) -> Boolean = { view ->
-    if (view.state.readOnly) {
-        false
-    } else {
-        val state = view.state
-        val spec = state.changeByRange { sel ->
-            val line = state.doc.lineAt(sel.head)
-            val fromEqTo = sel.from == sel.to
-            val between = isBetweenBrackets(state, sel.from)
-            val explode = fromEqTo && between
-            val cols = getIndentation(
-                state,
-                sel.head,
-                simulateBreak = sel.head,
-                simulateDoubleBreak = explode
-            )
-            val indent = if (cols != null) {
-                indentString(state, cols)
-            } else {
-                line.text.takeWhile { it == ' ' || it == '\t' }
-            }
-            if (explode) {
-                val closingIndent =
-                    line.text.takeWhile { it == ' ' || it == '\t' }
-                val insert =
-                    state.lineBreak + indent + state.lineBreak + closingIndent
-                ChangeByRangeResult(
-                    range = EditorSelection.cursor(
-                        sel.from + state.lineBreak.length + indent.length
-                    ),
-                    changes = ChangeSpec.Single(
-                        sel.from,
-                        sel.to,
-                        InsertContent.StringContent(insert)
-                    )
-                )
-            } else {
-                val insert = state.lineBreak + indent
-                ChangeByRangeResult(
-                    range = EditorSelection.cursor(sel.from + insert.length),
-                    changes = ChangeSpec.Single(
-                        sel.from,
-                        sel.to,
-                        InsertContent.StringContent(insert)
-                    )
-                )
-            }
+val insertNewlineAndIndent: (
+    EditorSession
+) -> Boolean = { view -> newlineAndIndent(view, atEof = false) }
+
+/** Upstream's `newlineAndIndent`: [insertNewlineAndIndent], or with [atEof] [insertBlankLine]. */
+private fun newlineAndIndent(view: EditorSession, atEof: Boolean): Boolean {
+    val state = view.state
+    if (state.readOnly) return false
+    val spec = state.changeByRange { range ->
+        var from = range.from
+        var to = range.to
+        val line = state.doc.lineAt(from)
+        val explode = if (!atEof && from == to) isBetweenBrackets(state, from) else null
+        if (atEof) {
+            from = (if (to <= line.to) line else state.doc.lineAt(to)).to
+            to = from
         }
-        view.dispatch(
-            spec.copy(
-                scrollIntoView = true,
-                userEvent = "input"
+        val cx = IndentContext(state, simulateBreak = from, simulateDoubleBreak = explode != null)
+        val indent = getIndentation(cx, from)
+            ?: countColumn(
+                leadingJsWhitespace.find(state.doc.lineAt(from).text)?.value ?: "",
+                state.tabSize
+            )
+        while (to < line.to && isJsWhitespace(line.text[to - line.from])) to += 1
+        if (explode != null) {
+            from = explode.first
+            to = explode.second
+        } else if (from > line.from &&
+            from < line.from + 100 &&
+            // Upstream slices the line by a document position here, not a line offset.
+            !nonSpace.containsMatchIn(line.text.take(from.value))
+        ) {
+            from = line.from
+        }
+        val insert = mutableListOf("", indentString(state, indent))
+        if (explode != null) insert.add(indentString(state, cx.lineIndent(line.from, -1)))
+        ChangeByRangeResult(
+            range = EditorSelection.cursor(from + 1 + insert[1].length),
+            changes = ChangeSpec.Single(
+                from,
+                to,
+                InsertContent.StringContent(insert.joinToString("\n"))
             )
         )
-        true
     }
+    view.dispatch(spec.copy(scrollIntoView = true, userEvent = "input"))
+    return true
 }
 
 /**
@@ -1128,34 +1166,8 @@ val addCursorBelow: (EditorSession) -> Boolean = { view ->
 
 // --- Blank line insertion ---
 
-/** Insert an empty line below the current line. */
-val insertBlankLine: (EditorSession) -> Boolean = { view ->
-    if (view.state.readOnly) {
-        false
-    } else {
-        val state = view.state
-        val spec = state.changeByRange { sel ->
-            val line = state.doc.lineAt(sel.head)
-            val insertPos = line.to
-            val insert = state.lineBreak
-            ChangeByRangeResult(
-                range = EditorSelection.cursor(insertPos + insert.length),
-                changes = ChangeSpec.Single(
-                    insertPos,
-                    insertPos,
-                    InsertContent.StringContent(insert)
-                )
-            )
-        }
-        view.dispatch(
-            spec.copy(
-                scrollIntoView = true,
-                userEvent = "input.type"
-            )
-        )
-        true
-    }
-}
+/** Create a blank, indented line below the current line. */
+val insertBlankLine: (EditorSession) -> Boolean = { view -> newlineAndIndent(view, atEof = true) }
 
 /**
  * Insert a newline and copy the leading whitespace from the current line
