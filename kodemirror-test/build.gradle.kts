@@ -14,6 +14,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(project(":commands"))
+            implementation(project(":vim"))
         }
     }
 }

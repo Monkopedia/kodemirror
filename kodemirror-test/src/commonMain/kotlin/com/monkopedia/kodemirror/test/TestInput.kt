@@ -23,7 +23,7 @@ import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.view.EditorSession
-import com.monkopedia.kodemirror.view.runKeymap
+import com.monkopedia.kodemirror.view.simulateKeyPress
 
 /**
  * Simulate typing [text] at the current cursor position.
@@ -47,30 +47,18 @@ fun EditorSession.typeText(text: String) {
 }
 
 /**
- * Simulate pressing the key named [key], as the editor handles a key press: the session's key
- * bindings run first (see [runKeymap]), so `"Enter"` does whatever the installed keymap binds to
- * it, e.g. `insertNewlineAndIndent` with `:commands`' `standardKeymap`. When no binding handles
- * the key, a printable key without Ctrl, Alt or Meta (`"a"`, `"Space"`) is typed, as the editor
- * types it; any other key does nothing, as in the editor.
+ * Simulate pressing the key named [key], as the editor handles a key press (see
+ * [simulateKeyPress]): the session's key bindings run, including catch-all handlers such as
+ * vim's, so `"Enter"` does whatever the installed keymap binds to it, e.g.
+ * `insertNewlineAndIndent` with `:commands`' `standardKeymap`. An unhandled printable key is
+ * typed unless an input suppressor (vim's normal mode, say) holds it back; any other key does
+ * nothing, as in the editor.
  *
  * So the keys a test presses need the keymap the editor would have, for example
  * `testEditorSession(extensions = keymap.of(standardKeymap))`.
  *
  * @param key A key name in [com.monkopedia.kodemirror.view.KeyBinding.key]'s syntax, e.g.
  *   `"Backspace"`, `"Shift-Tab"` or `"Mod-z"`.
- * @return Whether a key binding handled the key or it was typed.
+ * @return Whether the key was handled or typed.
  */
-fun EditorSession.pressKey(key: String): Boolean {
-    if (runKeymap(this, key)) return true
-    val char = if (key == "Space") " " else key
-    if (char.length != 1 || char[0].isISOControl() || !editable) return false
-    val sel = state.selection.main
-    dispatch(
-        TransactionSpec(
-            changes = ChangeSpec.Single(sel.from, sel.to, InsertContent.StringContent(char)),
-            selection = SelectionSpec.CursorSpec(sel.from + 1),
-            userEvent = "input.type"
-        )
-    )
-    return true
-}
+fun EditorSession.pressKey(key: String): Boolean = simulateKeyPress(this, key)

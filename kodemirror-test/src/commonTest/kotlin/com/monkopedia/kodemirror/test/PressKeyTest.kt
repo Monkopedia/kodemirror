@@ -23,6 +23,7 @@ import com.monkopedia.kodemirror.commands.standardKeymap
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.view.KeyBinding
 import com.monkopedia.kodemirror.view.keymap
+import com.monkopedia.kodemirror.vim.vim
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -110,7 +111,7 @@ class PressKeyTest {
             extensions = keymap.of(
                 listOf(
                     KeyBinding(
-                        key = "k",
+                        key = "Tab",
                         run = {
                             ran += "run"
                             true
@@ -123,8 +124,16 @@ class PressKeyTest {
                 )
             )
         )
-        session.pressKey("k")
-        session.pressKey("Shift-k")
+        session.pressKey("Tab")
+        session.pressKey("Shift-Tab")
         assertEquals(listOf("run", "shift"), ran)
+    }
+
+    @Test
+    fun keysReachCatchAllHandlersSuchAsVim() {
+        // vim's normal mode handles keys through `anyRaw` and suppresses typing: "x" deletes.
+        val session = testEditorSession("abc", DocPos(0), vim())
+        session.pressKey("x")
+        session.assertDoc("bc")
     }
 }

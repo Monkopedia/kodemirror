@@ -294,23 +294,6 @@ internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
 }
 
 /**
- * Run [view]'s key bindings for a press of the key named [key], the way the editor runs them for
- * a real key press, and return whether a binding handled it.
- *
- * [key] uses [KeyBinding.key]'s syntax: modifiers before the key name, e.g. `"Enter"`,
- * `"Shift-Tab"` or `"Mod-z"`, where `Mod-` resolves as it does in a binding. Shift reaches a
- * binding's [KeyBinding.shift]. Bindings that only have [KeyBinding.any] are not run, since they
- * need the platform key event.
- */
-fun runKeymap(view: EditorSession, key: String): Boolean {
-    val name =
-        normalizeKeyName(key.replace("Mod", if (isMacFamilyOs(currentOs)) "Meta" else "Ctrl"))
-    val isShift = name.startsWith("Shift-") || "-Shift-" in name
-    val nameWithoutShift = if (isShift) name.replaceFirst("Shift-", "") else null
-    return runKeyBindings(view, name, nameWithoutShift, null, isShift, null)
-}
-
-/**
  * Run the view's key bindings against an already-resolved key *name*.
  *
  * This is the whole of [handleKeyEvent]'s binding-resolution order, split out
@@ -570,6 +553,31 @@ internal fun handleRawKeyEvent(
     }
 
     return false
+}
+
+/**
+ * Simulate a press of the key named [key] on [view], through the same path the editor takes for
+ * a platform key press that has no Compose key event ([handleRawKeyEvent]): the key bindings run,
+ * including catch-all handlers such as vim's, and an unhandled printable key is typed unless an
+ * [inputSuppressor] holds it back. Returns whether the key was handled or typed.
+ *
+ * [key] uses [KeyBinding.key]'s syntax, modifiers before the key, e.g. `"Enter"`, `"Shift-Tab"`,
+ * `"Mod-z"` or `"x"`. `Mod` resolves as it does in a binding; `Space` is the space key.
+ */
+fun simulateKeyPress(view: EditorSession, key: String): Boolean {
+    val parts = key.split(Regex("-(?!$)"))
+    val modifiers = parts.dropLast(1).map {
+        if (it == "Mod") if (isMacFamilyOs(currentOs)) "Meta" else "Ctrl" else it
+    }
+    val name = parts.last().let { if (it == "Space") " " else it }
+    return handleRawKeyEvent(
+        view,
+        name,
+        ctrl = "Ctrl" in modifiers,
+        alt = "Alt" in modifiers,
+        meta = "Meta" in modifiers,
+        shift = "Shift" in modifiers
+    )
 }
 
 // US-layout shift map for converting unshifted symbols to their shifted variant
