@@ -70,7 +70,8 @@ Also add `com.monkopedia.kodemirror:vim`, `:theme-one-dark`, and `:lang-python`:
 fun VimEditor() {
     val session = rememberEditorSession(
         doc = "print(\"Hello, KodeMirror!\")",
-        extensions = basicSetup + python().extension + vim() + oneDark
+        // vim() goes before other keymaps so its keys win, as upstream codemirror-vim asks.
+        extensions = vim() + basicSetup + python().extension + oneDark
     )
     KodeMirror(session = session, modifier = Modifier.fillMaxSize())
 }
