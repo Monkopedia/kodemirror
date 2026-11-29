@@ -211,18 +211,49 @@ def load_manifest(path=MANIFEST):
     return json.loads(Path(path).read_text(encoding="utf-8")) if Path(path).exists() else {}
 
 
-def check(manifest, root=ROOT):
-    """Return a list of human-readable failures (empty when every recorded module matches)."""
+# Modules with a `ParserSpec(` that `check` deliberately skips, each with the reason. Empty: every
+# module's tables are checked. An entry here is the only way to leave a module out.
+EXCLUDED = {}
+
+
+def parser_modules(root=ROOT):
+    """Every `lang-*` module whose commonMain sources contain a `ParserSpec(` call."""
+    return sorted({p.relative_to(root).parts[0] for p in root.glob("lang-*/src/commonMain/**/*.kt")
+                   if "ParserSpec(" in p.read_text(encoding="utf-8")})
+
+
+def check(manifest, root=ROOT, excluded=EXCLUDED):
+    """Return human-readable failures; empty only when every module with tables matches npm.
+
+    Modules are found from the sources, not from the manifest, so a module missing from the
+    manifest, or an entry missing a table, fails rather than going unchecked.
+    """
     failures = []
-    for module, entry in sorted(manifest.items()):
-        tables = kotlin_tables(root / entry["file"])
-        for field, expected in sorted(entry["sha256"].items()):
+    modules = parser_modules(root)
+    for module in modules:
+        if module in excluded:
+            continue
+        entry = manifest.get(module)
+        if entry is None:
+            failures.append(f"{module}: has a ParserSpec but no entry in {MANIFEST.name}")
+            continue
+        missing = [f for f in FIELDS if f not in entry.get("sha256", {})]
+        if missing:
+            failures.append(f"{module}: manifest entry lacks {', '.join(missing)}")
+        try:
+            tables = kotlin_tables(module_file(module, root))
+        except (ValueError, IndexError, SystemExit) as e:
+            failures.append(f"{module}: cannot read tables: {e}")
+            continue
+        for field, expected in sorted(entry.get("sha256", {}).items()):
             if field not in tables:
                 failures.append(f"{module}: {field} not found in {entry['file']}")
             elif digest(tables[field]) != expected:
                 failures.append(
                     f"{module}: {field} differs from {entry['package']}@{entry['version']}"
                 )
+    for module in sorted(set(manifest) - set(modules)):
+        failures.append(f"{module}: in {MANIFEST.name} but has no ParserSpec")
     return failures
 
 
@@ -236,7 +267,7 @@ def main(argv):
         failures = check(manifest)
         for f in failures:
             print("FAIL", f)
-        print(f"{len(manifest)} modules checked, {len(failures)} table mismatches")
+        print(f"{len(parser_modules())} modules checked, {len(failures)} failures")
         return 1 if failures else 0
     if cmd == "record":
         module, package, version = argv[1:4]
@@ -251,7 +282,7 @@ def main(argv):
             "sha256": {k: digest(v) for k, v in sorted(tables.items())},
         }
         MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        mismatches = [f for f in check({module: manifest[module]})]
+        mismatches = [f for f in check(manifest) if f.startswith(module + ":")]
         print(f"recorded {module} = {package}@{version}; {len(mismatches)} mismatches now")
         for f in mismatches:
             print("FAIL", f)
@@ -286,8 +317,8 @@ def main(argv):
     return 2
 
 
-def module_file(module):
-    files = [p for p in (ROOT / module / "src" / "commonMain").rglob("*.kt")
+def module_file(module, root=ROOT):
+    files = [p for p in (root / module / "src" / "commonMain").rglob("*.kt")
              if "ParserSpec(" in p.read_text(encoding="utf-8")]
     if len(files) != 1:
         raise SystemExit(f"{module}: expected one file with ParserSpec(, found {len(files)}")

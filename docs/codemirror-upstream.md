@@ -131,8 +131,9 @@ by Vadim Demedes (MIT license), fetched at commit HEAD as of 2026-04-08.
 Each `:lang-*` module's Lezer parser tables (`states`, `stateData`, `goto`, `nodeNames`,
 `tokenData`, `maxTerm`, `repeatNodeCount`, `tokenPrec`) are transcribed from the npm package below.
 `.github/parser-tables.json` records the version and the SHA-256 of every table as found in that
-package's `dist/index.js`, and CI's `parser_tables.py check` fails if a Kotlin table no longer
-matches (#370). When the tables come from a `@lezer/*` grammar, the version that npm resolves for
+package's `dist/index.js`. CI's `parser_tables.py check` finds every module with a `ParserSpec(` from
+the sources, and fails if one has no manifest entry, if an entry lacks a table, or if a Kotlin table
+no longer matches (#370). The only way to skip a module is a commented `EXCLUDED` entry in the script. When the tables come from a `@lezer/*` grammar, the version that npm resolves for
 the pinned `@codemirror/lang-*` package is the target. A module whose tables are behind that
 version lacks upstream's later grammar fixes, even though its own tests pass.
 
