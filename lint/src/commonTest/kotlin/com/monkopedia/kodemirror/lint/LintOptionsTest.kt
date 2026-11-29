@@ -58,7 +58,9 @@ class LintOptionsTest {
 
     private fun EditorState.dump(): String {
         val parts = mutableListOf<String>()
-        forEachDiagnostic(this) { parts.add("${it.message}@${it.from.value}-${it.to.value}") }
+        forEachDiagnostic(this) { d, from, to ->
+            parts.add("${d.message}@${from.value}-${to.value}")
+        }
         return "count=${diagnosticCount(this)} [${parts.joinToString(",")}]"
     }
 

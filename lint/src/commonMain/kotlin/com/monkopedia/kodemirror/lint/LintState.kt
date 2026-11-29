@@ -354,13 +354,55 @@ fun setDiagnostics(view: EditorSession, diagnostics: List<Diagnostic>) {
     )
 }
 
-/** Get the total number of diagnostics in the given state. */
+/**
+ * The number of lint decorations in [state], as upstream `diagnosticCount` returns: it counts the
+ * pieces the diagnostics are split into where they overlap, so it can differ from the number of
+ * diagnostics.
+ */
 fun diagnosticCount(state: EditorState): Int =
-    state.field(lintState, require = false)?.diagnostics?.size ?: 0
+    state.field(lintState, require = false)?.pieceSet?.size ?: 0
 
-/** Iterate over all diagnostics in the given state. */
+/** The 0.3.x `forEachDiagnostic`, kept for binary compatibility: positions are the current range. */
+@Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
 fun forEachDiagnostic(state: EditorState, callback: (Diagnostic) -> Unit) {
-    state.field(lintState, require = false)?.diagnostics?.forEach(callback)
+    forEachDiagnostic(state) { diagnostic, from, to ->
+        callback(diagnostic.copy(from = from, to = to))
+    }
+}
+
+/**
+ * Call [f] for each diagnostic in [state], with the range it covers now, as upstream
+ * `forEachDiagnostic` does: the range is read from the decorations as edits have mapped them, and
+ * [f] receives the [Diagnostic] as it was set, without its positions updated. A diagnostic left
+ * with no decoration, such as one an edit deleted, is not reported.
+ */
+fun forEachDiagnostic(
+    state: EditorState,
+    f: (diagnostic: Diagnostic, from: DocPos, to: DocPos) -> Unit
+) {
+    val pieces = state.field(lintState, require = false)?.pieceSet ?: return
+    if (pieces.isEmpty) return
+    // The diagnostics carried by the pieces seen so far, with the start of their first piece.
+    val pending = mutableListOf<Pair<Diagnostic, Int>>()
+    var lastEnd = -1
+    val iter = pieces.iter()
+    while (true) {
+        val piece = iter.value
+        val open = pending.iterator()
+        while (open.hasNext()) {
+            val (diagnostic, start) = open.next()
+            if (piece?.carries(diagnostic) != true) {
+                f(diagnostic, DocPos(start), DocPos(lastEnd))
+                open.remove()
+            }
+        }
+        if (piece == null) break
+        for (diagnostic in piece.diagnostics) {
+            if (pending.none { it.first === diagnostic }) pending += diagnostic to iter.from
+        }
+        lastEnd = iter.to
+        iter.next()
+    }
 }
 
 /**

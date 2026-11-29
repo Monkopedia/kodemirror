@@ -45,7 +45,9 @@ class LintStateMappingTest {
 
     private fun dump(state: EditorState): String {
         val parts = mutableListOf<String>()
-        forEachDiagnostic(state) { parts.add("${it.message}@${it.from.value}-${it.to.value}") }
+        forEachDiagnostic(state) { d, from, to ->
+            parts.add("${d.message}@${from.value}-${to.value}")
+        }
         return "count=${diagnosticCount(state)} [${parts.joinToString(",")}]"
     }
 
@@ -246,5 +248,69 @@ class LintStateMappingTest {
             "count=1 [a@5-5]" to "count=1 [a@5-5]",
             run("hello", listOf(d(5, 8, "a")), insert(5, "!!"))
         )
+    }
+
+    // #428: forEachDiagnostic and diagnosticCount read the decoration pieces, as upstream's do
+    // Expected values measured on @codemirror/lint 6.9.5 (probe in the PR).
+
+    @Test
+    fun pointAtEofAfterARangeReachingEofIsNotReported() {
+        assertEquals(
+            "count=1 [rng@3-6]" to "count=1 [rng@4-7]",
+            run("abcdef", listOf(d(6, 6, "pt"), d(3, 6, "rng")), insert(0, "x"))
+        )
+    }
+
+    @Test
+    fun countIsThePiecesAndDiagnosticsAreReportedAsTheirPiecesEnd() {
+        assertEquals(
+            "count=3 [pt@2-2,a@0-6,b@0-6]" to "count=3 [pt@3-3,a@1-7,b@1-7]",
+            run("abcdef", listOf(d(0, 6, "a"), d(0, 6, "b"), d(2, 2, "pt")), insert(0, "x"))
+        )
+    }
+
+    @Test
+    fun overlappingDiagnosticsCountTheirPieces() {
+        assertEquals(
+            "count=3 [a@0-5,b@3-8]" to "count=3 [a@0-6,b@3-9]",
+            run("hello world", listOf(d(0, 5, "a"), d(3, 8, "b")), insert(4, "x"))
+        )
+    }
+
+    @Test
+    fun equalButDistinctDiagnosticsAreBothReported() {
+        // Upstream tracks pending diagnostics by identity (`indexOf`), not by value.
+        assertEquals(
+            "count=1 [m0@1-4,m0@1-4]" to "count=1 [m0@3-6,m0@3-6]",
+            run("\n\nb ", listOf(d(1, 4, "m0"), d(1, 4, "m0")), insert(0, "yy"))
+        )
+    }
+
+    @Test
+    fun aDiagnosticStartsAtItsFirstPiece() {
+        assertEquals(
+            "count=3 [m1@2-2,m0@0-4]" to "count=3 [m1@2-2,m0@0-5]",
+            run(
+                "\n\nba",
+                listOf(d(0, 4, "m0"), Diagnostic(DocPos(2), DocPos(2), Severity.WARNING, "m1")),
+                insert(2, "\n")
+            )
+        )
+    }
+
+    @Test
+    fun callbackGetsTheDiagnosticAsSetWithItsMappedRange() {
+        val set = EditorState.create(
+            EditorStateConfig(doc = "hello world".asDoc(), extensions = lintState)
+        ).update(
+            TransactionSpec(effects = listOf(setDiagnosticsEffect.of(listOf(d(6, 8, "kept")))))
+        ).state
+        val changed = set.update(TransactionSpec(changes = delete(1, 5))).state
+        val reported = mutableListOf<String>()
+        forEachDiagnostic(changed) { diagnostic, from, to ->
+            reported += "${diagnostic.message}@${from.value}-${to.value}" +
+                "(set ${diagnostic.from.value}-${diagnostic.to.value})"
+        }
+        assertEquals(listOf("kept@2-4(set 6-8)"), reported)
     }
 }
