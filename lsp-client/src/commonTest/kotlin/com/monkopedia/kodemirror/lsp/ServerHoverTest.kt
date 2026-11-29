@@ -22,7 +22,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.monkopedia.kodemirror.state.ChangeSpec
+import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.EditorState
+import com.monkopedia.kodemirror.state.InsertContent
+import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.Text
+import com.monkopedia.kodemirror.state.TransactionSpec
+import com.monkopedia.kodemirror.view.Tooltip
 import com.monkopedia.lsp.Hover
 import com.monkopedia.lsp.HoverContents
 import com.monkopedia.lsp.MarkedString
@@ -219,5 +226,28 @@ class ServerHoverTest {
             )
         )
         assertEquals(9, hoverTooltipPos(hover, 12, d, null))
+    }
+
+    // --- hideOn (#603) ---
+
+    private val tooltip = Tooltip(pos = 3) {}
+
+    @Test
+    fun anyDocChangeHidesTheHover() {
+        val state = EditorState.create("hello world")
+        val edit = state.update(
+            TransactionSpec(
+                changes = ChangeSpec.Single(DocPos(10), insert = InsertContent.StringContent("z"))
+            )
+        )
+        assertTrue(hideHoverOnDocChange(edit, tooltip))
+    }
+
+    @Test
+    fun aSelectionChangeKeepsTheHover() {
+        // Upstream's `tr => tr.docChanged` ignores a selection-only transaction.
+        val state = EditorState.create("hello world")
+        val select = state.update(TransactionSpec(selection = SelectionSpec.CursorSpec(DocPos(1))))
+        assertFalse(hideHoverOnDocChange(select, tooltip))
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.Text
+import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.view.DEFAULT_HOVER_TIME
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.LocalEditorTheme
@@ -344,6 +345,8 @@ internal fun hoverTooltipPos(
  * moves — matching upstream's hover-delay + cancel-on-move semantics. There is
  * no explicit `$/cancelRequest`; the in-flight call is cancelled cooperatively
  * through structured concurrency (consistent with [serverCompletionSource]).
+ * A shown tooltip hides on any document change ([hideHoverOnDocChange]), as
+ * upstream's `hideOn: tr => tr.docChanged` does.
  *
  * @param client The LSP client wrapping the language server.
  * @param uri The document URI for this editor's file.
@@ -352,7 +355,10 @@ internal fun hoverTooltipPos(
  *   [DEFAULT_HOVER_TIME][com.monkopedia.kodemirror.view.DEFAULT_HOVER_TIME].
  */
 fun serverHover(client: LSPClient, uri: String, hoverTime: Long = DEFAULT_HOVER_TIME): Extension =
-    hoverTooltip(hoverTime, source = serverHoverSource(client, uri))
+    hoverTooltip(hoverTime, hideOn = hideHoverOnDocChange, source = serverHoverSource(client, uri))
+
+/** The `hideOn` [serverHover] passes: any document change hides the tooltip (#603). */
+internal val hideHoverOnDocChange: (Transaction, Tooltip) -> Boolean = { tr, _ -> tr.docChanged }
 
 /** The hover source [serverHover] installs, asking the server about [uri]. */
 internal fun serverHoverSource(
