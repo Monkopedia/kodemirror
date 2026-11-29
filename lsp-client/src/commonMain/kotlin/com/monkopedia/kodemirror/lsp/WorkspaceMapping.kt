@@ -109,6 +109,9 @@ internal class RequestFiles(private val workspace: Workspace) {
     operator fun get(uri: String): RequestFile? =
         files[uri]?.takeIf { workspace.getFile(uri) === it.file }
 
+    /** The text of [uri] the request saw, even if the file has been reopened since. */
+    fun requestDoc(uri: String): Text? = files[uri]?.doc
+
     /**
      * Map [pos] in [uri], as the request saw it, to an offset in that file now, as
      * upstream's `mapping.mapPosition`; null when [get] has no such file.

@@ -59,6 +59,7 @@ import com.monkopedia.kodemirror.view.LocalEditorSession
 import com.monkopedia.kodemirror.view.LocalEditorTheme
 import com.monkopedia.kodemirror.view.Tooltip
 import com.monkopedia.kodemirror.view.keymap as keymapFacet
+import com.monkopedia.kodemirror.view.logException
 import com.monkopedia.kodemirror.view.showTooltip
 import com.monkopedia.lsp.RenameParams
 import com.monkopedia.lsp.ServerCapabilities
@@ -323,11 +324,18 @@ private fun doRename(
  * assoc -1 as upstream's `mapping.mapPosition` does. Like upstream, an edit the
  * user touched is still applied, not dropped.
  *
- * Any other file is surfaced through [Workspace.displayFile] and its edits are read
- * against that session's current document, so such a file must not have been
- * edited since the request (#444). Upstream skips files that were not open, and
- * fails the rename for one opened since; files the workspace can't surface are
- * skipped here too, degrading
+ * A file open now that the request didn't see open can't be mapped, so the rename
+ * stops there, as upstream's `mapPosition` throws "Cannot map from a file that's not
+ * in the workspace" for it: the error is logged and the remaining files are left
+ * alone, while those already applied stay (#444). The exception is a file closed
+ * and reopened since whose text is still what the request saw; upstream maps it by
+ * URI, so its edits are read against that text. **Deviation:** upstream also maps a
+ * reopened file the user has edited, through edits that don't start from that
+ * text, which misplaces them; that fails here instead.
+ *
+ * A file not open at all is surfaced through [Workspace.displayFile], which may
+ * load it as the server saw it, and its edits are read against that. Upstream skips
+ * such files; files the workspace can't surface are skipped here too, degrading
  * gracefully on the default single-file [Workspace] exactly as cross-file
  * navigation does (see [navigateToLocation]).
  *
@@ -347,8 +355,17 @@ internal fun applyWorkspaceEdit(
     for ((uri, edits) in collectFileEdits(edit)) {
         if (edits.isEmpty()) continue
         val requested = requestFiles[uri]
-        val targetSession =
-            requested?.file?.session ?: client.workspace.displayFile(uri) ?: continue
+        val open = client.workspace.getFile(uri)?.session
+        val targetSession = when {
+            requested != null -> requested.file.session ?: continue
+            open == null -> client.workspace.displayFile(uri) ?: continue
+            open.state.doc == requestFiles.requestDoc(uri) -> open
+            else -> {
+                val message = "Cannot map from a file that's not in the workspace: $uri"
+                logException(open.state, IllegalStateException(message))
+                return
+            }
+        }
         val doc = requested?.doc ?: targetSession.state.doc
         val spec = textEditsToChangeSpec(edits, doc, requested?.mapping) ?: continue
         targetSession.dispatch(

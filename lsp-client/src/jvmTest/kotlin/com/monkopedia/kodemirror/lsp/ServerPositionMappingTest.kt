@@ -36,6 +36,7 @@ import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.ViewUpdate
+import com.monkopedia.kodemirror.view.exceptionSink
 import com.monkopedia.lsp.BooleanOr
 import com.monkopedia.lsp.CompletionItem
 import com.monkopedia.lsp.CompletionList
@@ -708,17 +709,60 @@ class ServerPositionMappingTest {
         assertEquals("// c\nval x = bar()\n", other.state.doc.toString())
     }
 
+    /** An editor on [text] at [OTHER_URI] whose logged exceptions go to [errors]. */
+    private fun otherSession(client: LSPClient, text: String, errors: MutableList<Throwable>) =
+        session(client, text, exceptionSink.of { errors += it }, uri = OTHER_URI)
+
     @Test
-    fun aFileOpenedDuringTheRenameTakesItsEditsAgainstItsCurrentText() {
+    fun aRenameFailsAtAFileOpenedAndEditedDuringIt() {
         val client = renameClient()
         val session = renameSession(client)
         val edits = mapOf(URI to renameEdits, OTHER_URI to listOf(edit(0, 0, 3, "bar")))
+        val errors = mutableListOf<Throwable>()
         lateinit var other: EditorSession
         renameDuring(client, session, edits) {
-            other = session(client, "foo()\n", ExtensionList(emptyList()), uri = OTHER_URI)
+            other = otherSession(client, "foo()\n", errors)
+            other.edit(0, 0, "// c\n")
         }
 
-        assertEquals("bar()\n", other.state.doc.toString())
+        // Upstream's mapPosition throws for it, after the file before it was renamed.
+        assertEquals("// c\nfoo()\n", other.state.doc.toString())
+        assertEquals("val bar = 1\nbar + bar", session.state.doc.toString())
+        assertTrue(errors.single().message!!.contains(OTHER_URI))
+    }
+
+    @Test
+    fun aRenameStopsAtAFileOpenedDuringIt() {
+        val client = renameClient()
+        val session = renameSession(client)
+        // The file the request can't map comes first, so nothing is renamed.
+        val edits = mapOf(OTHER_URI to listOf(edit(0, 0, 3, "bar")), URI to renameEdits)
+        val errors = mutableListOf<Throwable>()
+        lateinit var other: EditorSession
+        renameDuring(client, session, edits) { other = otherSession(client, "foo()\n", errors) }
+
+        assertEquals("foo()\n", other.state.doc.toString())
+        assertEquals(renameText, session.state.doc.toString())
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun aRenameFailsAtAFileReopenedAndEditedDuringIt() {
+        val client = renameClient()
+        val session = renameSession(client)
+        val other = session(client, "foo()\n", ExtensionList(emptyList()), uri = OTHER_URI)
+        val edits = mapOf(URI to renameEdits, OTHER_URI to listOf(edit(0, 0, 3, "bar")))
+        val errors = mutableListOf<Throwable>()
+        lateinit var reopened: EditorSession
+        renameDuring(client, session, edits) {
+            client.workspace.closeFile(OTHER_URI)
+            reopened = otherSession(client, "foo()\n", errors)
+            reopened.edit(0, 0, "// c\n")
+        }
+
+        assertEquals("// c\nfoo()\n", reopened.state.doc.toString())
+        assertEquals("foo()\n", other.state.doc.toString())
+        assertEquals(1, errors.size)
     }
 
     @Test
