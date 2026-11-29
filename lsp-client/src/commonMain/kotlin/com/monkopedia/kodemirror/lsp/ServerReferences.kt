@@ -256,14 +256,15 @@ fun findReferences(session: EditorSession): Boolean {
         try {
             val response =
                 client.reportingErrors(session, binding.uri, "Finding references failed") {
-                    client.sendChanges(changes)
-                    client.server.textDocumentReferences(
-                        ReferenceParams(
-                            textDocument = TextDocumentIdentifier(uri = binding.uri),
-                            position = position,
-                            context = ReferenceContext(includeDeclaration = true)
+                    client.request(changes) {
+                        client.server.textDocumentReferences(
+                            ReferenceParams(
+                                textDocument = TextDocumentIdentifier(uri = binding.uri),
+                                position = position,
+                                context = ReferenceContext(includeDeclaration = true)
+                            )
                         )
-                    )
+                    }
                 } ?: return@launch
             val locations = toReferenceLocations(response)
             if (locations.isEmpty()) return@launch

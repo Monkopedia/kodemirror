@@ -215,8 +215,7 @@ private inline fun jumpToOrigin(
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
             val target = client.reportingErrors(session, binding.uri, "Find definition failed") {
-                client.sendChanges(changes)
-                request(binding, position)
+                client.request(changes) { request(binding, position) }
             } ?: return@launch
             navigateToTarget(binding, target) {
                 requestFiles.mapPosition(target.uri, it, assoc = -1)
