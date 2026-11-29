@@ -229,7 +229,11 @@ class MarkdownOptions596Test {
             listOf("true", "![<i](u)", "4", "none"),
             listOf("false", "![<i](u)", "4", "none"),
             listOf("true", "<dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "32", "none"),
-            listOf("false", "<dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "32", "none")
+            listOf("false", "<dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "32", "none"),
+            listOf("true", "<xxxxxxxxxxxxxxxxxxxxxxxxx", "26", "none"),
+            listOf("false", "<xxxxxxxxxxxxxxxxxxxxxxxxx", "26", "none"),
+            listOf("true", "<xxxxxxxxxxxxxxxxxxxxxxxx", "25", "0-25:112:<a,<abbr,<address"),
+            listOf("false", "<xxxxxxxxxxxxxxxxxxxxxxxx", "25", "none")
         )
         val failures = cases.mapNotNull { (cht, doc, pos, expected) ->
             val p = pos.toInt()
