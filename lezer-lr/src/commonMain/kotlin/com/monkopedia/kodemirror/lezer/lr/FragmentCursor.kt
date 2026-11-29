@@ -20,7 +20,6 @@ package com.monkopedia.kodemirror.lezer.lr
 
 import com.monkopedia.kodemirror.lezer.common.IterMode
 import com.monkopedia.kodemirror.lezer.common.NodeProp
-import com.monkopedia.kodemirror.lezer.common.NodeSet
 import com.monkopedia.kodemirror.lezer.common.Tree
 import com.monkopedia.kodemirror.lezer.common.TreeBuffer
 import com.monkopedia.kodemirror.lezer.common.TreeFragment
@@ -65,7 +64,7 @@ internal fun cutAt(tree: Tree, pos: Int, side: Int): Int {
  */
 internal class FragmentCursor(
     private val fragments: List<TreeFragment>,
-    private val nodeSet: NodeSet
+    private val minRepeat: Int
 ) {
     private var i = 0
     private var fragment: TreeFragment? = null
@@ -75,6 +74,14 @@ internal class FragmentCursor(
     private val start = mutableListOf<Int>()
     private val index = mutableListOf<Int>()
     var nextStart: Int = 0
+        private set
+
+    // The last reusable repeat node passed over, and its start. A repeat tree can start before
+    // skipped content that is not really part of it, so [Parse] may reuse it from the stack's
+    // reduce position rather than at a position [nodeAt] is asked about (upstream 1.4.11).
+    var lastRepeat: Tree? = null
+        private set
+    var lastRepeatPos: Int = -1
         private set
 
     init {
@@ -129,6 +136,7 @@ internal class FragmentCursor(
                 nextFragment()
                 return null
             }
+            if (pos < safeFrom) return null
             val top = trees[last]
             val idx = index[last]
             if (idx == top.children.size) {
@@ -144,14 +152,19 @@ internal class FragmentCursor(
                 return null
             }
             if (next is Tree) {
-                if (childStart == pos) {
-                    if (childStart < safeFrom) return null
+                val storeRepeat = childStart > lastRepeatPos && next.type.id >= minRepeat
+                if (childStart == pos || storeRepeat) {
                     val end = childStart + next.length
-                    if (end <= safeTo) {
-                        val lookAhead = next.prop(NodeProp.lookAhead)
-                        if (lookAhead == null || end + lookAhead < fragment!!.to) {
-                            return next
+                    val lookAhead = next.prop(NodeProp.lookAhead)
+                    if (childStart >= safeFrom &&
+                        end <= safeTo &&
+                        (lookAhead == null || end + lookAhead < fragment!!.to)
+                    ) {
+                        if (storeRepeat) {
+                            lastRepeat = next
+                            lastRepeatPos = childStart
                         }
+                        if (childStart == pos) return next
                     }
                 }
                 index[last]++

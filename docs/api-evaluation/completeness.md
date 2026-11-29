@@ -49,7 +49,7 @@ The project has excellent structural coverage with very few stubs or unimplement
 |---|---|---|---|
 | `@lezer/common` | `:lezer-common` (v1.5.1) | Present | ~95% |
 | `@lezer/highlight` | `:lezer-highlight` (v1.2.3) | Present | ~95% |
-| `@lezer/lr` | `:lezer-lr` (v1.4.8) | Present | ~95% |
+| `@lezer/lr` | `:lezer-lr` (v1.4.13) | Present | ~95% |
 
 ### Convenience / Meta / Theme Packages
 

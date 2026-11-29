@@ -86,6 +86,8 @@ class Stack internal constructor(
         val dPrec = parser.dynamicPrecedence(type)
         if (dPrec != 0) score += dPrec
         if (depth == 0) {
+            // Upstream 1.4.9: a zero-length node goes after any skipped content (#363).
+            if (type < parser.minRepeatTerm && reducePos < pos) reducePos = pos
             pushState(parser.getGoto(state, type, true), reducePos)
             if (type < parser.minRepeatTerm) {
                 storeNode(type, reducePos, reducePos, if (lookaheadRecord) 8 else 4, true)
@@ -96,6 +98,8 @@ class Stack internal constructor(
         val base = stack.size - ((depth - 1) * 3) -
             (if ((action and Action.STAY_FLAG) != 0) 6 else 0)
         val start = if (base > 0) stack[base - 2] else p.ranges[0].from
+        // Likewise a node with no content before the skipped tokens (#363).
+        if (type < parser.minRepeatTerm && start == reducePos && reducePos < pos) reducePos = pos
         val size = reducePos - start
         if (size >= Recover.MIN_BIG_REDUCTION &&
             !(p.parser.nodeSet.types.getOrNull(type)?.let { it.name.isEmpty() } == true)
@@ -136,16 +140,13 @@ class Stack internal constructor(
         if (term == Term.ERR &&
             (stack.isEmpty() || stack.last() < buffer.size + bufferBase)
         ) {
-            var cur: Stack? = this
-            var top = buffer.size
-            if (top == 0 && cur!!.parent != null) {
-                top = cur.bufferBase - cur.parent!!.bufferBase
-                cur = cur.parent
-            }
-            if (top > 0 && cur!!.buffer[top - 4] == Term.ERR && cur.buffer[top - 1] > -1) {
+            // Since upstream 1.4.10 only this stack's own buffer is merged into: a parent's buffer
+            // is shared with its other splits.
+            val top = buffer.size
+            if (top > 0 && buffer[top - 4] == Term.ERR && buffer[top - 1] > -1) {
                 if (start == end) return
-                if (cur.buffer[top - 2] >= start) {
-                    cur.buffer[top - 2] = end
+                if (buffer[top - 2] >= start) {
+                    buffer[top - 2] = end
                     return
                 }
             }
@@ -237,19 +238,19 @@ class Stack internal constructor(
         }
     }
 
-    internal fun useNode(value: Tree, next: Int) {
+    internal fun useNode(value: Tree, next: Int, start: Int) {
         var index = p.reused.size - 1
         if (index < 0 || p.reused[index] != value) {
             p.reused.add(value)
             index = p.reused.size - 1
         }
-        val start = pos
-        reducePos = start + value.length
-        pos = reducePos
+        val end = start + value.length
+        reducePos = end
+        pos = end
         pushState(next, start)
         buffer.add(index)
         buffer.add(start)
-        buffer.add(reducePos)
+        buffer.add(end)
         buffer.add(-1)
         if (curContext != null) {
             @Suppress("UNCHECKED_CAST")
@@ -268,6 +269,8 @@ class Stack internal constructor(
     internal fun split(): Stack {
         var parent: Stack? = this
         var off = parent!!.buffer.size
+        // Leave off a top error node, which a later storeNode may merge into (upstream 1.4.10).
+        if (off > 0 && parent.buffer[off - 4] == Term.ERR) off -= 4
         while (off > 0 && parent!!.buffer[off - 2] > parent.reducePos) off -= 4
         val buffer = parent!!.buffer.subList(off, parent.buffer.size).toMutableList()
         val base = parent.bufferBase + off
@@ -438,6 +441,9 @@ class Stack internal constructor(
 
     fun dialectEnabled(dialectID: Int): Boolean = p.parser.dialect.flags[dialectID]
 
+    // Since 1.4.13 upstream skips the `input.reset` for a tracker op that takes no input argument.
+    // Kotlin lambdas have no observable arity, so the stream is always reset. That costs a reset,
+    // not a different tree: every tokenizer call resets the stream to its own start first.
     internal fun shiftContext(term: Int, start: Int) {
         if (curContext != null) {
             @Suppress("UNCHECKED_CAST")
@@ -461,10 +467,7 @@ class Stack internal constructor(
     private fun emitContext() {
         val last = buffer.size - 1
         if (last < 0 || buffer[last] != -3) {
-            buffer.add(curContext!!.hash)
-            buffer.add(pos)
-            buffer.add(pos)
-            buffer.add(-3)
+            storeNode(curContext!!.hash, reducePos, reducePos, -3, true)
         }
     }
 

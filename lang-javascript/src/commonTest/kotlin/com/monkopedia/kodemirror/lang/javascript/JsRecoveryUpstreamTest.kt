@@ -24,7 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Fresh-parse error recovery must build the tree @lezer/lr 1.4.8 builds (#529). Upstream's
+ * Fresh-parse error recovery must build the tree @lezer/lr 1.4.13 builds (#529). Upstream's
  * runRecovery only reports a finished stack from the force-reduce path at the end of the input;
  * the port also returned any recovered stack that had reached the end, cutting recovery short.
  * Expected dumps are from @lezer/javascript 1.5.4 on the same input
@@ -43,7 +43,7 @@ class JsRecoveryUpstreamTest {
 
     @Test
     fun recoversLikeUpstream() = assertEquals(
-        "Script0,9 ⚠0,1 ,0,1 ExpressionStatement1,3 UnaryExpression1,2 ArithOp1,2 ⚠2,2 ;2,3 ExpressionStatement3,9 BinaryExpression3,9 ParenthesizedExpression3,8 (3,4 SequenceExpression4,8 CallExpression4,6 ObjectExpression4,5 {4,5 ⚠5,5 ArgList5,6 (5,6 ⚠6,6 ,6,7 ⚠7,9 ;7,8 ⚠8,8 ArithOp8,9 ⚠9,9",
+        "Script0,9 ⚠0,1 ,0,1 ExpressionStatement1,3 UnaryExpression1,2 ArithOp1,2 ⚠2,2 ;2,3 ExpressionStatement3,9 BinaryExpression3,9 ParenthesizedExpression3,8 (3,4 SequenceExpression4,8 CallExpression4,6 ObjectExpression4,5 {4,5 ⚠5,5 ArgList5,6 (5,6 ⚠6,6 ,6,7 ⚠7,8 ;7,8 ⚠8,8 ArithOp8,9 ⚠9,9",
         dump(jsParser.parse(",+;({(,;*"))
     )
 }

@@ -240,7 +240,7 @@ internal class Parse(
         minStackPos = startPos
         this.fragments =
             if (fragments.isNotEmpty() && stream.end - startPos > parser.bufferLength * 4) {
-                FragmentCursor(fragments, parser.nodeSet)
+                FragmentCursor(fragments, parser.minRepeatTerm)
             } else {
                 null
             }
@@ -465,22 +465,39 @@ internal class Parse(
     }
 
     /**
-     * Try to reuse a cached tree node at the current position.
+     * Try to reuse a cached tree node for [stack].
      *
-     * Mirrors the fragment-reuse block of `@lezer/lr` 1.4.10's
-     * `LRParse.advanceStack` (`dist/index.js:1411-1428`). A node is only
-     * reusable when it belongs to this parser's node set, the current state
-     * has a goto for its term, it actually covers some input, and — under a
-     * strict [ContextTracker] — it was parsed under the same context hash.
-     * When the node itself does not qualify, upstream retries with its first
-     * child if that child starts at the same position.
+     * Mirrors the fragment-reuse block of `@lezer/lr` 1.4.13's `advanceStack`. A repeat tree can
+     * start before skipped content that is not really part of it, so the last repeat node the
+     * cursor passed is offered at the stack's reduce position first; otherwise the node at the
+     * stack's position is tried.
      */
     private fun useCachedResult(stack: Stack): Boolean {
         val frags = fragments ?: return false
+        val start = stack.pos
+        val buffer = stack.buffer
+        if (stack.reducePos < start &&
+            buffer.isNotEmpty() &&
+            buffer[buffer.size - 2] <= stack.reducePos &&
+            frags.lastRepeatPos == stack.reducePos &&
+            tryReuse(stack, stack.reducePos, frags.lastRepeat, true)
+        ) {
+            return true
+        }
+        return tryReuse(stack, start, frags.nodeAt(start), false)
+    }
+
+    /**
+     * Upstream's `tryReuse`: reuse [tree], or a descendant starting at its start, at [start]. A
+     * node is only reusable when it belongs to this parser's node set, the current state has a
+     * goto for its term, it covers some input, and, under a strict [ContextTracker], it was parsed
+     * under the same context hash. With [repeatOnly] only repeat-node descendants are tried.
+     */
+    private fun tryReuse(stack: Stack, start: Int, tree: Tree?, repeatOnly: Boolean): Boolean {
         val context = stack.curContext
         val strictCx = context != null && context.tracker.strict
         val cxHash = if (strictCx) context.hash else 0
-        var cached: Tree? = frags.nodeAt(stack.pos)
+        var cached = tree
         while (cached != null) {
             val type = cached.type
             // The type object must be the very one this parser's node set
@@ -497,12 +514,12 @@ internal class Parse(
                 cached.length > 0 &&
                 (!strictCx || (cached.prop(NodeProp.contextHash) ?: 0) == cxHash)
             ) {
-                stack.useNode(cached, match)
+                stack.useNode(cached, match, start)
                 return true
             }
             if (cached.children.isEmpty() || cached.positions[0] > 0) break
             val inner = cached.children[0]
-            if (inner !is Tree) break
+            if (inner !is Tree || (repeatOnly && inner.type.id < parser.minRepeatTerm)) break
             cached = inner
         }
         return false
