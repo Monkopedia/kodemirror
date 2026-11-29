@@ -84,7 +84,7 @@ fun lintGutter(config: LintGutterConfig = LintGutterConfig()): Extension {
         )
     )
 
-    val hoverExt = hoverTooltip(config.hoverTime) { view, pos ->
+    val hoverExt = hoverTooltip(config.hoverTime, hideOn = ::hideLintTooltip) { view, pos ->
         val diagnostics = view.state.field(lintGutterState).diagnostics
         val line = view.state.doc.lineAt(DocPos(pos))
         val lineDiags = diagnostics.filter { it.from >= line.from && it.from < line.to }

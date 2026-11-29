@@ -42,6 +42,7 @@ import com.monkopedia.kodemirror.state.StateEffectType
 import com.monkopedia.kodemirror.state.StateField
 import com.monkopedia.kodemirror.state.StateFieldSpec
 import com.monkopedia.kodemirror.state.Text
+import com.monkopedia.kodemirror.state.TouchesResult
 import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.view.Decoration
@@ -53,6 +54,7 @@ import com.monkopedia.kodemirror.view.LocalEditorTheme
 import com.monkopedia.kodemirror.view.MarkDecorationSpec
 import com.monkopedia.kodemirror.view.PluginValue
 import com.monkopedia.kodemirror.view.ViewPlugin
+import com.monkopedia.kodemirror.view.Tooltip
 import com.monkopedia.kodemirror.view.ViewUpdate
 import com.monkopedia.kodemirror.view.WidgetDecorationSpec
 import com.monkopedia.kodemirror.view.WidgetType
@@ -427,8 +429,25 @@ internal class CombinedLintConfig(
     val markerFilter: DiagnosticFilter?,
     val tooltipFilter: DiagnosticFilter?,
     val autoPanel: Boolean,
-    val needsRefresh: ((ViewUpdate) -> Boolean)?
+    val needsRefresh: ((ViewUpdate) -> Boolean)?,
+    val hideOn: LintHideOn?
 )
+
+private typealias LintHideOn = (Transaction, Int, Int) -> Boolean?
+
+/**
+ * Upstream lint's `hideTooltip`, for the diagnostic and gutter hover tooltips: the combined
+ * [LintConfig.hideOn] decides when it answers; otherwise a transaction that sets diagnostics or
+ * changes text on the tooltip's line (or up to its end) hides it.
+ */
+internal fun hideLintTooltip(tr: Transaction, tooltip: Tooltip): Boolean {
+    val from = tooltip.pos
+    val to = tooltip.end ?: from
+    tr.state.facet(lintConfig).hideOn?.invoke(tr, from, to)?.let { return it }
+    val line = tr.startState.doc.lineAt(DocPos(from))
+    return tr.effects.any { it.asType(setDiagnosticsEffect) != null } ||
+        tr.changes.touchesRange(line.from, DocPos(maxOf(line.to.value, to))) != TouchesResult.No
+}
 
 /** Apply [a], then [b], like upstream's `combineFilter`. */
 private fun combineFilters(a: DiagnosticFilter?, b: DiagnosticFilter?): DiagnosticFilter? =
@@ -467,6 +486,17 @@ internal val lintConfig: Facet<LintConfigInput, CombinedLintConfig> = Facet.defi
                     acc
                 } else {
                     { u -> acc(u) || next(u) }
+                }
+            },
+            // Upstream combines with JS `||`: the first answer that is true wins, else the last.
+            hideOn = inputs.fold(null as LintHideOn?) { acc, input ->
+                val next = input.config.hideOn
+                if (acc == null) {
+                    next
+                } else if (next == null) {
+                    acc
+                } else {
+                    { tr, from, to -> if (acc(tr, from, to) == true) true else next(tr, from, to) }
                 }
             }
         )
