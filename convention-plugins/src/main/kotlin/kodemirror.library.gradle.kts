@@ -274,6 +274,16 @@ tasks.withType<KotlinJsTest>().configureEach {
     }
 }
 
+// Compose 1.12 fails a wasm Compose UI test run up front unless the wasmJs target declares
+// `binaries.executable()` (CMP-4906), on the theory that otherwise nothing bundles the skiko
+// runtime. This build already provides it: Compose-plugin modules get `skiko.mjs` from the plugin's
+// own `processSkikoRuntimeForKWasm`, and the rest unpack it above (#202), and the wasm Compose UI
+// suites run and pass that way. Declaring an executable in every library instead would add a
+// production link to each module's `assemble`, so the check is switched off (#445).
+tasks.matching { it.name.startsWith("checkComposeUiTestConfigurationFor") }.configureEach {
+    enabled = false
+}
+
 // #423 — at most two Kotlin/Wasm links at a time, build-wide. Every link runs in the one shared
 // Kotlin daemon, and linking a wasm test binary is the heaviest thing that daemon does. CI's
 // `check` links one per wasm-tested module; unbounded, they overlap and exhaust the daemon's 4 GB
