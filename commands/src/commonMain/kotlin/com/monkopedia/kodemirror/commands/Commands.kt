@@ -890,7 +890,7 @@ val insertNewline: (EditorSession) -> Boolean = { view ->
         view.dispatch(
             view.state.replaceSelection(view.state.lineBreak).copy(
                 scrollIntoView = true,
-                userEvent = "input.type"
+                userEvent = "input"
             )
         )
         true
@@ -997,7 +997,7 @@ val insertTab: (EditorSession) -> Boolean = { view ->
         view.dispatch(
             view.state.replaceSelection("\t").copy(
                 scrollIntoView = true,
-                userEvent = "input.type"
+                userEvent = "input"
             )
         )
         true
@@ -1026,7 +1026,7 @@ val splitLine: (EditorSession) -> Boolean = { view ->
         view.dispatch(
             spec.copy(
                 scrollIntoView = true,
-                userEvent = "input.type"
+                userEvent = "input"
             )
         )
         true
@@ -1074,7 +1074,7 @@ val transposeChars: (EditorSession) -> Boolean = { view ->
         view.dispatch(
             spec.copy(
                 scrollIntoView = true,
-                userEvent = "input.type"
+                userEvent = "move.character"
             )
         )
         true
@@ -1182,7 +1182,7 @@ val insertNewlineKeepIndent: (EditorSession) -> Boolean = { view ->
         view.dispatch(
             spec.copy(
                 scrollIntoView = true,
-                userEvent = "input.type"
+                userEvent = "input"
             )
         )
         true

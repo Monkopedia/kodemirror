@@ -225,13 +225,13 @@ private fun <T> conc(a: List<T>, b: List<T>): List<T> = if (a.isEmpty()) {
     a + b
 }
 
-private fun eqSelectionShape(a: EditorSelection, b: EditorSelection): Boolean {
-    if (a.ranges.size != b.ranges.size) return false
-    for (i in a.ranges.indices) {
-        if (a.ranges[i] != b.ranges[i]) return false
-    }
-    return true
-}
+/**
+ * Upstream's `eqSelectionShape`: the same number of ranges, each empty or not alike. Selection
+ * events of that shape merge, so `undoSelection` steps over a run of cursor moves at once.
+ */
+private fun eqSelectionShape(a: EditorSelection, b: EditorSelection): Boolean =
+    a.ranges.size == b.ranges.size &&
+        a.ranges.indices.all { a.ranges[it].empty == b.ranges[it].empty }
 
 data class HistoryConfig(val groupDelay: Long = DEFAULT_GROUP_DELAY, val minDepth: Int = 100)
 
@@ -388,7 +388,8 @@ internal class HistoryState(
                             if (side == BranchName.Done) "undo" else "redo"
                         )
                     ),
-                    filter = false
+                    filter = false,
+                    scrollIntoView = true
                 )
             )
         }
