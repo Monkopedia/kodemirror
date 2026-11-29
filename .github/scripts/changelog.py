@@ -80,8 +80,9 @@ FRAGMENT_RE = re.compile(r"^(\d+)\.([a-z]+)(?:\.[A-Za-z0-9_-]+)?\.md$")
 # an error: silently skipping an unrecognised name is how an entry gets lost.
 NON_FRAGMENTS = {"README.md", ".gitkeep"}
 
-VERSION_FILE = Path("convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts")
-VERSION_RE = re.compile(r'(?m)^\s*version\s*=\s*"([^"]+)"')
+VERSION_FILE = Path("gradle.properties")
+# The project version's single source, `version=X.Y.Z` in the root gradle.properties (#317).
+VERSION_RE = re.compile(r'(?m)^\s*version\s*=\s*(\S*)\s*$')
 
 # First released section in CHANGELOG.md; the new section is inserted above it.
 SECTION_START_RE = re.compile(r"(?m)^## \[")
@@ -186,7 +187,7 @@ def derive_version(root: Path) -> str:
         raise Failure(f"cannot derive version: {path} does not exist")
     match = VERSION_RE.search(path.read_text(encoding="utf-8"))
     if not match:
-        raise Failure(f"cannot derive version: no `version = \"...\"` in {path}")
+        raise Failure(f"cannot derive version: no `version=` line in {path}")
     version = match.group(1).strip()
     if not version:
         raise Failure(f"cannot derive version: empty version in {path}")

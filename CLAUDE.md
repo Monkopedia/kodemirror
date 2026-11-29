@@ -92,9 +92,9 @@ Publishing is irreversible and runs only on maintainer go. Git tags and GitHub R
 **only** for fully-published versions; a partial/failed publish is a burned version — skip it and
 cut the next patch.
 
-1. **Version-bump PR** (normal coderbot → reviewer flow): set `version = "X.Y.Z"` (drop the
-   `-SNAPSHOT` suffix) in both `convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts`
-   and `kodemirror-bom/build.gradle.kts`; **assemble the `changelog.d/` fragments** into a new
+1. **Version-bump PR** (normal coderbot → reviewer flow): set `version=X.Y.Z` (drop the
+   `-SNAPSHOT` suffix) in the root `gradle.properties`, the version's single source for every
+   module and the BOM (#317); **assemble the `changelog.d/` fragments** into a new
    `## [X.Y.Z] - <date>` section (below); **and bump the hardcoded Maven coordinates in the
    user-facing docs** — `README.md` and `docs-site/docs/**` — to `X.Y.Z`, including the "This is vX.Y.Z"
    line. Those coordinates carry no `-SNAPSHOT`, so grepping for `SNAPSHOT` can never find them;

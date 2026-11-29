@@ -28,16 +28,14 @@ Do not proceed until all three are green on the latest commit.
 
 ### 2. Version bump
 
-Two files contain the version:
+The version has one source, the `version=` line in the root `gradle.properties` (#317). Every
+module and the BOM read it, and `deploy.yml` and `changelog.py` read the same line:
 
 ```bash
-grep -r "SNAPSHOT" --include="*.gradle.kts" .
+grep -n '^version=' gradle.properties
 ```
 
-- `convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts` — `version = "X.Y.Z-SNAPSHOT"`
-- `kodemirror-bom/build.gradle.kts` — `version = "X.Y.Z-SNAPSHOT"`
-
-Remove `-SNAPSHOT` from both.
+Set it to `version=X.Y.Z` (no `-SNAPSHOT`).
 
 The docs hardcode Maven coordinates (`com.monkopedia.kodemirror:<module>:X.Y.Z`)
 in install snippets, so grepping for `SNAPSHOT` never finds them. Grep for the
@@ -106,11 +104,10 @@ from it by that exact heading.
 
 Steps 2 and 3 are **one PR**, opened through the normal coderbot -> `monkopedia-reviewer` flow
 (`CLAUDE.md` -> "Task Workflow"); never pushed straight to `main`. Stage the docs bump from step
-2 along with the two version files, or the release ships with stale coordinates again:
+2 along with the version file, or the release ships with stale coordinates again:
 
 ```bash
-git add convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts \
-        kodemirror-bom/build.gradle.kts \
+git add gradle.properties \
         CHANGELOG.md README.md docs-site/docs/
 git add -A changelog.d/          # -A, so the fragment deletions are staged too
 git commit -m "Bump version to X.Y.Z for release"
@@ -175,12 +172,10 @@ gh release view vX.Y.Z --repo Monkopedia/kodemirror
 ### 8. Bump to next SNAPSHOT
 
 ```bash
-# In both files, change version to next development version:
-# convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts
-# kodemirror-bom/build.gradle.kts
-# X.Y.Z → X.Y.(Z+1)-SNAPSHOT
+# In gradle.properties, change version to the next development version:
+# version=X.Y.Z → version=X.Y.(Z+1)-SNAPSHOT
 
-git add convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts kodemirror-bom/build.gradle.kts
+git add gradle.properties
 git commit -m "Bump version to X.Y.(Z+1)-SNAPSHOT for development"
 ```
 
