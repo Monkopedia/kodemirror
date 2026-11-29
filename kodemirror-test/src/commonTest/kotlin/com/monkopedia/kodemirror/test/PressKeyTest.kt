@@ -102,4 +102,29 @@ class PressKeyTest {
         assertEquals(true, session.pressKey("Mod-k"))
         assertEquals(1, ran)
     }
+
+    @Test
+    fun shiftReachesABindingsShiftCommand() {
+        val ran = mutableListOf<String>()
+        val session = testEditorSession(
+            extensions = keymap.of(
+                listOf(
+                    KeyBinding(
+                        key = "k",
+                        run = {
+                            ran += "run"
+                            true
+                        },
+                        shift = {
+                            ran += "shift"
+                            true
+                        }
+                    )
+                )
+            )
+        )
+        session.pressKey("k")
+        session.pressKey("Shift-k")
+        assertEquals(listOf("run", "shift"), ran)
+    }
 }
