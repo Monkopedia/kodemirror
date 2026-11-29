@@ -364,6 +364,20 @@ private class HighlightBuilder(
         if (to > at && cls.isNotEmpty()) span(at, to, cls)
     }
 
+    // The levels [highlightRange] is inside, innermost last: each one's class, the class its
+    // children inherit, and its highlighters. Shared by nested calls, each above its own base.
+    private var levelCls = arrayOfNulls<String>(32)
+    private var levelInherited = arrayOfNulls<String>(32)
+    private var levelHighlighters = arrayOfNulls<List<Highlighter>>(32)
+    private var depth = 0
+
+    /**
+     * Upstream's `highlightRange` recurses once per tree level. That leaves too little margin on
+     * small thread stacks (512 KB overflows at the ~2,800 levels `@lezer/lr`'s stack-depth cut
+     * allows), so the levels being walked are kept in arrays instead (#535): each holds one
+     * upstream call's `cls`, inherited class and highlighters, and the spans are started in the
+     * same order.
+     */
     fun highlightRange(
         cursor: TreeCursor,
         from: Int,
@@ -371,10 +385,55 @@ private class HighlightBuilder(
         inheritedClass: String,
         highlighters: List<Highlighter>
     ) {
-        val start = cursor.from
-        val end = cursor.to
-        if (start >= to || end <= from) return
+        if (cursor.from >= to || cursor.to <= from) return
+        val base = depth
+        if (!enter(cursor, from, inheritedClass, highlighters)) return
+        // The innermost level, cached from the arrays.
+        var cls = levelCls[depth - 1]!!
+        var inherited = levelInherited[depth - 1]!!
+        var active = levelHighlighters[depth - 1]!!
+        while (true) {
+            // The cursor is on a child of the innermost level.
+            if (cursor.to > from) {
+                if (cursor.from < to) {
+                    if (enter(cursor, from, inherited, active)) {
+                        cls = levelCls[depth - 1]!!
+                        inherited = levelInherited[depth - 1]!!
+                        active = levelHighlighters[depth - 1]!!
+                        continue
+                    }
+                    startSpan(minOf(to, cursor.to), cls)
+                    if (cursor.nextSibling()) continue
+                }
+                // A child past the range ends this level.
+            } else if (cursor.nextSibling()) {
+                // Before the range: skip it.
+                continue
+            }
+            // This level is done: back out to the first enclosing level with a next sibling.
+            while (true) {
+                cursor.parent()
+                depth--
+                if (depth == base) return
+                cls = levelCls[depth - 1]!!
+                startSpan(minOf(to, cursor.to), cls)
+                if (cursor.nextSibling()) break
+            }
+            inherited = levelInherited[depth - 1]!!
+            active = levelHighlighters[depth - 1]!!
+        }
+    }
 
+    /**
+     * Styles the node at [cursor]. When it has children to walk, moves to the first one, adds its
+     * level, and returns true.
+     */
+    private fun enter(
+        cursor: TreeCursor,
+        from: Int,
+        inheritedClass: String,
+        highlighters: List<Highlighter>
+    ): Boolean {
         var activeHighlighters = highlighters
         if (cursor.type.isTop) {
             activeHighlighters = this.highlighters.filter { h ->
@@ -393,17 +452,17 @@ private class HighlightBuilder(
             }
         }
 
-        startSpan(maxOf(from, start), cls)
-        if (rule.opaque) return
-
-        if (cursor.firstChild()) {
-            do {
-                if (cursor.to <= from) continue
-                if (cursor.from >= to) break
-                highlightRange(cursor, from, to, currentInherited, activeHighlighters)
-                startSpan(minOf(to, cursor.to), cls)
-            } while (cursor.nextSibling())
-            cursor.parent()
+        startSpan(maxOf(from, cursor.from), cls)
+        if (rule.opaque || !cursor.firstChild()) return false
+        if (depth == levelCls.size) {
+            levelCls = levelCls.copyOf(depth * 2)
+            levelInherited = levelInherited.copyOf(depth * 2)
+            levelHighlighters = levelHighlighters.copyOf(depth * 2)
         }
+        levelCls[depth] = cls
+        levelInherited[depth] = currentInherited
+        levelHighlighters[depth] = activeHighlighters
+        depth++
+        return true
     }
 }

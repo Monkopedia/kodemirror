@@ -69,6 +69,9 @@ internal class FlatBufferCursor(val buffer: List<Int>, var index: Int) : BufferC
     override fun fork(): BufferCursor = FlatBufferCursor(buffer, index)
 }
 
+/** Matches a node name that `childString` must quote. */
+private val nonWord = Regex("\\W")
+
 /**
  * Tree buffers contain (type, start, end, endIndex) quads for each node.
  * In such a buffer, nodes are stored in prefix order (parents before children,
@@ -94,23 +97,38 @@ class TreeBuffer(
         return result.joinToString(",")
     }
 
-    internal fun childString(index: Int): String {
-        val id = buffer[index]
-        val endIndex = buffer[index + 3]
-        val nodeType = set.types[id]
-        var result = if (Regex("\\W").containsMatchIn(nodeType.name) && !nodeType.isError) {
-            "\"${nodeType.name}\""
-        } else {
-            nodeType.name
+    /**
+     * The node at [index] and its children, as `Name(Child,Child)`. A buffer's nodes can nest
+     * arbitrarily deep, so this walks them with a stack of open nodes rather than recursing per
+     * level (#535).
+     */
+    internal fun childString(index: Int): String = buildString {
+        // End indices of the nodes whose children are being written, innermost last.
+        val open = mutableListOf<Int>()
+        var i = index
+        while (true) {
+            val nodeType = set.types[buffer[i]]
+            if (nonWord.containsMatchIn(nodeType.name) && !nodeType.isError) {
+                append('"').append(nodeType.name).append('"')
+            } else {
+                append(nodeType.name)
+            }
+            val end = buffer[i + 3]
+            if (end != i + 4) {
+                append('(')
+                open.add(end)
+                i += 4
+                continue
+            }
+            // A leaf: close every node it was the last child of, then go on to the next sibling.
+            while (open.isNotEmpty() && end == open[open.lastIndex]) {
+                append(')')
+                open.removeAt(open.lastIndex)
+            }
+            if (open.isEmpty()) return@buildString
+            append(',')
+            i = end
         }
-        var i = index + 4
-        if (endIndex == i) return result
-        val children = mutableListOf<String>()
-        while (i < endIndex) {
-            children.add(childString(i))
-            i = buffer[i + 3]
-        }
-        return result + "(" + children.joinToString(",") + ")"
     }
 
     internal fun findChild(startIndex: Int, endIndex: Int, dir: Int, pos: Int, side: Int): Int {
