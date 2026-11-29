@@ -66,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,11 +74,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -90,6 +94,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -997,6 +1002,7 @@ private fun EditorContent(
 ) {
     val session = LocalEditorSession.current
     val impl = session as EditorSessionImpl
+    val focusManager = LocalFocusManager.current
     val state by session::state
     val theme = LocalEditorTheme.current
     val contentStyle = LocalContentTextStyle.current
@@ -1096,7 +1102,17 @@ private fun EditorContent(
                     // The document-level callback already ran this keydown (keymap and
                     // typing both) and recorded its echo; running it again would repeat
                     // it, so answer with the callback's verdict.
-                    rawKeys.claim(event)?.let { return@onPreviewKeyEvent it }
+                    val claimed = rawKeys.claim(event)
+                    // Tab-focus mode leaves Tab to focus traversal, as the browser's
+                    // default action does for upstream.
+                    if (event.key == Key.Tab && impl.tabFocusKeydown("Tab")) {
+                        val back = event.isShiftPressed
+                        focusManager.moveFocus(
+                            if (back) FocusDirection.Previous else FocusDirection.Next
+                        )
+                        return@onPreviewKeyEvent true
+                    }
+                    claimed?.let { return@onPreviewKeyEvent it }
                     // Every keydown starts a fresh keystroke, so nothing is left to
                     // echo from the previous one. This runs on every target, which is
                     // what stops the suppression outliving its keystroke (#294).

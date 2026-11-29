@@ -28,6 +28,7 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -98,6 +99,47 @@ internal class EditorSessionImpl(
     internal var defaultCharacterWidth: Float = 7f
     internal var hasFocus: Boolean = false
     private var lastHasFocus: Boolean = false
+
+    // Upstream's `InputState.tabFocusMode`: -1 when off, 0 when on until turned off, otherwise
+    // the [now] value at which a temporary mode ends.
+    internal var tabFocusMode: Long = -1
+
+    // Milliseconds on a monotonic clock, starting at 1 so a temporary deadline is never 0.
+    private val clockStart = TimeSource.Monotonic.markNow()
+    internal var now: () -> Long = { clockStart.elapsedNow().inWholeMilliseconds + 1 }
+
+    override fun setTabFocusMode() {
+        tabFocusMode = if (tabFocusMode < 0) 0 else -1
+    }
+
+    override fun setTabFocusMode(enabled: Boolean) {
+        tabFocusMode = if (enabled) 0 else -1
+    }
+
+    override fun setTabFocusMode(durationMillis: Long) {
+        if (tabFocusMode != 0L) tabFocusMode = now() + durationMillis
+    }
+
+    /**
+     * Upstream's `InputState.keydown` tab-focus handling, run before any key binding. Returns
+     * true when tab-focus mode leaves this Tab to focus traversal. Any other key except Escape and
+     * the modifiers ends a temporary mode.
+     */
+    internal fun tabFocusKeydown(key: String): Boolean {
+        if (key == "Tab" && tabFocusMode > -1 && (tabFocusMode == 0L || now() <= tabFocusMode)) {
+            return true
+        }
+        if (tabFocusMode > 0 && key != "Escape" && key !in MODIFIER_KEYS) tabFocusMode = -1
+        return false
+    }
+
+    /**
+     * Upstream's built-in keydown handler, which runs only when no key binding took the key: an
+     * unhandled Escape turns tab-focus mode on for two seconds, unless it is already on for good.
+     */
+    internal fun unhandledKeydown(key: String) {
+        if (key == "Escape" && tabFocusMode != 0L) tabFocusMode = now() + 2000
+    }
 
     /**
      * Pending scroll-into-view request, observed by the composable.
@@ -207,3 +249,6 @@ internal class EditorSessionImpl(
  *   [target] still register as distinct values.
  */
 internal data class ScrollRequest(val target: Int, val token: Long)
+
+// Upstream's `modifierCodes` (Shift, Control, Alt, CapsLock, the Meta keys), as key names.
+private val MODIFIER_KEYS = setOf("Shift", "Control", "Alt", "CapsLock", "Meta", "OS", "AltGraph")
