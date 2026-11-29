@@ -423,7 +423,7 @@ val deleteMarkupBackward: (EditorSession) -> Boolean = { view ->
     var dont = false
     val spec = state.changeByRange { range ->
         val pos = range.from.value
-        if (range.empty && markdownActiveAt(state, pos, 0)) {
+        if (range.empty && markdownActiveAt(state, pos, -1)) {
             val line = doc.lineAt(range.from)
             val lineFrom = line.from.value
             val context = getContext(contextNodeForDelete(tree, pos), doc)

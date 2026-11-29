@@ -130,7 +130,14 @@ class MarkdownCommandsTest {
         "- x\n  1. a\n  2. |\n  3. b\n- y" to "- x\n  1. a\n \n  2. |\n  3. b\n- y",
         "1.    x|" to "1.    x\n2.|",
         "1.    |" to "|",
-        "-    x|" to "-    x\n-    |"
+        "-    x|" to "-    x\n-    |",
+        "- a\n\n- |" to "- a\n\n|",
+        "> - |" to "> |",
+        "a >\n> |" to "a >\n>\n> |",
+        "> -| a\n>\n> - b" to "> -\n>\n> - | a\n>\n> - b",
+        "1.| a\n2. b\n5. c" to "1.\n2. | a\n3. b\n5. c",
+        "> 1. q\n> 2. r\n>    >| deep\n>    > deeper" to
+            "> 1. q\n> 2. r\n>    >\n>    > | deep\n>    > deeper"
     )
 
     private val enterTightCases = listOf(
