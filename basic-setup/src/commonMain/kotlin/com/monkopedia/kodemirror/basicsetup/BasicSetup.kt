@@ -123,16 +123,14 @@ val basicSetup: Extension = extensionListOf(
     crosshairCursor,
     highlightActiveLine,
     highlightSelectionMatches(),
-    // closeBracketsKeymap must come last so that, after handleKeyEvent
-    // reverses the binding list, deleteBracketPair runs before
-    // deleteCharBackward and can consume the Backspace event when the
-    // cursor is between a bracket pair.
+    // Upstream basicSetup's order. The first matching binding wins, so closeBracketsKeymap's
+    // deleteBracketPair runs before defaultKeymap's deleteCharBackward.
     keymapOf(
-        defaultKeymap +
+        closeBracketsKeymap +
+            defaultKeymap +
             searchKeymap +
             foldKeymap +
             completionKeymap +
-            lintKeymap +
-            closeBracketsKeymap
+            lintKeymap
     )
 )

@@ -67,7 +67,9 @@ val completionConfig: Facet<CompletionConfig, CompletionConfig> = Facet.define(
                 // language data, as upstream's (truthy) empty `override` array does (#578).
                 override = values.mapNotNull { it.override }.takeIf { it.isNotEmpty() }?.flatten(),
                 asyncOverride = values.mapNotNull { it.asyncOverride }
-                    .takeIf { it.isNotEmpty() }?.flatten()
+                    .takeIf { it.isNotEmpty() }?.flatten(),
+                // Upstream combines it with `&&`: any config can turn the default keymap off.
+                defaultKeymap = values.all { it.defaultKeymap }
             )
         }
     }

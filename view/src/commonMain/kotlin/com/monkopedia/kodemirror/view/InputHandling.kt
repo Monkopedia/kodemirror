@@ -320,9 +320,9 @@ internal fun runKeyBindings(
     isShift: Boolean,
     event: KeyEvent?
 ): Boolean {
-    // Reverse so later extensions (higher precedence) are checked first,
-    // matching CM6's behavior where later keymap extensions override earlier ones.
-    val bindings = view.state.facet(keymap).asReversed()
+    // In precedence order, first match wins, as upstream: a binding from an earlier keymap (or an
+    // earlier entry of one) beats a later one at the same precedence (#577).
+    val bindings = view.state.facet(keymap)
 
     for (binding in bindings) {
         val bindingKey = resolveBindingKey(binding)
@@ -471,7 +471,7 @@ internal fun handleRawKeyEvent(
         null
     }
 
-    val bindings = view.state.facet(keymap).asReversed()
+    val bindings = view.state.facet(keymap)
     for (binding in bindings) {
         val bindingKey = resolveBindingKey(binding)
 
