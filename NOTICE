@@ -1,12 +1,12 @@
 Kodemirror
 Copyright 2026 Jason Monk
 
-This product includes software derived from CodeMirror 6,
+This product includes software derived from CodeMirror 6 and Lezer,
 originally authored by Marijn Haverbeke and contributors.
 
-CodeMirror 6 is licensed under the MIT License:
+CodeMirror 6 and Lezer are licensed under the MIT License:
 
-  Copyright (C) 2018-2024 by Marijn Haverbeke <marijn@haverbeke.berlin>
+  Copyright (C) 2018-2025 by Marijn Haverbeke <marijn@haverbeke.berlin>
   and others
 
   Permission is hereby granted, free of charge, to any person obtaining
@@ -28,6 +28,15 @@ CodeMirror 6 is licensed under the MIT License:
   OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
   WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+The range covers every package below. Their LICENSE files state, at the
+versions pinned in docs/codemirror-upstream.md: 2018-2021 for most
+@codemirror packages, 2018-2022 for merge, 2018-2023 for lang-liquid,
+2024 for lang-go, lang-yaml and @lezer/yaml, 2025 for lsp-client and
+lang-jinja, 2018 or 2020 for the @lezer packages, and for @lezer/json:
+
+  Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>,
+  Arun Srinivasan <rulfzid@gmail.com>, and others
+
 CodeMirror 6 repositories:
   https://github.com/codemirror/state
   https://github.com/codemirror/view
@@ -38,6 +47,51 @@ CodeMirror 6 repositories:
   https://github.com/codemirror/lint
   https://github.com/codemirror/collab
   https://github.com/codemirror/merge
+  https://github.com/codemirror/lsp-client
+  https://github.com/codemirror/theme-one-dark
+  https://github.com/codemirror/legacy-modes
+  https://github.com/codemirror/lang-angular
+  https://github.com/codemirror/lang-cpp
+  https://github.com/codemirror/lang-css
+  https://github.com/codemirror/lang-go
+  https://github.com/codemirror/lang-html
+  https://github.com/codemirror/lang-java
+  https://github.com/codemirror/lang-javascript
+  https://github.com/codemirror/lang-jinja
+  https://github.com/codemirror/lang-json
+  https://github.com/codemirror/lang-less
+  https://github.com/codemirror/lang-lezer
+  https://github.com/codemirror/lang-liquid
+  https://github.com/codemirror/lang-markdown
+  https://github.com/codemirror/lang-php
+  https://github.com/codemirror/lang-python
+  https://github.com/codemirror/lang-rust
+  https://github.com/codemirror/lang-sass
+  https://github.com/codemirror/lang-sql
+  https://github.com/codemirror/lang-vue
+  https://github.com/codemirror/lang-wast
+  https://github.com/codemirror/lang-xml
+  https://github.com/codemirror/lang-yaml
+
+Lezer repositories:
+  https://github.com/lezer-parser/common
+  https://github.com/lezer-parser/highlight
+  https://github.com/lezer-parser/lr
+  https://github.com/lezer-parser/markdown
+  https://github.com/lezer-parser/javascript
+  https://github.com/lezer-parser/html
+  https://github.com/lezer-parser/css
+  https://github.com/lezer-parser/json
+  https://github.com/lezer-parser/xml
+  https://github.com/lezer-parser/python
+  https://github.com/lezer-parser/rust
+  https://github.com/lezer-parser/cpp
+  https://github.com/lezer-parser/java
+  https://github.com/lezer-parser/php
+  https://github.com/lezer-parser/go
+  https://github.com/lezer-parser/sass
+  https://github.com/lezer-parser/yaml
+  https://github.com/lezer-parser/lezer
 
 ---
 
