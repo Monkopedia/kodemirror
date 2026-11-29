@@ -15,6 +15,7 @@
  *
  * Originally based on CodeMirror 6 by Marijn Haverbeke, licensed under MIT.
  * See NOTICE file for details.
+ */
 package com.monkopedia.kodemirror.view
 
 import com.monkopedia.kodemirror.state.EditorState
