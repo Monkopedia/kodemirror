@@ -146,8 +146,9 @@ private val wordPunctuation = Regex("[\\W_]")
 
 /**
  * Upstream's `moveBySubword`: a group, split at camel-case boundaries, with word punctuation
- * (`_` and the like) as a group of its own. Upstream also splits CJK runs with `Intl.Segmenter`,
- * which has no common-Kotlin counterpart; such runs move as one group.
+ * (`_` and the like) as a group of its own. Where the platform has a word segmenter
+ * ([segmentWords]), a CJK run is split at its word boundaries, as upstream does with
+ * `Intl.Segmenter`; without one the run moves as one group, as upstream does without it.
  */
 private fun moveBySubword(
     view: EditorSession,
@@ -160,6 +161,7 @@ private fun moveBySubword(
     var done = false
     var sawUpper = false
     var sawLower = false
+    var steps = 0
     val step: (String) -> Boolean = step@{ next ->
         if (done) return@step false
         pos += if (forward) next.length else -next.length
@@ -189,12 +191,31 @@ private fun moveBySubword(
                 sawUpper = true
             }
         }
+        steps++
         true
     }
-    return moveByChar(view, range, forward) { start ->
+    val end = moveByChar(view, range, forward) { start ->
         step(start)
         step
     }
+    if (cat == CharCategory.Word &&
+        end.from.value == range.from.value + steps * (if (forward) 1 else -1)
+    ) {
+        val from = minOf(range.head, end.head)
+        val to = maxOf(range.head, end.head)
+        val skipped = view.state.sliceDoc(from, to)
+        if (skipped.length > 1 && skipped.any { it >= '\u4E00' }) {
+            val segments = segmentWords(skipped)
+            if (segments != null && segments.size > 1) {
+                return if (forward) {
+                    EditorSelection.cursor(range.head + segments[1], -1)
+                } else {
+                    EditorSelection.cursor(end.head + segments.last(), 1)
+                }
+            }
+        }
+    }
+    return end
 }
 
 private fun cursorBySubword(view: EditorSession, forward: Boolean): Boolean =
