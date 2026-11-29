@@ -136,7 +136,9 @@ android {
 val reviewDumpBidi = tasks.register("reviewDumpBidi") {
     doLast {
         val dir = layout.buildDirectory.dir("outputs/roborazzi").get().asFile
-        dir.listFiles()?.filter { it.name.startsWith("bidi") && it.name.endsWith(".png") }?.forEach { f ->
+        dir.listFiles()?.filter {
+            it.name.startsWith("bidi") && it.name.endsWith(".png")
+        }?.forEach { f ->
             val b64 = Base64.getEncoder().encodeToString(f.readBytes())
             println("REVIEWDUMP-BEGIN ${f.name} ${b64.length}")
             b64.chunked(4000).forEach { println("REVIEWDUMP ${f.name} $it") }
