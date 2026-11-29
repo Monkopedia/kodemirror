@@ -384,11 +384,18 @@ class Tree(
     /** Create a cursor that starts at the top of the tree. */
     fun cursor(mode: Int = 0): TreeCursor = TreeCursor(this, mode)
 
-    /** Create a cursor positioned at a given position. */
+    /**
+     * Create a cursor positioned at a given position.
+     *
+     * [mode] is accepted but ignored, as in `@lezer/common`, whose `cursorAt` never reads it: the
+     * cursor always uses the default mode (#487). Use [cursor] with a mode and
+     * [TreeCursor.moveTo] for a positioned cursor in another mode.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun cursorAt(pos: Int, side: Int = 0, mode: Int = 0): TreeCursor {
         // Upstream starts from and updates `CachedNode` here. Deliberately not done: the cursor
         // never enters overlays, so the result is the same either way, and skipping it is cheaper.
-        val cursor = TreeCursor(this, mode)
+        val cursor = TreeCursor(this)
         cursor.moveTo(pos, side)
         return cursor
     }
