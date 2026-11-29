@@ -98,4 +98,21 @@ class LintGutterHoverTest {
         assertEquals(0, diagnosticCount(session.state))
         assertTrue(hasHoverTooltips(session), "gutter tooltip hidden by the linter's markerFilter")
     }
+
+    @Test
+    fun gutterTooltipSurvivesTransactionsWithoutADocChange() = runDesktopComposeUiTest {
+        // Upstream's lintGutterTooltip field runs hideTooltip only when tr.docChanged (lint
+        // 6.9.5 dist :857), so new diagnostics alone, or a hideOn that would say yes, keep it.
+        val session = hoverPastTheDiagnostic(
+            lintDisplay(LintConfig(hideOn = { _, _, _ -> true })),
+            lintGutter(LintGutterConfig(hoverTime = 300))
+        )
+        mainClock.advanceTimeBy(400)
+        assertTrue(hasHoverTooltips(session), "gutter tooltip not shown")
+        runOnIdle {
+            setDiagnostics(session, listOf(Diagnostic(DocPos(0), DocPos(2), Severity.ERROR, "bad")))
+        }
+        mainClock.advanceTimeBy(50)
+        assertTrue(hasHoverTooltips(session), "setDiagnostics alone hid the gutter tooltip")
+    }
 }
