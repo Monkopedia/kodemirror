@@ -239,6 +239,14 @@ class SearchCommandsTest {
         assertEquals("x\ny b x\ny", view.state.doc.toString())
     }
 
+    /** Upstream `replaceAll` returns false, changing nothing, when there is no match (6.6.0). */
+    @Test
+    fun replaceAllWithNoMatchReturnsFalse() {
+        val view = createView("abc", SearchQuery(search = "zzz", replace = "q"))
+        assertFalse(replaceAll(view))
+        assertEquals("abc", view.state.doc.toString())
+    }
+
     @Test
     fun selectMatchesCreatesMultiSelection() {
         val view = createView(

@@ -28,8 +28,9 @@ import com.monkopedia.kodemirror.state.endPos
  *
  * @param search The search string.
  * @param caseSensitive Whether matching is case-sensitive.
- * @param literal If true, treat [search] as a literal string even if [regexp] is true.
- * @param regexp If true and [literal] is false, treat [search] as a regex pattern.
+ * @param literal If true, `\n`, `\r`, `\t` and `\\` escapes in [search] and [replace] are not
+ *   resolved. Independent of [regexp], as upstream (#270).
+ * @param regexp If true, treat [search] as a regex pattern.
  * @param replace The replacement string.
  * @param wholeWord If true, only match whole words.
  * @param test Optional filter callback. When set, only matches for which
@@ -48,7 +49,7 @@ data class SearchQuery(
     val valid: Boolean
         get() {
             if (search.isEmpty()) return false
-            if (regexp && !literal) {
+            if (regexp) {
                 return try {
                     Regex(search)
                     true
@@ -116,7 +117,7 @@ data class SearchQuery(
         from: DocPos = DocPos.ZERO,
         to: DocPos = state.doc.endPos
     ): Iterator<SearchMatch> {
-        val base = if (regexp && !literal) {
+        val base = if (regexp) {
             val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
             RegExpCursor(state.doc, search, options, from, to)
         } else {
@@ -141,7 +142,7 @@ data class SearchQuery(
      * regex queries; plain-string queries insert [replace] verbatim.
      */
     internal fun getReplacement(match: SearchMatch): String =
-        if (regexp && !literal) expandReplace(match) else expandReplace()
+        if (regexp) expandReplace(match) else expandReplace()
 
     /**
      * Expand replacement string, handling `$1`, `$&`, `$$` substitutions
@@ -262,16 +263,9 @@ private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
  *  - A reference that resolves to no group (`$0`, or an out-of-range number) is
  *    left in the output verbatim rather than dropped.
  *
- * One measured divergence from upstream, recorded here so it is not "corrected"
- * back: for a group that *exists but did not participate* in the match -- `$2`
- * against `(a)|(b)` matching `a` -- upstream emits the literal text
- * `undefined`, because it interpolates `String(match[2])` where `match[2]` is
- * JavaScript's `undefined`. This emits the empty string. The port is
- * deliberately not bug-compatible there: `undefined` is an artefact of the host
- * language's stringification, not a substitution rule anyone chose, and writing
- * it into a user's document is not a behaviour worth reproducing. Every other
- * case in a 28-case comparison against the published `@codemirror/search`
- * 6.7.1 agrees exactly, on both JVM and wasm.
+ * A group that exists but did not participate in the match -- `$2` against `(a)|(b)` matching
+ * `a` -- yields the text `undefined`, as upstream does: it interpolates `match[2]`, which is
+ * JavaScript's `undefined`. Kept for fidelity with `@codemirror/search` 6.6.0 (#248).
  */
 private fun expandGroups(template: String, groups: List<String?>): String {
     val sb = StringBuilder()
@@ -303,7 +297,7 @@ private fun expandGroups(template: String, groups: List<String?>): String {
                 for (len in digits.length downTo 1) {
                     val n = digits.substring(0, len).toIntOrNull() ?: continue
                     if (n > 0 && n < groups.size) {
-                        sb.append(groups[n] ?: "")
+                        sb.append(groups[n] ?: "undefined")
                         sb.append(digits.substring(len))
                         handled = true
                         break

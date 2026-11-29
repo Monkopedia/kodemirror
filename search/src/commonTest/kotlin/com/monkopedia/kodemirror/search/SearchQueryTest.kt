@@ -244,6 +244,27 @@ class SearchQueryTest {
         assertFalse(SearchQuery(search = "[bad", regexp = true).valid)
         assertTrue(SearchQuery(search = "good").valid)
         assertTrue(SearchQuery(search = "a.*b", regexp = true).valid)
-        assertTrue(SearchQuery(search = "[bad", regexp = true, literal = true).valid)
+        // `literal` only disables unquoting; it does not turn the regexp off (#270). npm
+        // @codemirror/search 6.6.0: `new SearchQuery({search: "[bad", regexp: true,
+        // literal: true}).valid` is false.
+        assertFalse(SearchQuery(search = "[bad", regexp = true, literal = true).valid)
+    }
+
+    /** A literal regexp query still runs as a regexp (#270; npm 6.6.0 matches 3-5 in `aa\nab`). */
+    @Test
+    fun literalRegexpQueryIsStillARegexp() {
+        val query =
+            SearchQuery(search = "a\\nb", regexp = true, literal = true, caseSensitive = true)
+        assertEquals(listOf(1 to 4), collectMatches(query.getCursor(state("aa\nb"))))
+        assertEquals(
+            listOf(3 to 5),
+            collectMatches(
+                SearchQuery(
+                    search = "^ab",
+                    regexp = true,
+                    literal = true
+                ).getCursor(state("aa\nab"))
+            )
+        )
     }
 }
