@@ -240,11 +240,11 @@
     },
     "Shift-Alt-ArrowDown copies line down": {
       "doc": "// Fibonacci sequence\nfunction fibonacci(n) {\nfunction fibonacci(n) {\n    if (n <= 1) return n;\n    return fibonacci(n - 1) + fibonacci(n - 2);\n}\n\n// Print first 10 numbers\nfor (let i = 0; i < 10; i++) {\n    console.log(`fib(${i}) = ${fibonacci(i)}`);\n}",
-      "cursor": 22,
-      "line": 2,
+      "cursor": 46,
+      "line": 3,
       "col": 0,
-      "anchor": 22,
-      "head": 22,
+      "anchor": 46,
+      "head": 46,
       "empty": true
     },
     "Ctrl-Shift-k deletes current line": {
