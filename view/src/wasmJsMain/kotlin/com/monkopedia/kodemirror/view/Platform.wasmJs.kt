@@ -57,7 +57,18 @@ private external fun detectOsFromBrowser(): String
     """() => {
     globalThis.__kodeKey = '';
     globalThis.__kodeKeyCallback = null;
+    // An editable element of the page's own (an <input>, a contenteditable) is not
+    // an editor: its keys are its own. Compose's elements, the backing textarea
+    // included, live in the shadow root that holds its canvas (#557).
+    function outsideCompose(e) {
+        var t = e.composedPath ? e.composedPath()[0] : e.target;
+        if (!t || !(t.isContentEditable || t.tagName === 'INPUT' ||
+            t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return false;
+        var root = t.getRootNode ? t.getRootNode() : null;
+        return !(root instanceof ShadowRoot && root.querySelector('canvas'));
+    }
     document.addEventListener('keydown', function(e) {
+        if (outsideCompose(e)) return;
         globalThis.__kodeKey = e.key;
         // Route all keys through the Kotlin callback. This is necessary
         // because Playwright (and some headless environments) dispatch key
