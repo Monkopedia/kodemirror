@@ -215,12 +215,13 @@ Undo/redo requires the `history()` extension:
 ```kotlin
 val session = rememberEditorSession(
     doc = "...",
-    extensions = basicSetup  // Includes history()
+    extensions = basicSetup  // Includes history() and historyKeymap
 )
 ```
 
-If building your own setup without `basicSetup`, add `history()`
-explicitly. Without it, `undo` and `redo` commands do nothing.
+If building your own setup without `basicSetup`, add `history()` and
+`keymapOf(historyKeymap)` explicitly. Without `history()`, `undo` and `redo`
+do nothing; without `historyKeymap`, the undo keys aren't bound.
 
 ### Editor blank on first render
 

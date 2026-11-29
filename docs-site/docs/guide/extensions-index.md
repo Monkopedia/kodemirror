@@ -19,10 +19,12 @@ Quick reference showing which module provides each common extension.
 |-----------|--------|--------|
 | `history()` | `:commands` | `com.monkopedia.kodemirror.commands.history` |
 | `defaultKeymap` | `:commands` | `com.monkopedia.kodemirror.commands.defaultKeymap` |
+| `historyKeymap` | `:commands` | `com.monkopedia.kodemirror.commands.historyKeymap` |
 | `indentWithTab` | `:commands` | `com.monkopedia.kodemirror.commands.indentWithTab` |
 
-`history()` already installs its own undo/redo key bindings, so there is no
-separate history keymap to add.
+`history()` keeps the undo history but binds no keys, as in CodeMirror. Add
+`historyKeymap` (undo, redo and selection undo/redo) to your keymap alongside it:
+`keymapOf(defaultKeymap + historyKeymap)`. `basicSetup` and `minimalSetup` include both.
 
 ## Language
 

@@ -51,7 +51,8 @@ them independently.
 | `lineNumbers` | `:view` | Shows line numbers in the gutter |
 | `highlightActiveLine` | `:view` | Highlights the line the cursor is on |
 | `highlightSpecialChars` | `:view` | Makes control characters visible |
-| `history()` | `:commands` | Enables undo/redo (Ctrl-Z / Ctrl-Shift-Z) |
+| `history()` | `:commands` | Keeps the undo history (bind the keys with `historyKeymap`) |
+| `keymapOf(historyKeymap)` | `:commands` | Undo/redo keys: Mod-Z, Mod-Y / Mod-Shift-Z, Mod-U |
 | `bracketMatching()` | `:language` | Highlights matching brackets |
 | `highlightSelectionMatches()` | `:search` | Highlights other occurrences of the selected text |
 | `defaultKeymapExtension()` | `:commands` | Standard cursor movement and editing bindings |

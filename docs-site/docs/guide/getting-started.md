@@ -62,7 +62,7 @@ fun MyEditor() {
             history() +
             javascript().extension +
             syntaxHighlighting(defaultHighlightStyle) +
-            keymapOf(defaultKeymap)
+            keymapOf(defaultKeymap + historyKeymap)
     )
 
     KodeMirror(
@@ -75,8 +75,8 @@ fun MyEditor() {
 This gives you:
 - A JavaScript-aware editor with syntax highlighting
 - Line numbers in the gutter
-- Undo/redo with Ctrl-Z / Ctrl-Y / Ctrl-Shift-Z — `history()` installs its own
-  key bindings, so there is nothing extra to add to the keymap
+- Undo/redo with Mod-Z / Mod-Y (Mod-Shift-Z on macOS): `history()` keeps the
+  undo history, and `historyKeymap` binds the keys, as in CodeMirror
 - Standard cursor movement and selection commands
 
 Note that `lineNumbers` is a value, not a function, and that language
