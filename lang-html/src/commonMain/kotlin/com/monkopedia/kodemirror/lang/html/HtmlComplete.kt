@@ -493,8 +493,8 @@ class HtmlSchema(
         if (extraTags != null) DefaultTags + extraTags else DefaultTags
     val globalAttrs: Map<String, List<String>?> =
         if (extraAttrs != null) DefaultGlobalAttrs + extraAttrs else DefaultGlobalAttrs
-    val allTags: List<String> = tags.keys.sorted()
-    val globalAttrNames: List<String> = globalAttrs.keys.sorted()
+    val allTags: List<String> = tags.keys.toList()
+    val globalAttrNames: List<String> = globalAttrs.keys.toList()
 
     companion object {
         val default: HtmlSchema = HtmlSchema()
