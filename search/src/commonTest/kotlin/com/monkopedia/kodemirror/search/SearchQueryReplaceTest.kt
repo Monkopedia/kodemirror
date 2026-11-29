@@ -61,6 +61,70 @@ class SearchQueryReplaceTest {
     }
 
     @Test
+    fun expandReplaceLeavesUnresolvableGroupReferencesLiteral() {
+        // Upstream `RegExpQuery.getReplacement` only substitutes group numbers
+        // that are `> 0 && < match.length`; anything else falls through to the
+        // literal match text.
+        val text = Text.of("ab cd".split("\n"))
+        val match = RegExpCursor(text, "(a)(b)").next()
+        assertEquals(
+            "$0",
+            SearchQuery(search = "(a)(b)", replace = "$0", regexp = true)
+                .expandReplace(match)
+        )
+        assertEquals(
+            "$9",
+            SearchQuery(search = "(a)(b)", replace = "$9", regexp = true)
+                .expandReplace(match)
+        )
+    }
+
+    @Test
+    fun expandReplaceFallsBackToShorterGroupNumbers() {
+        // `$10` with only two groups means group 1 followed by a literal "0".
+        val text = Text.of("ab cd".split("\n"))
+        val match = RegExpCursor(text, "(a)(b)").next()
+        assertEquals(
+            "a0",
+            SearchQuery(search = "(a)(b)", replace = "$10", regexp = true)
+                .expandReplace(match)
+        )
+    }
+
+    @Test
+    fun expandReplaceUsesTheGroupsOfTheGivenMatchNotTheLookahead() {
+        // RegExpCursor.advance() runs ahead of the returned match, so groups
+        // must travel on the match itself.
+        val text = Text.of("ab xy".split("\n"))
+        val cursor = RegExpCursor(text, "(\\w)(\\w)")
+        val first = cursor.next()
+        val second = cursor.next()
+        val query = SearchQuery(search = "(\\w)(\\w)", replace = "$2$1", regexp = true)
+        assertEquals("ba", query.expandReplace(first))
+        assertEquals("yx", query.expandReplace(second))
+    }
+
+    @Test
+    fun anUnmatchedOptionalGroupExpandsToTheStringUndefinedLikeUpstream() {
+        // Matching upstream (repo rule: follow upstream unless an explicit decision says
+        // otherwise). @codemirror/search 6.6.0 interpolates `match[2]`, which is JavaScript's
+        // `undefined` for a group that did not participate: `new SearchQuery({search:
+        // "(a)|(b)", replace: "[$2]", regexp: true}).create().getReplacement(match)` over "a"
+        // returns "[undefined]" (`/home/jmonk/km-040/langcore-npm/probe248.out`).
+        val text = Text.of("a".split("\n"))
+        val cursor = RegExpCursor(text, "(a)|(b)")
+        val match = cursor.next()
+        val query = SearchQuery(search = "(a)|(b)", replace = "[$2]", regexp = true)
+        assertEquals("[undefined]", query.expandReplace(match))
+        // The participating group is unaffected.
+        assertEquals(
+            "[a]",
+            SearchQuery(search = "(a)|(b)", replace = "[$1]", regexp = true)
+                .expandReplace(match)
+        )
+    }
+
+    @Test
     fun expandReplaceForNonRegex() {
         val query = SearchQuery(search = "hello", replace = "world")
         assertEquals("world", query.expandReplace())
