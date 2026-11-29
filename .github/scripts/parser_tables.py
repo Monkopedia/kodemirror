@@ -3,12 +3,13 @@
 
 Every `:lang-*` module carries an upstream Lezer parser's serialized tables (`states`,
 `stateData`, `goto`, `nodeNames`, `tokenData`, plus a few scalars) as Kotlin string literals
-inside `LRParser.deserialize(ParserSpec(...))`. A dropped or swapped character compiles and
-mostly runs, so nothing else catches it.
+inside `LRParser.deserialize(ParserSpec(...))`, and hand-ports its structured fields (`topRules`,
+`skippedNodes`, `dynamicPrecedences`, `nodeProps`). A dropped or swapped character, or a stale
+state id, compiles and mostly runs, so nothing else catches it.
 
 `.github/parser-tables.json` records, per module, the npm package and version its tables were
-taken from and the SHA-256 of each table as found in that package's `dist/index.js`. The digests
-come from npm, never from the Kotlin source.
+taken from and the SHA-256 of each field as found in that package's `dist/index.js` (structured
+fields as canonical JSON). The digests come from npm, never from the Kotlin source.
 
     python3 .github/scripts/parser_tables.py check
         Offline. Extract the tables from the Kotlin sources and compare them with the manifest.
@@ -43,7 +44,18 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / ".github" / "parser-tables.json"
 STRING_FIELDS = ("states", "stateData", "goto", "nodeNames", "tokenData")
 INT_FIELDS = ("maxTerm", "repeatNodeCount", "tokenPrec")
-FIELDS = STRING_FIELDS + INT_FIELDS
+# Hand-ported structured fields, compared as canonical JSON. An absent field counts as empty.
+JSON_FIELDS = ("topRules", "skippedNodes", "dynamicPrecedences", "nodeProps")
+JSON_EMPTY = {"topRules": {}, "skippedNodes": [], "dynamicPrecedences": {}, "nodeProps": []}
+TABLE_FIELDS = STRING_FIELDS + INT_FIELDS
+FIELDS = TABLE_FIELDS + JSON_FIELDS
+
+
+def canonical(field, value):
+    """The comparable form of a JSON field: dynamicPrecedences keys as strings, sorted keys."""
+    if field == "dynamicPrecedences":
+        value = {str(k): v for k, v in value.items()}
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 # ---- Kotlin side ---------------------------------------------------------------------------
@@ -89,7 +101,7 @@ def _skip_space(src, i):
 def _field_spans(src):
     """Yield (field, start, end) for each table value inside the `ParserSpec(` call."""
     start = src.find("ParserSpec(")
-    for field in FIELDS:
+    for field in TABLE_FIELDS:
         m = re.compile(r"\b" + field + r"\s*=\s*").search(src, start)
         if not m:
             continue
@@ -107,6 +119,38 @@ def _field_spans(src):
         yield field, m.end(), i
 
 
+def _kotlin_value(src, i):
+    """Parse a Kotlin expression made of literals, `listOf(...)`, `mapOf(...)` and `a to b`."""
+    i = _skip_space(src, i)
+    if src[i] == '"':
+        value, i = _kotlin_string(src, i)
+    elif src.startswith("listOf(", i) or src.startswith("mapOf(", i):
+        is_map = src.startswith("mapOf(", i)
+        i = src.index("(", i) + 1
+        items = []
+        while True:
+            i = _skip_space(src, i)
+            if src[i] == ")":
+                i += 1
+                break
+            item, i = _kotlin_value(src, i)
+            items.append(item)
+            i = _skip_space(src, i)
+            if src[i] == ",":
+                i += 1
+        value = dict(items) if is_map else items
+    else:
+        m = re.compile(r"-?\d+").match(src, i)
+        if not m:
+            raise ValueError(f"unsupported Kotlin expression at {src[i:i + 30]!r}")
+        value, i = int(m.group(0)), m.end()
+    j = _skip_space(src, i)
+    if src.startswith("to ", j):
+        other, i = _kotlin_value(src, j + 3)
+        value = (value, other)
+    return value, i
+
+
 def kotlin_tables(path):
     """Extract the tables from the (single) `ParserSpec(` call in a Kotlin file."""
     src = Path(path).read_text(encoding="utf-8")
@@ -118,8 +162,13 @@ def kotlin_tables(path):
     for field in FIELDS:
         m = re.search(r"\b" + field + r"\s*=\s*", body)
         if not m:
+            if field in JSON_FIELDS:
+                result[field] = canonical(field, JSON_EMPTY[field])
             continue
         i = m.end()
+        if field in JSON_FIELDS:
+            result[field] = canonical(field, _kotlin_value(body, i)[0])
+            continue
         if field in INT_FIELDS:
             result[field] = int(re.match(r"-?\d+", body[i:]).group(0))
             continue
@@ -177,9 +226,13 @@ def js_tables(source):
     for field in FIELDS:
         f = re.search(r"\b" + field + r"\s*:\s*", body)
         if not f:
+            if field in JSON_FIELDS:
+                result[field] = canonical(field, JSON_EMPTY[field])
             continue
         i = f.end()
-        if field in INT_FIELDS:
+        if field in JSON_FIELDS:
+            result[field] = canonical(field, json.JSONDecoder().raw_decode(body, i)[0])
+        elif field in INT_FIELDS:
             result[field] = int(re.match(r"-?\d+", body[i:]).group(0))
         else:
             result[field], _ = _js_string(body, i)

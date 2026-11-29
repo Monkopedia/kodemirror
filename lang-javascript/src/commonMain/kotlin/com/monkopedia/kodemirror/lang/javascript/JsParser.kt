@@ -310,8 +310,8 @@ internal val jsParser: LRParser = LRParser.deserialize(
         ),
         topRules = mapOf(
             "Script" to listOf(0, 7),
-            "SingleExpression" to listOf(1, 276),
-            "SingleClassItem" to listOf(2, 277)
+            "SingleExpression" to listOf(1, 277),
+            "SingleClassItem" to listOf(2, 278)
         ),
         context = trackNewline,
         dialects = mapOf("jsx" to 0, "ts" to 15190),
