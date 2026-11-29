@@ -87,7 +87,7 @@ internal fun ReferencePanelContent(view: EditorSession, panel: ReferencePanelSta
     // Resolve previews against the workspace's open documents.
     val server = view.state.facet(referenceServer)
     val entries = remember(panel.locations) {
-        buildReferenceEntries(panel.locations) { uri ->
+        buildReferenceEntries(panel.locations, panel.requestFiles) { uri ->
             server?.client?.workspace?.getFile(uri)?.session?.state?.doc
         }
     }

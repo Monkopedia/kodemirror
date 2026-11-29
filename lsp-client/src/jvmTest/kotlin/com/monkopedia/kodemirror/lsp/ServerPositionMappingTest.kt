@@ -603,6 +603,25 @@ class ServerPositionMappingTest {
         assertEquals(4, other.state.selection.main.head.value)
     }
 
+    @Test
+    fun aReferencesPreviewIsMappedThroughEditsDuringTheRequest() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) { other.editAroundTarget() }
+        val panel = session.state.field(referencePanel)!!
+        val entry = buildReferenceEntries(panel.locations, panel.requestFiles) {
+            other.state.doc
+        }.single()
+
+        // "val xa = 1" below "// c": the start maps past the "x", as upstream's assoc 1.
+        assertEquals(2, entry.lineNumber)
+        assertEquals("val x", entry.before)
+        assertEquals("a", entry.matched)
+        assertEquals(" = 1", entry.after)
+    }
+
     // --- releasing the request's mappings ---
 
     /** How many request mappings are still tracking edits to the file at [uri]. */
