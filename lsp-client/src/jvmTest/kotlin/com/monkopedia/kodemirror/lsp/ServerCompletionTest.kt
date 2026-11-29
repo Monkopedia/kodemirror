@@ -180,6 +180,26 @@ class ServerCompletionTest {
     }
 
     @Test
+    fun anEmptyFilterTextFallsBackToTheLabel() {
+        // Upstream's `item.filterText || item.label` treats "" as absent.
+        val c = mapCompletionItem(CompletionItem(label = "e", filterText = ""), doc("x"))
+        assertEquals("e", c.label)
+    }
+
+    @Test
+    fun aSnippetIsLabelledByItsFilterText() {
+        val item = CompletionItem(
+            label = "f(x)",
+            filterText = "f",
+            insertText = "f(\$1)",
+            insertTextFormat = InsertTextFormat.SNIPPET
+        )
+        val c = mapCompletionItem(item, doc("x"))
+        assertEquals("f", c.label)
+        assertEquals("f(x)", c.displayLabel)
+    }
+
+    @Test
     fun noApplyWhenTheLabelIsTheInsertion() {
         assertNull(mapCompletionItem(CompletionItem(label = "foo"), doc("x")).apply)
     }

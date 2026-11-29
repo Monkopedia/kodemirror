@@ -41,9 +41,10 @@ diff the upstream source between the "Ported Version" and the latest release to 
 | `:merge` | `@codemirror/merge` | 6.12.0 |
 | `:lsp-client` | `@codemirror/lsp-client` | 6.3.1 (see below) |
 
-`:lsp-client` was scaffolded on 2026-05-22 (#35/#46) from 6.2.4, the latest release then. No
-version was recorded at the time; 6.2.4 is inferred from that date. It has since been brought up
-to 6.3.1 (2026-11-16), as follows:
+`:lsp-client` was scaffolded on 2026-05-22 (#35/#46). The latest release that day was 6.2.4
+(2026-05-15). No version was recorded at the time, so the 6.2.4 baseline is inferred from that
+date, and for completion the port followed 6.2.3 until #534. It has since been brought up to 6.3.1
+(2026-11-16), as follows:
 
 - 6.2.4 completion: the label from `filterText` with `displayLabel`, the
   `itemDefaults.insertTextFormat` fallback, and the `CompletionContext` with `triggerKind`. Ported
