@@ -41,21 +41,23 @@ public final class com/monkopedia/kodemirror/lsp/LSPClient {
 public final class com/monkopedia/kodemirror/lsp/LSPClientConfig {
 	public static final field Companion Lcom/monkopedia/kodemirror/lsp/LSPClientConfig$Companion;
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Lcom/monkopedia/lsp/InitializeParamsClientInfo;
 	public final fun component4 ()Lcom/monkopedia/lsp/ClientCapabilities;
 	public final fun component5 ()Lkotlinx/serialization/json/JsonElement;
 	public final fun component6 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;)Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;
-	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;
+	public final fun component7 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;
+	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;Ljava/lang/String;Ljava/util/List;Lcom/monkopedia/lsp/InitializeParamsClientInfo;Lcom/monkopedia/lsp/ClientCapabilities;Lkotlinx/serialization/json/JsonElement;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/lsp/LSPClientConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapabilities ()Lcom/monkopedia/lsp/ClientCapabilities;
 	public final fun getClientInfo ()Lcom/monkopedia/lsp/InitializeParamsClientInfo;
 	public final fun getCreateWorkspace ()Lkotlin/jvm/functions/Function1;
 	public final fun getInitializationOptions ()Lkotlinx/serialization/json/JsonElement;
+	public final fun getOnRequestError ()Lkotlin/jvm/functions/Function1;
 	public final fun getRootUri ()Ljava/lang/String;
 	public final fun getWorkspaceFolders ()Ljava/util/List;
 	public fun hashCode ()I
@@ -80,6 +82,11 @@ public final class com/monkopedia/kodemirror/lsp/LSPPlugin : com/monkopedia/kode
 
 public final class com/monkopedia/kodemirror/lsp/LSPPlugin$Companion {
 	public final fun get (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/view/ViewPlugin;)Lcom/monkopedia/kodemirror/lsp/LSPPlugin;
+}
+
+public final class com/monkopedia/kodemirror/lsp/LSPRequestException : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public final fun getUri ()Ljava/lang/String;
 }
 
 public final class com/monkopedia/kodemirror/lsp/LanguageServerSupportKt {

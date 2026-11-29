@@ -18,6 +18,8 @@
  */
 package com.monkopedia.kodemirror.lsp
 
+import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.logException
 import com.monkopedia.lsp.ClientCapabilities
 import com.monkopedia.lsp.InitializeParams
 import com.monkopedia.lsp.InitializeParamsClientInfo
@@ -27,6 +29,7 @@ import com.monkopedia.lsp.LanguageClient
 import com.monkopedia.lsp.LanguageServer
 import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.WorkspaceFolder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
@@ -47,6 +50,16 @@ import kotlinx.coroutines.sync.withLock
  * @param initializationOptions Optional server-specific initialization options.
  * @param createWorkspace Factory used to build the [Workspace] managed by the
  *   client. Defaults to a single-file workspace.
+ * @param onRequestError Called when a request the user asked for fails: go to
+ *   definition (and its siblings), find references, rename, format, or signature
+ *   help invoked explicitly. These are the failures upstream reports with
+ *   `LSPPlugin.reportError`, which shows them in the editor. When null, the
+ *   default, they are logged with
+ *   [logException][com.monkopedia.kodemirror.view.logException] on the requesting
+ *   editor, so its [exceptionSink][com.monkopedia.kodemirror.view.exceptionSink]
+ *   sees them. Failures of requests made in the background (hover, completion,
+ *   automatic signature help) are always logged that way, as upstream leaves
+ *   them to the console. Called on whichever thread the request ran on.
  */
 data class LSPClientConfig(
     val rootUri: String? = null,
@@ -54,7 +67,8 @@ data class LSPClientConfig(
     val clientInfo: InitializeParamsClientInfo? = DEFAULT_CLIENT_INFO,
     val capabilities: ClientCapabilities = ClientCapabilities(),
     val initializationOptions: com.monkopedia.lsp.LSPAny? = null,
-    val createWorkspace: (LSPClient) -> Workspace = { client -> Workspace(client) }
+    val createWorkspace: (LSPClient) -> Workspace = { client -> Workspace(client) },
+    val onRequestError: ((LSPRequestException) -> Unit)? = null
 ) {
     companion object {
         /** Default client info reported to language servers. */
@@ -224,4 +238,38 @@ class LSPClient(val server: LanguageServer, val config: LSPClientConfig = LSPCli
         server.exit()
         initializeResult = null
     }
+}
+
+/**
+ * A request to the language server for the file at [uri] failed with [cause].
+ * [message] says which, in upstream's wording, such as "Rename request failed".
+ *
+ * Passed to [LSPClientConfig.onRequestError], or logged when that is null.
+ */
+class LSPRequestException(message: String, val uri: String, cause: Throwable) :
+    Exception("$message: ${cause.message}", cause)
+
+/** Report [error] as [LSPClientConfig.onRequestError] says, from the editor [session]. */
+internal fun LSPClient.reportError(session: EditorSession, error: LSPRequestException) {
+    val onRequestError = config.onRequestError
+    if (onRequestError != null) onRequestError(error) else logException(session.state, error)
+}
+
+/**
+ * Run the request [block] for [uri], reporting a failure other than cancellation
+ * as [failure] ([reportError]) and returning null in its place, as upstream's
+ * request sites pass a rejection to `reportError`.
+ */
+internal suspend inline fun <T> LSPClient.reportingErrors(
+    session: EditorSession,
+    uri: String,
+    failure: String,
+    block: () -> T
+): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    reportError(session, LSPRequestException(failure, uri, e))
+    null
 }

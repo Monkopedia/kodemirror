@@ -37,7 +37,6 @@ import com.monkopedia.lsp.FormattingOptions
 import com.monkopedia.lsp.ServerCapabilities
 import com.monkopedia.lsp.TextDocumentIdentifier
 import com.monkopedia.lsp.TextEdit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -139,16 +138,14 @@ fun formatDocument(session: EditorSession): Boolean {
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            client.sendChanges(changes)
-            val edits = try {
+            val edits = client.reportingErrors(session, binding.uri, "Formatting request failed") {
+                client.sendChanges(changes)
                 client.server.textDocumentFormatting(
                     DocumentFormattingParams(
                         textDocument = TextDocumentIdentifier(uri = binding.uri),
                         options = options
                     )
                 )
-            } catch (e: CancellationException) {
-                throw e
             } ?: return@launch
             if (mapping == null && targetSession.state.doc != startDoc) return@launch
             val spec = mapFormatEdits(edits, startDoc, mapping?.changes) ?: return@launch

@@ -22,6 +22,8 @@ import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.PluginValue
 import com.monkopedia.kodemirror.view.ViewPlugin
 import com.monkopedia.kodemirror.view.ViewUpdate
+import com.monkopedia.kodemirror.view.logException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -58,7 +60,7 @@ class LSPPlugin internal constructor(
 
     init {
         file = client.workspace.openFile(uri, languageId, session)
-        scope.launch {
+        launchLogged(scope) {
             // Ensure the server handshake has completed before any feature
             // wiring attempts to use it.
             client.initialize()
@@ -73,7 +75,7 @@ class LSPPlugin internal constructor(
         if (update.docChanged) {
             // Record the changes against the workspace file and schedule a flush.
             client.workspace.updateFile(uri, update.changes)
-            scope.launch {
+            launchLogged(scope) {
                 client.initialize()
                 client.sync()
             }
@@ -83,10 +85,27 @@ class LSPPlugin internal constructor(
     override fun destroy() {
         // Detach synchronously, then notify the server that the file closed.
         client.workspace.closeFile(uri)
-        client.scope.launch {
+        launchLogged(client.scope) {
             client.workspace.didCloseFile(uri)
         }
         job.cancel()
+    }
+
+    /**
+     * Launch [block] on [scope], logging a failure other than cancellation with
+     * [logException], so a server that fails the handshake or a notification can't
+     * crash the app through the uncaught-exception handler (#238).
+     */
+    private fun launchLogged(scope: CoroutineScope, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logException(session.state, e)
+            }
+        }
     }
 
     companion object {

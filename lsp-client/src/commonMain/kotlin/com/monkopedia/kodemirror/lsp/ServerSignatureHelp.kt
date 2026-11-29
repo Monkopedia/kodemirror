@@ -47,6 +47,7 @@ import com.monkopedia.kodemirror.view.Tooltip
 import com.monkopedia.kodemirror.view.ViewPlugin
 import com.monkopedia.kodemirror.view.ViewUpdate
 import com.monkopedia.kodemirror.view.keymap
+import com.monkopedia.kodemirror.view.logException
 import com.monkopedia.kodemirror.view.showTooltip
 import com.monkopedia.lsp.SignatureHelp
 import com.monkopedia.lsp.SignatureHelpContext
@@ -373,7 +374,14 @@ internal class SignatureHelpPlugin(private val session: EditorSession) : PluginV
         pending?.cancel()
         val pos = session.state.selection.main.head.value
         pending = scope.launch {
-            val result = getSignatureHelp(pos, context) ?: run {
+            val result = try {
+                getSignatureHelp(pos, context)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportFailure(context, e)
+                return@launch
+            } ?: run {
                 if (session.state.field(signatureState) != null) {
                     dispatchEffect(null)
                 }
@@ -406,8 +414,7 @@ internal class SignatureHelpPlugin(private val session: EditorSession) : PluginV
     /**
      * Request `textDocument/signatureHelp` at [pos] with [context], or null when
      * this editor has no [signatureHelpServer] binding or the server has no
-     * `signatureHelpProvider` capability. Rethrows [CancellationException] so
-     * cancellation propagates cooperatively.
+     * `signatureHelpProvider` capability. A failed request throws.
      */
     private suspend fun getSignatureHelp(pos: Int, context: SignatureHelpContext): SignatureHelp? {
         val binding = server ?: return null
@@ -421,10 +428,21 @@ internal class SignatureHelpPlugin(private val session: EditorSession) : PluginV
             position = toPosition(pos, doc),
             context = context
         )
-        return try {
-            client.server.textDocumentSignatureHelp(params)
-        } catch (e: CancellationException) {
-            throw e
+        return client.server.textDocumentSignatureHelp(params)
+    }
+
+    /**
+     * Report a failed request for [context]. Upstream reports only an invoked
+     * request's failure, leaving others to the console, and leaves the tooltip as
+     * it is either way.
+     */
+    private fun reportFailure(context: SignatureHelpContext, cause: Exception) {
+        val binding = server ?: return
+        val error = LSPRequestException("Signature request failed", binding.uri, cause)
+        if (context.triggerKind == SignatureHelpTriggerKind.INVOKED) {
+            binding.client.reportError(session, error)
+        } else {
+            logException(session.state, error)
         }
     }
 
