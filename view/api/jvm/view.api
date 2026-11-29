@@ -720,17 +720,21 @@ public final class com/monkopedia/kodemirror/view/ThemeKey {
 }
 
 public final class com/monkopedia/kodemirror/view/Tooltip {
-	public fun <init> (IZZLkotlin/jvm/functions/Function2;)V
+	public fun <init> (IZZLjava/lang/Integer;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (IZZLjava/lang/Integer;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IZZLkotlin/jvm/functions/Function2;)V
 	public synthetic fun <init> (IZZLkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Z
 	public final fun component3 ()Z
-	public final fun component4 ()Lkotlin/jvm/functions/Function2;
-	public final fun copy (IZZLkotlin/jvm/functions/Function2;)Lcom/monkopedia/kodemirror/view/Tooltip;
-	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/view/Tooltip;IZZLkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/view/Tooltip;
+	public final fun component4 ()Ljava/lang/Integer;
+	public final fun component5 ()Lkotlin/jvm/functions/Function2;
+	public final fun copy (IZZLjava/lang/Integer;Lkotlin/jvm/functions/Function2;)Lcom/monkopedia/kodemirror/view/Tooltip;
+	public static synthetic fun copy$default (Lcom/monkopedia/kodemirror/view/Tooltip;IZZLjava/lang/Integer;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/view/Tooltip;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAbove ()Z
 	public final fun getContent ()Lkotlin/jvm/functions/Function2;
+	public final fun getEnd ()Ljava/lang/Integer;
 	public final fun getPos ()I
 	public final fun getStrictSide ()Z
 	public fun hashCode ()I
@@ -745,8 +749,12 @@ public final class com/monkopedia/kodemirror/view/TooltipKt {
 	public static final fun getShowTooltips ()Lcom/monkopedia/kodemirror/state/Facet;
 	public static final fun getTooltips (Lcom/monkopedia/kodemirror/view/EditorSession;)Ljava/util/List;
 	public static final fun hasHoverTooltips (Lcom/monkopedia/kodemirror/view/EditorSession;)Z
-	public static final fun hoverTooltip (JLkotlin/jvm/functions/Function3;)Lcom/monkopedia/kodemirror/state/Extension;
-	public static final fun hoverTooltip (Lkotlin/jvm/functions/Function2;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static final fun hoverTooltip (JLkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function3;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static final synthetic fun hoverTooltip (JLkotlin/jvm/functions/Function3;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static final synthetic fun hoverTooltip (Lkotlin/jvm/functions/Function2;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static final fun hoverTooltip (Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function2;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static synthetic fun hoverTooltip$default (JLkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function3;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/Extension;
+	public static synthetic fun hoverTooltip$default (Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/Extension;
 	public static final fun repositionTooltips (Lcom/monkopedia/kodemirror/view/EditorSession;)V
 }
 

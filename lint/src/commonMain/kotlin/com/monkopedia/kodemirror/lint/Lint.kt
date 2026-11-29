@@ -136,13 +136,13 @@ private val lintExtensions: Extension = run {
         }
     }
 
-    val diagnosticHover = hoverTooltip { view, pos ->
+    val diagnosticHover = hoverTooltip(hideOn = ::hideLintTooltip) { view, pos ->
         val found = lintTooltipAt(view.state, pos, side = 1) ?: return@hoverTooltip null
         val filtered = found.diagnostics
         if (filtered.isEmpty()) {
             null
         } else {
-            Tooltip(pos = found.from.value, above = found.above) {
+            Tooltip(pos = found.from.value, above = found.above, end = found.to.value) {
                 val theme = LocalEditorTheme.current
                 BasicText(
                     text = filtered.joinToString("\n") { diag ->

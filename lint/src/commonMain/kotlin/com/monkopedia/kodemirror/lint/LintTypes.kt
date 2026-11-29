@@ -20,6 +20,7 @@ package com.monkopedia.kodemirror.lint
 
 import androidx.compose.ui.graphics.Color
 import com.monkopedia.kodemirror.state.DocPos
+import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.EditorTheme
 import com.monkopedia.kodemirror.view.ThemeKey
@@ -83,13 +84,18 @@ data class Action(val name: String, val apply: (EditorSession) -> Unit)
  * @param needsRefresh Called for each view update that does not change the document; returning
  *   true schedules a new lint run, for a source that depends on something other than the
  *   document. The functions of every config are combined, so any of them can ask.
+ * @param hideOn Decides whether a transaction hides the diagnostic hover tooltip covering
+ *   `from..to`: true hides it, false keeps it, null leaves it to the default (hide when
+ *   diagnostics are set or an edit touches the tooltip's line). Every config's function is
+ *   combined, the first non-false answer winning, as upstream's `hideOn`.
  */
 data class LintConfig(
     val delay: Long? = null,
     val markerFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val tooltipFilter: ((diagnostics: List<Diagnostic>) -> List<Diagnostic>)? = null,
     val autoPanel: Boolean = false,
-    val needsRefresh: ((update: ViewUpdate) -> Boolean)? = null
+    val needsRefresh: ((update: ViewUpdate) -> Boolean)? = null,
+    val hideOn: ((tr: Transaction, from: Int, to: Int) -> Boolean?)? = null
 ) {
     /**
      * The 0.3.x constructor, kept for binary compatibility. A 0.3.x caller that omitted `delay`

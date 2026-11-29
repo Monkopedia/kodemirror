@@ -84,7 +84,11 @@ fun lintGutter(config: LintGutterConfig = LintGutterConfig()): Extension {
         )
     )
 
-    val hoverExt = hoverTooltip(config.hoverTime) { view, pos ->
+    // Upstream's lintGutterTooltip field consults hideTooltip only on a doc change.
+    val hoverExt = hoverTooltip(
+        config.hoverTime,
+        hideOn = { tr, tooltip -> tr.docChanged && hideLintTooltip(tr, tooltip) }
+    ) { view, pos ->
         val diagnostics = view.state.field(lintGutterState).diagnostics
         val line = view.state.doc.lineAt(DocPos(pos))
         val lineDiags = diagnostics.filter { it.from >= line.from && it.from < line.to }
