@@ -209,4 +209,193 @@ class BidiTest {
             )
         )
     }
+
+    // Upstream's own vectors, `test/webtest-bidi.ts` at 6.39.16: its 20 order cases in both
+    // directions, with the spans upstream `computeOrder` gives (#605). Upstream checks these
+    // against the browser's own layout order; its motion vectors need `moveVisually`.
+    private val upstreamOrderCases = listOf(
+        Triple(
+            "codemirror",
+            "0-10:0",
+            "0-10:2"
+        ),
+        Triple(
+            "\u0643\u0648\u062F\u0627\u0644\u0645\u0631\u0622\u0629",
+            "0-9:1",
+            "0-9:1"
+        ),
+        Triple(
+            "code\u0645\u0631\u0622\u0629",
+            "0-4:0 4-8:1",
+            "0-4:2 4-8:1"
+        ),
+        Triple(
+            "\u0627\u0644\u0634\u0641\u0631\u0629mirror",
+            "0-6:1 6-12:0",
+            "0-6:1 6-12:2"
+        ),
+        Triple(
+            "code\u0645\u0631\u0622\u0629abc",
+            "0-4:0 4-8:1 8-11:0",
+            "0-4:2 4-8:1 8-11:2"
+        ),
+        Triple(
+            "\u0643\u0648\u062F1234\u0627\u0644\u0645\u0631\u0622\u0629",
+            "7-13:1 3-7:2 0-3:1",
+            "0-3:1 3-7:2 7-13:1"
+        ),
+        Triple(
+            "\u0643\u0648\u062Fabc\u0627\u0644\u0645\u0631\u0622\u0629",
+            "0-3:1 3-6:0 6-12:1",
+            "0-3:1 3-6:2 6-12:1"
+        ),
+        Triple(
+            "\u0643\u0648,",
+            "0-2:1 2-3:0",
+            "0-3:1"
+        ),
+        Triple(
+            "code123\u0645\u0631\u0622\u0629157abc",
+            "0-7:0 11-14:2 7-11:1 14-17:0",
+            "0-7:2 7-11:1 11-17:2"
+        ),
+        Triple(
+            "  foo  ",
+            "0-7:0",
+            "0-2:1 2-5:2 5-7:1"
+        ),
+        Triple(
+            "  \u0645\u0631\u0622\u0629  ",
+            "0-2:0 2-6:1 6-8:0",
+            "0-8:1"
+        ),
+        Triple(
+            "ab12-34%\u0645",
+            "0-8:0 8-9:1",
+            "0-8:2 8-9:1"
+        ),
+        Triple(
+            "\u06451234%bc",
+            "1-5:2 0-1:1 5-8:0",
+            "0-1:1 1-5:2 5-6:1 6-8:2"
+        ),
+        Triple(
+            "\u063112:34\u0631",
+            "6-7:1 1-6:2 0-1:1",
+            "0-1:1 1-6:2 6-7:1"
+        ),
+        Triple(
+            "xy\u05D0\u05D4".repeat(7),
+            "0-2:0 2-4:1 4-6:0 6-8:1 8-10:0 10-12:1 12-14:0 14-16:1 16-18:0 18-20:1 20-22:0 " +
+                "22-24:1 24-26:0 26-28:1",
+            "0-2:2 2-4:1 4-6:2 6-8:1 8-10:2 10-12:1 12-14:2 14-16:1 16-18:2 18-20:1 20-22:2 " +
+                "22-24:1 24-26:2 26-28:1"
+        ),
+        Triple(
+            "ab \u0645\u0631\u0622\u062910 cde 20\u0645\u0631\u0622\u0629!",
+            "0-3:0 7-9:2 3-7:1 9-16:0 16-20:1 20-21:0",
+            "0-2:2 2-7:1 7-9:2 9-10:1 10-16:2 16-21:1"
+        ),
+        Triple(
+            "(\u0621)\u0648)",
+            "0-1:0 1-2:1 2-3:0 3-4:1 4-5:0",
+            "0-5:1"
+        ),
+        Triple(
+            "(([^\u0621-\u064A]|^)\u0648)",
+            "0-4:0 4-7:1 7-11:0 11-12:1 12-13:0",
+            "0-13:1"
+        ),
+        Triple(
+            "\u0621(\u0648)",
+            "0-4:1",
+            "0-4:1"
+        ),
+        Triple(
+            "[foo(bar\u0621)]",
+            "0-8:0 8-9:1 9-11:0",
+            "0-1:1 1-4:2 4-5:1 5-8:2 8-11:1"
+        )
+    )
+
+    @Test
+    fun upstreamWebtestOrderVectors() {
+        for ((line, ltr, rtl) in upstreamOrderCases) {
+            assertEquals(ltr, spans(line, Direction.LTR), "LTR $line")
+            assertEquals(rtl, spans(line, Direction.RTL), "RTL $line")
+        }
+    }
+
+    // Upstream's isolate vectors (`webtest-bidi.ts`), its bidiIsolatedRanges passed as isolates.
+    @Test
+    fun upstreamWebtestIsolateVectors() {
+        val ltrIn = "\u05D0\u05D7\u05EA -hello- \u05E9\u05EA\u05D9\u05D9\u05DD"
+        val rtlIn = "one -\u05E9\u05DC\u05D5\u05DD- two"
+        val rtl = Direction.RTL
+        val ltr = Direction.LTR
+        assertEquals("0-4:1 4-11:2 11-17:1", spans(ltrIn, rtl, listOf(Isolate(4, 11, ltr))))
+        assertEquals("0-4:0 4-10:1 10-14:0", spans(rtlIn, ltr, listOf(Isolate(4, 10, rtl))))
+        assertEquals("11-17:1 4-11:2 0-4:1", spans(ltrIn, ltr, listOf(Isolate(4, 11, ltr))))
+        assertEquals(
+            "0-3:1 3-5:2 5-7:2 7-9:2 9-15:1",
+            spans(
+                "\u0643\u0648\u062F12ab34\u0627\u0644\u0645\u0631\u0622\u0629",
+                rtl,
+                listOf(Isolate(5, 7, ltr))
+            )
+        )
+        assertEquals(
+            "0-3:1 3-5:2 5-7:1 7-9:2 9-15:1",
+            spans(
+                "\u0643\u0648\u062F12\u0645\u063134\u0627\u0644\u0645\u0631\u0622\u0629",
+                rtl,
+                listOf(Isolate(5, 7, rtl))
+            )
+        )
+        assertEquals(
+            "0-4:0 4-10:1 10-15:0 15-20:1 20-26:0",
+            spans(
+                "one -\u05E9\u05DC\u05D5\u05DD- two .\u05D0\u05D7\u05EA. three",
+                ltr,
+                listOf(Isolate(4, 10, rtl), Isolate(15, 20, rtl))
+            )
+        )
+        assertEquals(
+            "0-4:0 4-7:1 7-10:1 10-14:0",
+            spans(rtlIn, ltr, listOf(Isolate(4, 7, rtl), Isolate(7, 10, rtl)))
+        )
+        assertEquals(
+            "0-4:0 14-21:1 9-14:2 4-9:1 21-27:0",
+            spans(
+                "one -\u05D0\u05D7\u05EA .two. \u05E9\u05EA\u05D9\u05D9\u05DD- three",
+                ltr,
+                listOf(Isolate(4, 21, rtl, listOf(Isolate(9, 14, ltr))))
+            )
+        )
+        assertEquals(
+            "0-3:0 3-6:1 6-7:0 7-8:0",
+            spans("one\u05D0\u05D7\u05EA -", ltr, listOf(Isolate(6, 7, ltr), Isolate(7, 8, ltr)))
+        )
+        assertEquals(
+            "5-7:1 4-5:2 3-4:1 2-3:2 0-2:1",
+            spans(
+                "\u05E9\u05DCa-b\u05D5\u05DD",
+                ltr,
+                listOf(Isolate(2, 3, ltr), Isolate(4, 5, ltr))
+            )
+        )
+        assertEquals(
+            "0-4:0 4-5:1 5-7:1 7-8:0 8-13:1",
+            spans(
+                "one(\u05D0\u05D7\u05EA)\u05E9\u05EA\u05D9\u05D9\u05DD",
+                ltr,
+                listOf(Isolate(4, 5, rtl))
+            )
+        )
+    }
+
+    /** An Arabic letter is strong RTL, as a Hebrew one is. */
+    @Test
+    fun autoDirectionArabic() =
+        assertEquals(Direction.RTL, autoDirection("\u0645\u0631\u062D\u0628\u0627 abc", 0, 10))
 }

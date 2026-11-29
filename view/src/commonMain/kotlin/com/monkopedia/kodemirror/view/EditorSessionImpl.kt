@@ -175,9 +175,10 @@ internal class EditorSessionImpl(
         get() = state.facet(com.monkopedia.kodemirror.view.editable)
 
     /**
-     * The editor's base direction: the composition's [LayoutDirection], as upstream's is the content element's CSS `direction`. Set by the composable; LTR, as
-     * upstream's default, until then. Never guessed from the text: a document whose first line
-     * is Hebrew or Arabic is still laid out, and moved through, left to right (#605).
+     * The editor's base direction: the composition's [LayoutDirection], as upstream's is the
+     * content element's CSS `direction`. Set by the composable; LTR, upstream's default, until
+     * then. Never guessed from the text: a document whose first line is Hebrew or Arabic is still
+     * laid out, and moved through, left to right (#605).
      */
     internal var layoutDirection: Direction = Direction.LTR
 
