@@ -136,6 +136,9 @@ val verifyBomCoverage = tasks.register("verifyBomCoverage") {
         // them is exact rather than approximate: the coverage check above runs first and already
         // rejects anything "in the BOM but NOT published", so a third-party constraint could
         // never reach here and be mistaken for drift.
+        // Self-standing rather than correct-by-ordering: over an empty constraint list the version
+        // check below would pass vacuously, whatever the coverage check above does (#325).
+        check(constrained.isNotEmpty()) { "The BOM POM constrains no modules; nothing to verify." }
         val mismatched = constrained.filter { it.second != bomVersion }
         check(mismatched.isEmpty()) {
             buildString {
