@@ -21,10 +21,11 @@ package com.monkopedia.kodemirror.state
 /**
  * The characters JavaScript's `\s` matches, as the body of a character class: `\t`-`\r`,
  * space, U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
- * Written as the characters themselves, so every platform's regex engine reads them the same.
+ * The Kotlin string escapes put the characters themselves into the pattern, so every platform's
+ * regex engine reads them the same.
  */
 private const val JS_SPACE_CLASS =
-    "\\t-\\r    -     　﻿"
+    "\\t-\\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 /**
  * Rewrite [pattern], written with JavaScript regex semantics for `\s` and `\S`, so Kotlin's
