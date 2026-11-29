@@ -273,8 +273,9 @@ private fun cursorByLine(view: EditorSession, forward: Boolean): Boolean = moveS
 }
 
 /**
- * Upstream's `EditorView.moveToLineBoundary` without line wrapping, which the port's line model
- * does not report: the start or end of the line.
+ * Upstream's `EditorView.moveToLineBoundary` without its wrap-point branch: the start or end of the
+ * line. Upstream finds wrap points through the line wrapping facet and coordinates, which the port
+ * also has (`lineWrapping`, `coordsAtPos`, `posAtCoords`); porting that branch is #606.
  */
 private fun moveToLineBoundary(
     view: EditorSession,
