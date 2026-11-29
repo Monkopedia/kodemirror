@@ -56,7 +56,9 @@ class LintTooltipHideTest {
         { TransactionSpec(selection = SelectionSpec.CursorSpec(DocPos(1))) }
 
     private fun insert(at: Int): (EditorState) -> TransactionSpec = {
-        TransactionSpec(changes = ChangeSpec.Single(DocPos(at), insert = InsertContent.StringContent("x")))
+        TransactionSpec(
+            changes = ChangeSpec.Single(DocPos(at), insert = InsertContent.StringContent("x"))
+        )
     }
 
     private fun hideOn(answer: Boolean?) = LintConfig(hideOn = { _, _, _ -> answer })
@@ -68,7 +70,9 @@ class LintTooltipHideTest {
         assertEquals(false, hides(insert(15), LintConfig()))
         assertEquals(
             true,
-            hides({ TransactionSpec(effects = listOf(setDiagnosticsEffect.of(emptyList()))) }, LintConfig())
+            hides({
+                TransactionSpec(effects = listOf(setDiagnosticsEffect.of(emptyList())))
+            }, LintConfig())
         )
     }
 
@@ -84,7 +88,9 @@ class LintTooltipHideTest {
             true,
             hides(
                 { TransactionSpec(effects = listOf(ping.of(Unit))) },
-                LintConfig(hideOn = { tr, _, _ -> if (tr.effects.any { it.asType(ping) != null }) true else null })
+                LintConfig(hideOn = { tr, _, _ ->
+                    if (tr.effects.any { it.asType(ping) != null }) true else null
+                })
             )
         )
     }

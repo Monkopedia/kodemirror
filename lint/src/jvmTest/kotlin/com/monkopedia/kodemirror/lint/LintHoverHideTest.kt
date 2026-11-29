@@ -51,7 +51,10 @@ class LintHoverHideTest {
             session = remember {
                 EditorSession(
                     EditorState.create(
-                        EditorStateConfig(doc = "hello world".asDoc(), extensions = lintDisplay(config))
+                        EditorStateConfig(
+                            doc = "hello world".asDoc(),
+                            extensions = lintDisplay(config)
+                        )
                     )
                 )
             }
@@ -59,7 +62,10 @@ class LintHoverHideTest {
         }
         waitForIdle()
         runOnIdle {
-            setDiagnostics(session, listOf(Diagnostic(DocPos(0), DocPos(11), Severity.ERROR, "bad")))
+            setDiagnostics(
+                session,
+                listOf(Diagnostic(DocPos(0), DocPos(11), Severity.ERROR, "bad"))
+            )
         }
         waitForIdle()
         onRoot().performMouseInput { moveTo(Offset(40f, 8f)) }
@@ -68,7 +74,9 @@ class LintHoverHideTest {
     }
 
     private fun EditorSession.typeAtStart() = dispatch(
-        TransactionSpec(changes = ChangeSpec.Single(DocPos(0), insert = InsertContent.StringContent("x")))
+        TransactionSpec(
+            changes = ChangeSpec.Single(DocPos(0), insert = InsertContent.StringContent("x"))
+        )
     )
 
     @Test
