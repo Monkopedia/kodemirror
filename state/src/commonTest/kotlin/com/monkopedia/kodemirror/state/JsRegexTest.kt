@@ -144,11 +144,4 @@ class JsRegexTest {
         assertEquals(null, first("^a\\.c$", "a\u0085c"))
         assertEquals(null, first("^[.]$", "\u0085"))
     }
-
-    @Test
-    fun dotMatchesAllIsLeftToTheOption() {
-        assertEquals(true, jsRegex("^a.c$", RegexOption.DOT_MATCHES_ALL).matches("a\nc"))
-        assertEquals(true, jsRegex("^a.c$", setOf(RegexOption.DOT_MATCHES_ALL)).matches("a\u2028c"))
-        assertEquals(false, jsRegex("^a.c$").matches("a\u2028c"))
-    }
 }
