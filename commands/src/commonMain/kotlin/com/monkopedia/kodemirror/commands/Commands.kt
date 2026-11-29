@@ -828,7 +828,8 @@ private fun deleteBy(
 ): Boolean {
     val state = view.state
     if (state.readOnly) return false
-    val event = if (forward) "delete.forward" else "delete.backward"
+    // As upstream: "delete.selection" unless a cursor deletion sets its direction.
+    var event = "delete.selection"
     val spec = state.changeByRange { sel ->
         if (!sel.empty) {
             ChangeByRangeResult(
@@ -849,6 +850,7 @@ private fun deleteBy(
                 if (crossLine == sel.head) {
                     ChangeByRangeResult(range = sel)
                 } else {
+                    event = if (forward) "delete.forward" else "delete.backward"
                     val newFrom = minOf(sel.head, crossLine)
                     val newTo = maxOf(sel.head, crossLine)
                     ChangeByRangeResult(
@@ -857,6 +859,7 @@ private fun deleteBy(
                     )
                 }
             } else {
+                event = if (boundary < sel.head) "delete.backward" else "delete.forward"
                 ChangeByRangeResult(
                     range = EditorSelection.cursor(from),
                     changes = ChangeSpec.Single(from, to)
@@ -864,6 +867,8 @@ private fun deleteBy(
             }
         }
     }
+    // Upstream returns false, dispatching nothing, when no range had anything to delete.
+    if ((spec.changes as ChangeSpec.Set).changeSet.empty) return false
     view.dispatch(
         spec.copy(
             scrollIntoView = true,
