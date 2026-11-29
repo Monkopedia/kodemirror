@@ -402,7 +402,7 @@ class SyncCaptureRaceTest {
         whileASyncIsHeld(client, session) { findReferences(session) }
         val panel = session.state.field(referencePanel)!!
         val entry = buildReferenceEntries(panel.locations) { null }.single()
-        showReference(session.state.facet(referenceServer)!!, entry, panel.sourceMapping)
+        showReference(session.state.facet(referenceServer)!!, entry, panel.requestFiles)
 
         assertEquals(14, session.state.selection.main.head.value)
     }

@@ -35,6 +35,7 @@ import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.ViewUpdate
 import com.monkopedia.lsp.BooleanOr
 import com.monkopedia.lsp.CompletionItem
 import com.monkopedia.lsp.CompletionList
@@ -90,11 +91,14 @@ class ServerPositionMappingTest {
     private var completionItems: List<CompletionItem> = emptyList()
     private var renameEdit = WorkspaceEdit()
 
+    /** What find-references answers, or just [target] when null. */
+    private var references: List<Location>? = null
+
     /** Each completion request, in order, waits on the next of these, if any. */
     private val completionGates = ArrayDeque<CompletableDeferred<Unit>>()
 
-    /** The `a` declared at 4 in [navigationText]. */
-    private val target = Location(uri = URI, range = Range(Position(0u, 4u), Position(0u, 5u)))
+    /** The `a` declared at 4 in [navigationText], or in [OTHER_URI] when set there. */
+    private var target = Location(uri = URI, range = Range(Position(0u, 4u), Position(0u, 5u)))
 
     private fun client(capabilities: ServerCapabilities): LSPClient {
         val fixture = TestLanguageServer(capabilities = capabilities)
@@ -115,7 +119,7 @@ class ServerPositionMappingTest {
 
             override suspend fun textDocumentReferences(params: ReferenceParams): List<Location> {
                 gate.pass()
-                return listOf(target)
+                return references ?: listOf(target)
             }
 
             override suspend fun textDocumentRename(params: RenameParams): WorkspaceEdit {
@@ -434,7 +438,7 @@ class ServerPositionMappingTest {
     private fun EditorSession.showTheReference() {
         val panel = state.field(referencePanel)!!
         val entry = buildReferenceEntries(panel.locations) { null }.single()
-        showReference(state.facet(referenceServer)!!, entry, panel.sourceMapping)
+        showReference(state.facet(referenceServer)!!, entry, panel.requestFiles)
     }
 
     @Test
@@ -470,6 +474,148 @@ class ServerPositionMappingTest {
         session.showTheReference()
 
         assertEquals(10, session.state.selection.main.head.value)
+    }
+
+    /** The navigation target is the `a` at 4 in another open file, with [navigationText]. */
+    private fun targetInAnotherFile(client: LSPClient): EditorSession {
+        target = target.copy(uri = OTHER_URI)
+        return session(client, navigationText, ExtensionList(emptyList()), uri = OTHER_URI)
+    }
+
+    @Test
+    fun definitionTargetInAnotherOpenFileIsMappedThroughItsEdits() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { jumpToDefinition(session) }) { other.editAroundTarget() }
+
+        assertEquals(9, other.state.selection.main.head.value)
+        assertEquals(18, session.state.selection.main.head.value)
+    }
+
+    @Test
+    fun referenceInAnotherOpenFileIsMappedThroughItsEdits() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) { other.editAroundTarget() }
+        session.showTheReference()
+
+        assertEquals(10, other.state.selection.main.head.value)
+    }
+
+    @Test
+    fun referenceInAnotherOpenFileIsMappedThroughItsEditsWhileThePanelIsOpen() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        val other = targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+        other.editAroundTarget()
+        session.showTheReference()
+
+        assertEquals(10, other.state.selection.main.head.value)
+    }
+
+    @Test
+    fun aDefinitionTargetInAFileOpenedDuringTheRequestIsReadAgainstItsText() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        target = target.copy(uri = OTHER_URI)
+        session.cursorOnUse()
+        lateinit var other: EditorSession
+        // Upstream has no mapping for it, so it reads the position against the file now.
+        duringRequest(client, { jumpToDefinition(session) }) {
+            other = session(client, "// c\n$navigationText", ExtensionList(emptyList()), OTHER_URI)
+        }
+
+        assertEquals(4, other.state.selection.main.head.value)
+    }
+
+    // --- releasing the request's mappings ---
+
+    /** How many request mappings are still tracking edits to the file at [uri]. */
+    private fun LSPClient.liveMappings(uri: String = URI) = workspace.getFile(uri)!!.liveMappings
+
+    /** Dispatch [spec] and pass its update to [plugin], as the editor's plugin host does. */
+    private fun EditorSession.update(plugin: ReferencePanelLifecycle, spec: TransactionSpec) {
+        val tr = state.update(spec)
+        dispatchTransaction(tr)
+        plugin.update(ViewUpdate(this, state, listOf(tr)))
+    }
+
+    /** A session whose reference panel is open on a request that saw both files. */
+    private fun openPanel(client: LSPClient): EditorSession {
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        targetInAnotherFile(client)
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+        assertEquals(1, client.liveMappings(URI))
+        assertEquals(1, client.liveMappings(OTHER_URI))
+        return session
+    }
+
+    @Test
+    fun closingTheReferencePanelReleasesItsMappings() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        val plugin = ReferencePanelLifecycle(session)
+        session.update(plugin, TransactionSpec(effects = listOf(setReferencePanel.of(null))))
+
+        assertEquals(0, client.liveMappings(URI))
+        assertEquals(0, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun replacingTheReferencePanelReleasesTheOldMappingsOnly() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        val plugin = ReferencePanelLifecycle(session)
+        val next =
+            ReferencePanelState(
+                listOf(ReferenceLocation(URI, target.range)),
+                RequestFiles(client.workspace)
+            )
+        session.update(plugin, TransactionSpec(effects = listOf(setReferencePanel.of(next))))
+
+        // Only the new panel's.
+        assertEquals(1, client.liveMappings(URI))
+        assertEquals(1, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun destroyingTheEditorReleasesTheOpenPanelsMappings() {
+        val client = navigationClient()
+        val session = openPanel(client)
+        ReferencePanelLifecycle(session).destroy()
+
+        assertEquals(0, client.liveMappings(URI))
+        assertEquals(0, client.liveMappings(OTHER_URI))
+    }
+
+    @Test
+    fun findReferencesWithNoResultsReleasesItsMappings() {
+        val client = navigationClient()
+        val session = session(client, navigationText, findReferencesExtension(client, URI))
+        references = emptyList()
+        session.cursorOnUse()
+        duringRequest(client, { findReferences(session) }) {}
+
+        assertEquals(null, session.state.field(referencePanel))
+        assertEquals(0, client.liveMappings())
+    }
+
+    @Test
+    fun aDefinitionJumpReleasesItsMappingsOnceItHasMoved() {
+        val client = navigationClient()
+        val session = session(client, navigationText, definitionJumps(client, URI))
+        session.cursorOnUse()
+        duringRequest(client, { jumpToDefinition(session) }) {}
+
+        assertEquals(4, session.state.selection.main.head.value)
+        assertEquals(0, client.liveMappings())
     }
 
     // --- rename ---

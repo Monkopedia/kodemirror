@@ -209,10 +209,9 @@ private inline fun jumpToOrigin(
     if (!binding.serverSupports(capability)) return false
     val client = binding.client
     val changes = client.takeChanges()
-    val startDoc = session.state.doc
-    val position = toPosition(session.state.selection.main.head.value, startDoc)
-    // Upstream's `withMapping`: map a same-file target through edits made meanwhile.
-    val mapping = client.workspace.getMapping(binding.uri)
+    val position = toPosition(session.state.selection.main.head.value, session.state.doc)
+    // Upstream's `withMapping`: map a target through the edits made to its file meanwhile.
+    val requestFiles = RequestFiles(client.workspace)
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
@@ -222,9 +221,11 @@ private inline fun jumpToOrigin(
             } catch (e: CancellationException) {
                 throw e
             } ?: return@launch
-            navigateToTarget(binding, target) { mapping?.mapPosition(it, startDoc, assoc = -1) }
+            navigateToTarget(binding, target) {
+                requestFiles.mapPosition(target.uri, it, assoc = -1)
+            }
         } finally {
-            mapping?.let { client.workspace.releaseMapping(it) }
+            requestFiles.release()
         }
     }
     return true
@@ -238,7 +239,7 @@ private inline fun jumpToOrigin(
 private fun navigateToTarget(
     binding: DefinitionServer,
     target: JumpTarget,
-    mapSource: (Position) -> Int?
+    mapTarget: (Position) -> Int?
 ) {
     navigateToLocation(
         client = binding.client,
@@ -246,7 +247,7 @@ private fun navigateToTarget(
         targetUri = target.uri,
         position = target.range.start,
         userEvent = "select.definition",
-        mapSource = mapSource
+        mapTarget = mapTarget
     )
 }
 

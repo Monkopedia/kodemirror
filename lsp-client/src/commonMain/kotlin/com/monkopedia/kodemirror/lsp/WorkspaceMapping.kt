@@ -81,3 +81,43 @@ class WorkspaceMapping internal constructor(val uri: String) {
     fun mapPosition(lspPos: Position, prevDoc: Text, assoc: Int = -1): Int =
         mapPos(fromPosition(lspPos, prevDoc), assoc)
 }
+
+/**
+ * An open file as a request saw it: the [doc] the server's positions refer to, and
+ * a [mapping] of the edits made to it since.
+ */
+internal class RequestFile(val file: WorkspaceFile, val doc: Text, val mapping: WorkspaceMapping)
+
+/**
+ * Every file open in [workspace] when a request was made, as it saw them.
+ *
+ * Upstream's `WorkspaceMapping` covers every open file at once; the port's
+ * [WorkspaceMapping] covers one, so a request captures one [RequestFile] per file.
+ * Capture this in the same step as [LSPClient.takeChanges], so the documents are
+ * the ones the server is sent, and [release] it when the request is done with it.
+ */
+internal class RequestFiles(private val workspace: Workspace) {
+    private val files: Map<String, RequestFile> = workspace.openFiles.mapNotNull { file ->
+        val doc = file.session?.state?.doc ?: return@mapNotNull null
+        file.uri to RequestFile(file, doc, file.createMapping())
+    }.toMap()
+
+    /**
+     * The file at [uri] as the request saw it, or null when it wasn't open then or
+     * has been closed since, even if it was opened again.
+     */
+    operator fun get(uri: String): RequestFile? =
+        files[uri]?.takeIf { workspace.getFile(uri) === it.file }
+
+    /**
+     * Map [pos] in [uri], as the request saw it, to an offset in that file now, as
+     * upstream's `mapping.mapPosition`; null when [get] has no such file.
+     */
+    fun mapPosition(uri: String, pos: Position, assoc: Int): Int? =
+        get(uri)?.let { it.mapping.mapPosition(pos, it.doc, assoc) }
+
+    /** Stop the mappings tracking edits. */
+    fun release() {
+        for (requested in files.values) requested.file.releaseMapping(requested.mapping)
+    }
+}

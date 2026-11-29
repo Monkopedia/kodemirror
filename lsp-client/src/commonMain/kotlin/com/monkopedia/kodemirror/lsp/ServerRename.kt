@@ -51,7 +51,6 @@ import com.monkopedia.kodemirror.state.Prec
 import com.monkopedia.kodemirror.state.StateEffect
 import com.monkopedia.kodemirror.state.StateEffectType
 import com.monkopedia.kodemirror.state.StateField
-import com.monkopedia.kodemirror.state.Text
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.define
 import com.monkopedia.kodemirror.view.EditorSession
@@ -270,15 +269,6 @@ fun renameSymbol(session: EditorSession): Boolean {
 }
 
 /**
- * An open file as a rename request saw it: the [doc] the server's positions refer
- * to, and a [mapping] of the edits made to it since.
- *
- * Upstream's `WorkspaceMapping` holds this for every open file at once; the port's
- * [WorkspaceMapping] covers one file, so a rename captures one of these per file.
- */
-internal class RequestFile(val file: WorkspaceFile, val doc: Text, val mapping: WorkspaceMapping)
-
-/**
  * Issue `textDocument/rename` for the word described by [state] and apply the
  * server's [WorkspaceEdit].
  *
@@ -299,10 +289,7 @@ private fun doRename(
     val client = binding.client
     val position = toPosition(state.from, session.state.doc)
     val changes = client.takeChanges()
-    val requestFiles = client.workspace.openFiles.mapNotNull { file ->
-        val doc = file.session?.state?.doc ?: return@mapNotNull null
-        file.uri to RequestFile(file, doc, file.createMapping())
-    }.toMap()
+    val requestFiles = RequestFiles(client.workspace)
     // Undispatched, so its changes queue for the sync lock before any taken later.
     client.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
@@ -320,7 +307,7 @@ private fun doRename(
             }
             if (response != null) applyWorkspaceEdit(client, response, requestFiles)
         } finally {
-            for (requested in requestFiles.values) requested.file.releaseMapping(requested.mapping)
+            requestFiles.release()
         }
     }
 }
@@ -350,16 +337,16 @@ private fun doRename(
  * (create/rename/delete file) in `documentChanges` are not applied — see the
  * deviation note on [collectFileEdits].
  *
- * @param requestFiles The open files as the request saw them, by URI.
+ * @param requestFiles The open files as the request saw them.
  */
 internal fun applyWorkspaceEdit(
     client: LSPClient,
     edit: WorkspaceEdit,
-    requestFiles: Map<String, RequestFile>
+    requestFiles: RequestFiles
 ) {
     for ((uri, edits) in collectFileEdits(edit)) {
         if (edits.isEmpty()) continue
-        val requested = requestFiles[uri]?.takeIf { client.workspace.getFile(uri) === it.file }
+        val requested = requestFiles[uri]
         val targetSession =
             requested?.file?.session ?: client.workspace.displayFile(uri) ?: continue
         val doc = requested?.doc ?: targetSession.state.doc
