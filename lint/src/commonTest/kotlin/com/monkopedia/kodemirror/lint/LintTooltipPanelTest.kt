@@ -127,16 +127,24 @@ class LintTooltipPanelTest {
 
     // Review asks on #586, against 6.9.5 (probe586.mjs in the PR).
 
-    private fun stateWith(doc: String, diagnostics: List<Diagnostic>, vararg extensions: Extension) =
-        EditorState.create(
-            EditorStateConfig(doc = doc.asDoc(), extensions = ExtensionList(extensions.toList()))
-        ).update(TransactionSpec(effects = listOf(setDiagnosticsEffect.of(diagnostics)))).state
+    private fun stateWith(
+        doc: String,
+        diagnostics: List<Diagnostic>,
+        vararg extensions: Extension
+    ) = EditorState.create(
+        EditorStateConfig(doc = doc.asDoc(), extensions = ExtensionList(extensions.toList()))
+    ).update(TransactionSpec(effects = listOf(setDiagnosticsEffect.of(diagnostics)))).state
 
     @Test
     fun equalButDistinctDiagnosticsAreBothListed() {
         // Upstream's panel dedupes with a Set of objects, so by identity: "m0,m0".
         val state = stateWith("\n\nb ", listOf(d(1, 4, "m0"), d(1, 4, "m0")), lintState)
-        assertEquals("m0,m0", panelDiagnostics(state.field(lintState).pieceSet).joinToString(",") { it.message })
+        assertEquals(
+            "m0,m0",
+            panelDiagnostics(state.field(lintState).pieceSet).joinToString(",") {
+                it.message
+            }
+        )
     }
 
     @Test
@@ -164,6 +172,9 @@ class LintTooltipPanelTest {
             lintDisplay(LintConfig(tooltipFilter = { ds -> ds.filter { it.message != "b" } }))
         )
         val tip = lintTooltipAt(state, 4, side = 1)!!
-        assertEquals("3-5 a", "${tip.from.value}-${tip.to.value} " + tip.diagnostics.joinToString("+") { it.message })
+        assertEquals(
+            "3-5 a",
+            "${tip.from.value}-${tip.to.value} " + tip.diagnostics.joinToString("+") { it.message }
+        )
     }
 }
