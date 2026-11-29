@@ -7,8 +7,8 @@
 # `used`/`avail` are system-wide (free -m). `build` sums the RSS of every process started after
 # the sampler, which on a runner is the build (and locally excludes other builds on the host).
 # The individual entries are the largest of those processes, JVMs named by role. The first time a
-# Kotlin daemon is seen it gets its own line with its compiler version and -Xmx, because more than
-# one daemon at a time is the thing to explain.
+# Kotlin daemon is seen it gets its own line with its compiler version and -Xmx, followed by its
+# full command line, because more than one daemon at a time is the thing to explain (#440).
 #
 # A lost runner uploads nothing, not even its job log, so this only shows how close a run that
 # finished came to the limit.
@@ -43,6 +43,11 @@ while :; do
                         seen[$pid]=1
                         xmx=$(grep -oE -- '-Xmx[^ ]+' <<< "$args" | tail -1)
                         emit "[mem] new Kotlin daemon pid=$pid compiler=${version:-?} ${xmx:--Xmx(default)}"
+                        # The full command line, one argument per line, so two daemons that look
+                        # identical above can be diffed: JVM options, run-files path, initiator
+                        # marker and compiler classpath all decide whether a client reuses a
+                        # daemon or starts another (#440).
+                        tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | sed "s/^/[mem]   daemon $pid: /" >> "$log"
                     fi
                     ;;
                 *GradleDaemon*) name=gradle ;;
