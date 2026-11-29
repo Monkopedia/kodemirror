@@ -36,7 +36,8 @@ import kotlin.test.assertEquals
  * selection before moving, motion by grapheme cluster, groups, subwords and syntax, and the
  * selection-shaping commands. Every expected value is upstream's output for the same document
  * and selection, on a headless view (no layout, so vertical motion is a no-op), from
- * `km-health-20261015-npm/issue-381/motion.mjs` over `motion-cases.json`.
+ * `km-health-20261015-npm/issue-381/motion.mjs` over `motion-cases.json`. The rows marked "review
+ * of #601" are each a case where `main` differed from upstream in the reviewer's corpus.
  */
 class MotionParity381Test {
 
@@ -986,6 +987,141 @@ class MotionParity381Test {
                 ),
                 0
             )
+        ),
+        Case(
+            "cursorGroupBackward (review of #601)",
+            ::cursorGroupBackward.get(),
+            "[}",
+            listOf(
+                1 to 2
+            ),
+            false,
+            Outcome(true, "[}", listOf(1 to 1), 0)
+        ),
+        Case(
+            "cursorGroupForward (review of #601)",
+            ::cursorGroupForward.get(),
+            ");\u00e9",
+            listOf(
+                3 to 1
+            ),
+            false,
+            Outcome(true, ");\u00e9", listOf(3 to 3), 0)
+        ),
+        Case(
+            "cursorLineBoundaryForward (review of #601)",
+            ::cursorLineBoundaryForward.get(),
+            "\n",
+            listOf(
+                0 to 0
+            ),
+            false,
+            Outcome(true, "\n", listOf(0 to 0), 0)
+        ),
+        Case(
+            "selectCharBackward (review of #601)",
+            ::selectCharBackward.get(),
+            "\ud83d\udc4d",
+            listOf(
+                2 to 2
+            ),
+            false,
+            Outcome(true, "\ud83d\udc4d", listOf(2 to 0), 0)
+        ),
+        Case(
+            "selectCharForward (review of #601)",
+            ::selectCharForward.get(),
+            "\ud83d\udc4d",
+            listOf(
+                0 to 0
+            ),
+            false,
+            Outcome(true, "\ud83d\udc4d", listOf(0 to 2), 0)
+        ),
+        Case(
+            "selectGroupBackward (review of #601)",
+            ::selectGroupBackward.get(),
+            "e\u0301x1[",
+            listOf(
+                4 to 4
+            ),
+            false,
+            Outcome(true, "e\u0301x1[", listOf(4 to 0), 0)
+        ),
+        Case(
+            "selectGroupLeft (review of #601)",
+            ::selectGroupLeft.get(),
+            "e\u0301x1[",
+            listOf(
+                4 to 4
+            ),
+            false,
+            Outcome(true, "e\u0301x1[", listOf(4 to 0), 0)
+        ),
+        Case(
+            "selectGroupRight (review of #601)",
+            ::selectGroupRight.get(),
+            " {e\u0301",
+            listOf(
+                4 to 2
+            ),
+            false,
+            Outcome(true, " {e\u0301", listOf(4 to 4), 0)
+        ),
+        Case(
+            "selectLineBoundaryLeft (review of #601)",
+            ::selectLineBoundaryLeft.get(),
+            "  ",
+            listOf(
+                1 to 1
+            ),
+            true,
+            Outcome(true, "  ", listOf(1 to 2), 0)
+        ),
+        Case(
+            "selectSubwordBackward (review of #601)",
+            ::selectSubwordBackward.get(),
+            "#Bar",
+            listOf(
+                3 to 3
+            ),
+            false,
+            Outcome(true, "#Bar", listOf(3 to 1), 0)
+        ),
+        Case(
+            "selectSyntaxLeft (review of #601)",
+            ::selectSyntaxLeft.get(),
+            "[}",
+            listOf(2 to 2),
+            false,
+            Outcome(
+                true,
+                "[}",
+                listOf(
+                    2 to 0
+                ),
+                0
+            )
+        ),
+        Case(
+            "logical backward on an empty line changes only the assoc",
+            ::cursorCharBackwardLogical.get(),
+            "\n",
+            listOf(
+                0 to 0
+            ),
+            false,
+            Outcome(true, "\n", listOf(0 to 0), 0)
+        ),
+        Case(
+            "syntaxLeft on an empty line changes only the assoc",
+            ::cursorSyntaxLeft.get(),
+            "\n",
+            listOf(
+                0 to 0
+            ),
+            false,
+            Outcome(true, "\n", listOf(0 to 0), 0)
         )
     )
 
