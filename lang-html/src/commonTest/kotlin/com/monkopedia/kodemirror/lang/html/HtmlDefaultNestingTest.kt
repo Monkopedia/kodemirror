@@ -513,10 +513,14 @@ class HtmlDefaultNestingTest {
     /** Each of upstream's event-handler attributes, and none of a few others, is JavaScript. */
     @Test
     fun everyUpstreamEventAttributeIsJavaScript() {
-        val expected =
-            "onbeforeunload=Script oncopy=Script oncut=Script ondragstart=Script ondragover=Script ondragleave=Script ondragenter=Script ondragend=Script ondrag=Script onpaste=Script onfocus=Script onblur=Script onchange=Script onclick=Script onload=Script onmousedown=Script onmouseenter=Script onmouseleave=Script onmouseup=Script onkeydown=Script onkeyup=Script onresize=Script onscroll=Script onunload=Script" +
-                " " +
-                "onfoo=none onClick=none ondblclick=none oninput=none"
+        val expected = listOf(
+            "onbeforeunload=Script oncopy=Script oncut=Script ondragstart=Script",
+            "ondragover=Script ondragleave=Script ondragenter=Script ondragend=Script",
+            "ondrag=Script onpaste=Script onfocus=Script onblur=Script onchange=Script",
+            "onclick=Script onload=Script onmousedown=Script onmouseenter=Script",
+            "onmouseleave=Script onmouseup=Script onkeydown=Script onkeyup=Script onresize=Script",
+            "onscroll=Script onunload=Script onfoo=none onClick=none ondblclick=none oninput=none"
+        ).joinToString(" ")
         val actual = expected.split(" ").map { it.substringBefore('=') }.joinToString(" ") { name ->
             val text = "<b $name=\"f()\">t</b>"
             var node: SyntaxNode? = tree(html(), text).resolveInner(name.length + 5, 1)
