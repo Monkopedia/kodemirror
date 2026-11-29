@@ -555,6 +555,31 @@ internal fun handleRawKeyEvent(
     return false
 }
 
+/**
+ * Simulate a press of the key named [key] on [view], through the same path the editor takes for
+ * a platform key press that has no Compose key event ([handleRawKeyEvent]): the key bindings run,
+ * including catch-all handlers such as vim's, and an unhandled printable key is typed unless an
+ * [inputSuppressor] holds it back. Returns whether the key was handled or typed.
+ *
+ * [key] uses [KeyBinding.key]'s syntax, modifiers before the key, e.g. `"Enter"`, `"Shift-Tab"`,
+ * `"Mod-z"` or `"x"`. `Mod` resolves as it does in a binding; `Space` is the space key.
+ */
+fun simulateKeyPress(view: EditorSession, key: String): Boolean {
+    val parts = key.split(Regex("-(?!$)"))
+    val modifiers = parts.dropLast(1).map {
+        if (it == "Mod") if (isMacFamilyOs(currentOs)) "Meta" else "Ctrl" else it
+    }
+    val name = parts.last().let { if (it == "Space") " " else it }
+    return handleRawKeyEvent(
+        view,
+        name,
+        ctrl = "Ctrl" in modifiers,
+        alt = "Alt" in modifiers,
+        meta = "Meta" in modifiers,
+        shift = "Shift" in modifiers
+    )
+}
+
 // US-layout shift map for converting unshifted symbols to their shifted variant
 private val SHIFTED_SYMBOLS = mapOf(
     '1' to '!', '2' to '@', '3' to '#', '4' to '$', '5' to '%',

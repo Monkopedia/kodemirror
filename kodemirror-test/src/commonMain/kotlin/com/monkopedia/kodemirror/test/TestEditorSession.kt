@@ -25,22 +25,28 @@ import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.hostViewPlugins
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Create an [EditorSession] for testing purposes.
  *
  * This is the recommended way to create editor sessions in tests.
  * It wraps the common boilerplate of creating an [EditorState] and
- * [EditorSession].
+ * [EditorSession], and runs the session's view plugins as the `KodeMirror` composable would
+ * (see [hostViewPlugins]), so that, for example, vim handles the keys [pressKey] presses.
  *
  * @param doc The initial document content.
  * @param cursor The initial cursor position.
  * @param extensions Extensions to configure the editor with.
+ * @param coroutineScope The scope for plugins that need one (a linter, an async hover tooltip),
+ *   typically a test's `backgroundScope`. Without it such plugins fail to start.
  */
 fun testEditorSession(
     doc: String = "",
     cursor: DocPos = DocPos.ZERO,
-    extensions: Extension? = null
+    extensions: Extension? = null,
+    coroutineScope: CoroutineScope? = null
 ): EditorSession {
     val state = EditorState.create(
         EditorStateConfig(
@@ -49,5 +55,5 @@ fun testEditorSession(
             extensions = extensions
         )
     )
-    return EditorSession(state)
+    return EditorSession(state).also { hostViewPlugins(it, coroutineScope) }
 }

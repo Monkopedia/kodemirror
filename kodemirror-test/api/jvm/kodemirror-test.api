@@ -6,12 +6,12 @@ public final class com/monkopedia/kodemirror/test/TestAssertionsKt {
 }
 
 public final class com/monkopedia/kodemirror/test/TestEditorSessionKt {
-	public static final fun testEditorSession-FsPidVE (Ljava/lang/String;ILcom/monkopedia/kodemirror/state/Extension;)Lcom/monkopedia/kodemirror/view/EditorSession;
-	public static synthetic fun testEditorSession-FsPidVE$default (Ljava/lang/String;ILcom/monkopedia/kodemirror/state/Extension;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/view/EditorSession;
+	public static final fun testEditorSession-e7ZK5RI (Ljava/lang/String;ILcom/monkopedia/kodemirror/state/Extension;Lkotlinx/coroutines/CoroutineScope;)Lcom/monkopedia/kodemirror/view/EditorSession;
+	public static synthetic fun testEditorSession-e7ZK5RI$default (Ljava/lang/String;ILcom/monkopedia/kodemirror/state/Extension;Lkotlinx/coroutines/CoroutineScope;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/view/EditorSession;
 }
 
 public final class com/monkopedia/kodemirror/test/TestInputKt {
-	public static final fun pressKey (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)V
+	public static final fun pressKey (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)Z
 	public static final fun typeText (Lcom/monkopedia/kodemirror/view/EditorSession;Ljava/lang/String;)V
 }
 

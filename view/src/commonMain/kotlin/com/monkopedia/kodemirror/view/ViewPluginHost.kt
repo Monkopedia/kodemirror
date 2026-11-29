@@ -19,6 +19,7 @@
 package com.monkopedia.kodemirror.view
 
 import com.monkopedia.kodemirror.state.EditorState
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Manages the lifecycle of [ViewPlugin] instances for an [EditorSession].
@@ -143,5 +144,28 @@ internal class ViewPluginHost(private val session: EditorSession) {
     fun destroy() {
         for (inst in instances.values) inst.destroy()
         instances.clear()
+    }
+}
+
+/**
+ * Run [session]'s view plugins without a `KodeMirror` composable, the way the composable runs
+ * them, for tests and other headless use. With [coroutineScope], plugins that need
+ * [EditorSession.coroutineScope] (a linter, an async hover tooltip) get it; without one, they fail
+ * as they would on a detached session. Closing the result destroys the plugins.
+ *
+ * @throws IllegalStateException if [session]'s plugins are already running.
+ */
+fun hostViewPlugins(session: EditorSession, coroutineScope: CoroutineScope? = null): AutoCloseable {
+    val impl = session as EditorSessionImpl
+    check(impl.pluginHost == null) { "The session's view plugins are already running" }
+    if (coroutineScope != null) impl.backingCoroutineScope = coroutineScope
+    // Published before the plugins are built, as PluginHostOwner does (#284).
+    val host = ViewPluginHost(impl).also {
+        impl.pluginHost = it
+        it.syncToState(impl.state, null)
+    }
+    return AutoCloseable {
+        host.destroy()
+        if (impl.pluginHost === host) impl.pluginHost = null
     }
 }

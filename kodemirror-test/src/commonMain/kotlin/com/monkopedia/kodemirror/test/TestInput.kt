@@ -19,11 +19,11 @@
 package com.monkopedia.kodemirror.test
 
 import com.monkopedia.kodemirror.state.ChangeSpec
-import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.view.EditorSession
+import com.monkopedia.kodemirror.view.simulateKeyPress
 
 /**
  * Simulate typing [text] at the current cursor position.
@@ -47,61 +47,18 @@ fun EditorSession.typeText(text: String) {
 }
 
 /**
- * Simulate pressing a key by name.
+ * Simulate pressing the key named [key], as the editor handles a key press (see
+ * [simulateKeyPress]): the session's key bindings run, including catch-all handlers such as
+ * vim's, so `"Enter"` does whatever the installed keymap binds to it, e.g.
+ * `insertNewlineAndIndent` with `:commands`' `standardKeymap`. An unhandled printable key is
+ * typed unless an input suppressor (vim's normal mode, say) holds it back; any other key does
+ * nothing, as in the editor.
  *
- * Supports common key names:
- * - `"Backspace"` — deletes one character before the cursor
- * - `"Delete"` — deletes one character after the cursor
- * - `"Enter"` — inserts a newline
- * - `"Tab"` — inserts a tab character
+ * So the keys a test presses need the keymap the editor would have, for example
+ * `testEditorSession(extensions = keymap.of(standardKeymap))`.
  *
- * @throws IllegalArgumentException for unrecognized key names.
+ * @param key A key name in [com.monkopedia.kodemirror.view.KeyBinding.key]'s syntax, e.g.
+ *   `"Backspace"`, `"Shift-Tab"` or `"Mod-z"`.
+ * @return Whether the key was handled or typed.
  */
-fun EditorSession.pressKey(key: String) {
-    when (key) {
-        "Backspace" -> {
-            val sel = state.selection.main
-            if (sel.from != sel.to) {
-                dispatch(
-                    TransactionSpec(
-                        changes = ChangeSpec.Single(from = sel.from, to = sel.to),
-                        selection = SelectionSpec.CursorSpec(sel.from)
-                    )
-                )
-            } else if (sel.from > DocPos.ZERO) {
-                dispatch(
-                    TransactionSpec(
-                        changes = ChangeSpec.Single(
-                            from = sel.from - 1,
-                            to = sel.from
-                        ),
-                        selection = SelectionSpec.CursorSpec(sel.from - 1)
-                    )
-                )
-            }
-        }
-        "Delete" -> {
-            val sel = state.selection.main
-            if (sel.from != sel.to) {
-                dispatch(
-                    TransactionSpec(
-                        changes = ChangeSpec.Single(from = sel.from, to = sel.to),
-                        selection = SelectionSpec.CursorSpec(sel.from)
-                    )
-                )
-            } else if (sel.to.value < state.doc.length) {
-                dispatch(
-                    TransactionSpec(
-                        changes = ChangeSpec.Single(
-                            from = sel.to,
-                            to = sel.to + 1
-                        )
-                    )
-                )
-            }
-        }
-        "Enter" -> typeText("\n")
-        "Tab" -> typeText("\t")
-        else -> error("Unrecognized key: $key")
-    }
-}
+fun EditorSession.pressKey(key: String): Boolean = simulateKeyPress(this, key)
