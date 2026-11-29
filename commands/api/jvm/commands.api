@@ -91,7 +91,9 @@ public final class com/monkopedia/kodemirror/commands/CommentCommandsKt {
 	public static final fun getLineComment ()Lkotlin/jvm/functions/Function1;
 	public static final fun getLineUncomment ()Lkotlin/jvm/functions/Function1;
 	public static final fun getToggleBlockComment ()Lkotlin/jvm/functions/Function1;
+	public static final fun getToggleBlockCommentByLine ()Lkotlin/jvm/functions/Function1;
 	public static final fun getToggleComment ()Lkotlin/jvm/functions/Function1;
+	public static final fun getToggleLineComment ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class com/monkopedia/kodemirror/commands/HistoryConfig {
