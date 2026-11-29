@@ -34,6 +34,7 @@ import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.TransactionFilterResult
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.countColumn
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.state.transactionFilter
 
 /**
@@ -45,12 +46,44 @@ val indentService: Facet<(IndentContext, DocPos) -> Int?, List<(IndentContext, D
     Facet.define()
 
 /**
- * Facet for configuring the indent unit (number of spaces per indent
- * level). Defaults to 2.
+ * Facet that defines the indentation unit: the whitespace one level of indentation inserts.
+ * Either a run of spaces or a run of tabs; defaults to two spaces. Mirrors upstream
+ * `indentUnit`, which throws for an empty unit, one containing non-whitespace, or one that mixes
+ * characters.
  */
-val indentUnit: Facet<Int, Int> = Facet.define(
-    combine = { values -> values.firstOrNull() ?: 2 }
+val indentUnit: Facet<String, String> = Facet.define(
+    combine = { values ->
+        if (values.isEmpty()) {
+            "  "
+        } else {
+            val unit = values[0]
+            require(
+                unit.isNotEmpty() &&
+                    !nonWhitespace.containsMatchIn(unit) &&
+                    unit.all { it == unit[0] }
+            ) {
+                "Invalid indent unit: " + quoteForError(unit)
+            }
+            unit
+        }
+    }
 )
+
+private val nonWhitespace = jsRegex("\\S")
+
+private fun quoteForError(s: String): String = buildString {
+    append('"')
+    for (c in s) {
+        when (c) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\t' -> append("\\t")
+            else -> append(c)
+        }
+    }
+    append('"')
+}
 
 /**
  * A node prop that attaches indentation strategies to node types
@@ -62,19 +95,33 @@ val indentUnit: Facet<Int, Int> = Facet.define(
 val indentNodeProp: NodeProp<(TreeIndentContext) -> Int?> = NodeProp()
 
 /**
- * Get the indent unit (number of spaces per level) for the given state.
+ * Return the column width of an indent unit in the state: the unit's length, or for a tab unit
+ * that many times the state's tab size.
  */
-fun getIndentUnit(state: EditorState): Int = state.facet(indentUnit)
+fun getIndentUnit(state: EditorState): Int {
+    val unit = state.facet(indentUnit)
+    return if (unit[0] == '\t') state.tabSize * unit.length else unit.length
+}
 
 /**
- * Generate an indentation string for the given number of columns.
- *
- * Kodemirror always emits spaces (one space per column); tabs are not
- * produced. A negative [cols] yields an empty string.
+ * Create an indentation string that covers [cols] columns, using tabs (each [EditorState.tabSize]
+ * wide) followed by spaces when the indent unit is a tab, and otherwise the unit's character.
+ * A negative [cols] yields an empty string.
  */
 fun indentString(state: EditorState, cols: Int): String {
-    if (cols < 0) return ""
-    return " ".repeat(cols)
+    val result = StringBuilder()
+    val ts = state.tabSize
+    var ch = state.facet(indentUnit)[0]
+    var left = cols
+    if (ch == '\t') {
+        while (left >= ts) {
+            result.append('\t')
+            left -= ts
+        }
+        ch = ' '
+    }
+    repeat(left.coerceAtLeast(0)) { result.append(ch) }
+    return result.toString()
 }
 
 /**

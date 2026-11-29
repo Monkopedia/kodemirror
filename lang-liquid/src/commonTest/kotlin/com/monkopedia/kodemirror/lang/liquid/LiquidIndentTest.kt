@@ -44,7 +44,7 @@ class LiquidIndentTest {
         val s = EditorState.create(
             EditorStateConfig(
                 doc = doc.asDoc(),
-                extensions = ExtensionList(listOf(liquid().extension, indentUnit.of(2)))
+                extensions = ExtensionList(listOf(liquid().extension, indentUnit.of("  ")))
             )
         )
         ensureSyntaxTree(s, s.doc.length, 5000)

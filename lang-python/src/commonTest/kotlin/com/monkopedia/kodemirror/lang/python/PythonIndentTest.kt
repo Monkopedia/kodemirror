@@ -37,7 +37,7 @@ class PythonIndentTest {
             EditorStateConfig(
                 doc = stripped.asDoc(),
                 extensions = ExtensionList(
-                    listOf(lang.language.extension, indentUnit.of(2))
+                    listOf(lang.language.extension, indentUnit.of("  "))
                 )
             )
         )
@@ -300,7 +300,7 @@ def process(
         val state = EditorState.create(
             EditorStateConfig(
                 doc = "def f(a,\n".asDoc(),
-                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of(2)))
+                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of("  ")))
             )
         )
         assertEquals(6, getIndentation(state, DocPos(9)))
@@ -311,7 +311,7 @@ def process(
         val state = EditorState.create(
             EditorStateConfig(
                 doc = doc.asDoc(),
-                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of(2)))
+                extensions = ExtensionList(listOf(python().language.extension, indentUnit.of("  ")))
             )
         )
         val starts = doc.split("\n").runningFold(0) { acc, l -> acc + l.length + 1 }.dropLast(1)
@@ -363,7 +363,7 @@ def process(
                 EditorStateConfig(
                     doc = c.doc.asDoc(),
                     extensions = ExtensionList(
-                        listOf(python().language.extension, indentUnit.of(2))
+                        listOf(python().language.extension, indentUnit.of("  "))
                     )
                 )
             )

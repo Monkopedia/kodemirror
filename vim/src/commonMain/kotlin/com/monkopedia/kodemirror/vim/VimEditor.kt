@@ -982,8 +982,9 @@ internal fun VimEditor.getOption(name: String): Any? = when (name) {
     "firstLineNumber" -> 1
     "tabSize" -> session.state.tabSize
     "readOnly" -> session.state.readOnly
-    "indentWithTabs" -> false
-    "indentUnit" -> session.state.facet(indentUnit).coerceAtLeast(2)
+    // As upstream's cm_adapter: tabs only for a single-tab unit, and the unit's length.
+    "indentWithTabs" -> session.state.facet(indentUnit) == "\t"
+    "indentUnit" -> session.state.facet(indentUnit).length
     "textwidth" -> vim?.textwidth
     "keyMap" -> vim?.keyMap ?: "vim"
     else -> null

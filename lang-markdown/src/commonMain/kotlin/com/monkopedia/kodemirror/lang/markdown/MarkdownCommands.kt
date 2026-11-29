@@ -18,6 +18,7 @@
  */
 package com.monkopedia.kodemirror.lang.markdown
 
+import com.monkopedia.kodemirror.language.indentUnit
 import com.monkopedia.kodemirror.language.syntaxTree
 import com.monkopedia.kodemirror.lezer.common.SyntaxNode
 import com.monkopedia.kodemirror.lezer.common.Tree
@@ -165,10 +166,23 @@ private fun renumberList(
     }
 }
 
-// Upstream's normalizeIndent converts leading spaces to tabs when `indentUnit` is a tab. The
-// port's indent unit is always spaces, so it is the identity here.
-@Suppress("UNUSED_PARAMETER")
-private fun normalizeIndent(content: String, state: EditorState): String = content
+/** Upstream's `normalizeIndent`: with a tab indent unit, rewrite leading blanks as tabs of width 4. */
+private fun normalizeIndent(content: String, state: EditorState): String {
+    val blank = content.takeWhile { it == ' ' || it == '\t' }.length
+    if (blank == 0 || state.facet(indentUnit) != "\t") return content
+    var i = countColumn(content, 4, blank)
+    val space = StringBuilder()
+    while (i > 0) {
+        if (i >= 4) {
+            space.append('\t')
+            i -= 4
+        } else {
+            space.append(' ')
+            i--
+        }
+    }
+    return space.toString() + content.substring(blank)
+}
 
 /**
  * Whether the Markdown language is the innermost language at [pos], approximating upstream's

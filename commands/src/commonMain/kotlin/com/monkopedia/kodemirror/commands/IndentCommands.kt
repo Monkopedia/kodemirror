@@ -22,6 +22,7 @@ import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentString
+import com.monkopedia.kodemirror.language.indentUnit
 import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
@@ -30,9 +31,9 @@ import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.InsertContent
 import com.monkopedia.kodemirror.state.Line
 import com.monkopedia.kodemirror.state.SelectionRange
-import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.countColumn
+import com.monkopedia.kodemirror.state.jsRegex
 import com.monkopedia.kodemirror.view.EditorSession
 
 /**
@@ -71,7 +72,10 @@ val indentSelection: (EditorSession) -> Boolean = { view ->
         val spec = changeBySelectedLine(state) { line, changes, range ->
             indentLine(context, updated, line, range, changes)
         }
-        view.dispatch(spec.copy(userEvent = "indent"))
+        // Upstream dispatches only when some line changed.
+        if ((spec.changes as? ChangeSpec.Set)?.changeSet?.empty != true) {
+            view.dispatch(spec.copy(userEvent = "indent"))
+        }
         true
     }
 }
@@ -89,8 +93,8 @@ private fun indentLine(
 ) {
     val state = context.state
     var indent = getIndentation(context, line.from) ?: return
-    if (line.text.none { !it.isWhitespace() }) indent = 0
-    val cur = line.text.takeWhile { it == ' ' || it == '\t' }
+    if (!nonWhitespace.containsMatchIn(line.text)) indent = 0
+    val cur = leadingSpace.find(line.text)!!.value
     val norm = indentString(state, indent)
     if (cur != norm || range.from < line.from + cur.length) {
         updated[line.from] = indent
@@ -141,21 +145,19 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
     if (state.readOnly) return false
 
     val indentSize = getIndentUnit(state)
-    val indent = " ".repeat(indentSize)
-    var changed = false
+    val indent = state.facet(indentUnit)
     val spec = changeBySelectedLine(state) { line, changes, _ ->
         if (add) {
             changes.add(
                 ChangeSpec.Single(line.from, line.from, InsertContent.StringContent(indent))
             )
-            changed = true
             return@changeBySelectedLine
         }
         // Match CM6's indentLess: compute the current column width of
         // leading whitespace, then generate the new (shorter) indent
         // string. Only replace the differing suffix so that the cursor
         // stays in place when it's within the common prefix.
-        val space = line.text.takeWhile { it == ' ' || it == '\t' }
+        val space = leadingSpace.find(line.text)!!.value
         if (space.isEmpty()) return@changeBySelectedLine
         val col = countColumn(space, state.tabSize)
         val newIndent = indentString(state, (col - indentSize).coerceAtLeast(0))
@@ -174,16 +176,12 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
                 InsertContent.StringContent(newIndent.substring(keep))
             )
         )
-        changed = true
     }
-    if (!changed) return false
-
-    view.dispatch(
-        spec.copy(
-            scrollIntoView = true,
-            userEvent = if (add) "indent.more" else "indent.less",
-            annotations = listOf(Transaction.addToHistory.of(true))
-        )
-    )
+    // Upstream dispatches even when no line changed, and always returns true.
+    view.dispatch(spec.copy(userEvent = if (add) "input.indent" else "delete.dedent"))
     return true
 }
+
+private val leadingSpace = jsRegex("^\\s*")
+
+private val nonWhitespace = jsRegex("\\S")
