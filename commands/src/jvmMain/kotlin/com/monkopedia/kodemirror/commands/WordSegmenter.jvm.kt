@@ -48,10 +48,17 @@ private class IcuWordIterator(cls: Class<*>) {
     }
 }
 
+/**
+ * The ICU iterator, if this runtime has a working one. On Android's unit-test classpath the class
+ * resolves to the android.jar stub, whose methods throw "Stub!" (wrapped in an
+ * InvocationTargetException), so the iterator is probed once here and dropped if it fails.
+ */
 private val icuWordIterator: IcuWordIterator? by lazy {
     try {
-        IcuWordIterator(Class.forName("android.icu.text.BreakIterator"))
+        IcuWordIterator(Class.forName("android.icu.text.BreakIterator")).also { it.starts("a b") }
     } catch (_: ReflectiveOperationException) {
+        null
+    } catch (_: RuntimeException) {
         null
     } catch (_: LinkageError) {
         null
