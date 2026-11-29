@@ -74,8 +74,8 @@ kotlin {
     // It does NOT guard the android compilation, and #258 was an Android bug. `androidTarget`
     // resolves against the `compileSdk` `android.jar` (36 when measured) rather than the JDK's
     // `ct.sym`, and that `android.jar` exports `removeLast`/`removeFirst`/`reversed`, so the same
-    // line still emits `java/util/List.removeLast` for Android with the flag present — measured, and
-    // `jvmToolchain(11)` has the identical blind spot. The Android-side guard for that class is
+    // line still emits `java/util/List.removeLast` for Android with the flag present — measured,
+    // and `jvmToolchain(11)` has the identical blind spot. The Android-side guard for that class is
     // `NewApi` in Android Lint, which reads `commonMain` at all only because of the source
     // registration further down this file (#263); `:state:lintDebug` fails that probe with
     // "requires API level 35 (current min is 24)". The flag is still declared on both targets so
