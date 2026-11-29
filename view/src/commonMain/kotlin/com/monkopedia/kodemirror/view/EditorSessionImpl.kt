@@ -22,10 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.unit.LayoutDirection
 import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.EditorState
 import com.monkopedia.kodemirror.state.Line
-import com.monkopedia.kodemirror.state.LineNumber
 import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import kotlinx.coroutines.CoroutineScope
@@ -174,15 +174,22 @@ internal class EditorSessionImpl(
     override val editable: Boolean
         get() = state.facet(com.monkopedia.kodemirror.view.editable)
 
+    /**
+     * The editor's base direction: the composition's [LayoutDirection], as upstream's is the
+     * content element's CSS `direction`. Set by the composable; LTR, upstream's default, until
+     * then. Never guessed from the text: a document whose first line is Hebrew or Arabic is still
+     * laid out, and moved through, left to right (#605).
+     */
+    internal var layoutDirection: Direction = Direction.LTR
+
     override val textDirection: Direction
-        get() {
-            val doc = state.doc
-            val firstLine = if (doc.lines > 0) doc.line(LineNumber.FIRST).text else ""
-            return autoDirection(firstLine, 0, firstLine.length)
-        }
+        get() = layoutDirection
 
     override fun textDirectionAt(pos: Int): Direction {
         if (!state.facet(perLineTextDirection)) return textDirection
+        // Upstream reads the line's direction as the app's CSS set it. Lines here have no CSS,
+        // so with perLineTextDirection each line takes the direction of its first strong
+        // character, as `dir="auto"` would, and is rendered so (see `KodeMirror`).
         val line = state.doc.lineAt(DocPos(pos))
         return autoDirection(line.text, 0, line.text.length)
     }
