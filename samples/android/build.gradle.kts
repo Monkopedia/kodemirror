@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    id("kodemirror.lint")
     // AGP and the Kotlin plugin are already on the build classpath via the
     // `convention-plugins` included build, so they are applied without a version.
     id("com.android.application")

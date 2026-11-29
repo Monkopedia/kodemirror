@@ -29,8 +29,7 @@ import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.multiplatform")
-    id("org.jlleitschuh.gradle.ktlint")
-    id("com.diffplug.spotless")
+    id("kodemirror.lint")
     id("org.jetbrains.kotlinx.atomicfu")
     id("org.jetbrains.kotlinx.kover")
     id("org.jetbrains.dokka")
@@ -270,17 +269,6 @@ tasks.withType<AbstractTestTask>().configureEach {
         showExceptions = true
         showCauses = true
         showStackTraces = true
-    }
-}
-
-ktlint {
-    android.set(true)
-}
-
-spotless {
-    kotlin {
-        target("src/**/*.kt")
-        licenseHeaderFile(rootProject.file("spotless/license-header.kt"))
     }
 }
 
