@@ -24,7 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * Fresh-parse error recovery must build the tree @lezer/lr 1.4.8 builds (#529). Upstream's
+ * Fresh-parse error recovery must build the tree @lezer/lr 1.4.13 builds (#529). Upstream's
  * runRecovery only reports a finished stack from the force-reduce path at the end of the input;
  * the port also returned any recovered stack that had reached the end, cutting recovery short.
  * Expected dumps are from @lezer/yaml 1.0.4 on the same input

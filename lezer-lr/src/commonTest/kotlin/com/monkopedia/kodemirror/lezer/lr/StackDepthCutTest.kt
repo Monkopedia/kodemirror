@@ -29,7 +29,7 @@ import kotlin.time.measureTimedValue
 
 /**
  * `@lezer/lr`'s `advanceStack` folds an over-deep stack before reading
- * actions (1.4.8 `dist/index.js`, unchanged through 1.4.10):
+ * actions (1.4.8 `dist/index.js`, unchanged through 1.4.13):
  *
  * ```js
  * if (stack.stack.length >= 8400 /* Rec.CutDepth */) {
@@ -39,8 +39,10 @@ import kotlin.time.measureTimedValue
  *
  * On [parenParser] each forced reduction closes an open `list` whose `)` is
  * missing, so the cut shows up as error nodes. Every expectation is the list
- * of error-node extents `@lezer/lr` 1.4.8, the version this port tracks,
- * produces for the same input.
+ * of error-node extents `@lezer/lr` 1.4.13, the version this port tracks,
+ * produces for the same input. (1.4.8 ended the middle error one position
+ * later; since 1.4.10 an error node is only merged into the stack's own
+ * buffer, not a parent's.)
  */
 class StackDepthCutTest {
 
@@ -63,11 +65,11 @@ class StackDepthCutTest {
 
     @Test
     fun stackReachingTheCutDepthIsFoldedBackToTheCutSize() =
-        assertEquals("2800-2800,4799-5600,5599-5599", errorsWhenParsing(2800))
+        assertEquals("2800-2800,4799-5599,5599-5599", errorsWhenParsing(2800))
 
     @Test
     fun deeperStackIsFoldedTheSameWay() =
-        assertEquals("2800-3000,4999-6000,5999-5999", errorsWhenParsing(3000))
+        assertEquals("2800-3000,4999-5999,5999-5999", errorsWhenParsing(3000))
 
     /**
      * Far past the cut depth the stack is folded repeatedly. Time-bounded so that a cut loop that
@@ -77,7 +79,7 @@ class StackDepthCutTest {
     fun stackFoldedRepeatedlyStaysFast() {
         val (errors, elapsed) = TimeSource.Monotonic.measureTimedValue { errorsWhenParsing(20000) }
         assertEquals(
-            "2800-4290,7090-8580,11380-12870,15670-17160,19960-20000,21999-40000,39999-39999",
+            "2800-4290,7090-8580,11380-12870,15670-17160,19960-20000,21999-39999,39999-39999",
             errors
         )
         assertTrue(elapsed < 10.seconds, "parse took $elapsed")
@@ -87,7 +89,7 @@ class StackDepthCutTest {
      * JSON nested 10,000 deep, on the platform's default stack. Without the cut the stack and
      * tree grow with the nesting; with it the tree is capped at about 2,802 levels, which tree
      * building survives since #495 (it threw `StackOverflowError` on the JVM, `RangeError:
-     * Maximum call stack size exceeded` on wasm). The parse matches `@lezer/lr` 1.4.8: 16,581
+     * Maximum call stack size exceeded` on wasm). The parse matches `@lezer/lr` 1.4.13: 16,581
      * error nodes, the first 801 at `2800-2800`, then `2800-2801`, `2801-2802`, and so on to
      * `19999-20000`.
      */

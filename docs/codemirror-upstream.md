@@ -24,7 +24,7 @@ diff the upstream source between the "Ported Version" and the latest release to 
 |---|---|---|
 | `:lezer-common` | `@lezer/common` | 1.5.1 |
 | `:lezer-highlight` | `@lezer/highlight` | 1.2.3 |
-| `:lezer-lr` | `@lezer/lr` | 1.4.8 |
+| `:lezer-lr` | `@lezer/lr` | 1.4.13 |
 
 ### Core Packages
 

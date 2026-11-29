@@ -35,7 +35,7 @@ class FragmentCursorTest {
         val tree = jsonParser.parse(input)
         // Create fragment starting at position 2
         val fragment = TreeFragment(2, input.length, tree, -2)
-        val cursor = FragmentCursor(listOf(fragment), jsonParser.nodeSet)
+        val cursor = FragmentCursor(listOf(fragment), jsonParser.minRepeatTerm)
         // Position 0 is before the fragment's safeFrom
         val result = cursor.nodeAt(0)
         assertNull(result, "nodeAt before fragment start should return null")
@@ -46,7 +46,7 @@ class FragmentCursorTest {
         val input = "[1, 2, 3]"
         val tree = jsonParser.parse(input)
         val fragments = TreeFragment.addTree(tree)
-        val cursor = FragmentCursor(fragments, jsonParser.nodeSet)
+        val cursor = FragmentCursor(fragments, jsonParser.minRepeatTerm)
         // Position 0 should find the tree root
         val result = cursor.nodeAt(0)
         // Either finds a reusable node or returns null (depends on tree structure)
