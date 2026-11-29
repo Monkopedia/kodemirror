@@ -33,9 +33,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import com.monkopedia.kodemirror.state.DocPos
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.Facet
+import com.monkopedia.kodemirror.state.MapMode
 import com.monkopedia.kodemirror.state.RangeSet
+import com.monkopedia.kodemirror.state.Transaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -48,14 +51,26 @@ import kotlinx.coroutines.launch
  * @param pos       Document position where the tooltip is anchored.
  * @param above     If true, show the tooltip above the anchor; otherwise below.
  * @param strictSide If true, don't flip the tooltip even if it goes off-screen.
+ * @param end       The end of the range the tooltip is about, if it covers one, as upstream's
+ *   `Tooltip.end`. Edits map it along with [pos], and a hover tooltip's `hideOn` sees it.
  * @param content   The composable that renders the tooltip body.
  */
 data class Tooltip(
     val pos: Int,
     val above: Boolean = false,
     val strictSide: Boolean = false,
+    val end: Int? = null,
     val content: @Composable () -> Unit
-)
+) {
+    /** The 0.3.x constructor, kept for binary compatibility. */
+    @Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+    constructor(
+        pos: Int,
+        above: Boolean = false,
+        strictSide: Boolean = false,
+        content: @Composable () -> Unit
+    ) : this(pos, above, strictSide, null, content)
+}
 
 /** Facet that provides a single tooltip at a time. */
 val showTooltip: Facet<Tooltip?, Tooltip?> = Facet.define(
@@ -180,11 +195,29 @@ internal fun computeTooltipOffset(
 /**
  * Show a hover tooltip when the user points at text matching [source].
  *
+ * A shown tooltip follows edits, as upstream's does: each transaction maps its [Tooltip.pos]
+ * (dropping it when the text there is deleted) and [Tooltip.end].
+ *
+ * @param hideOn Hides the tooltip for a transaction it returns true for, as upstream's
+ *   `hideOn` option.
+ * @param hideOnChange Hides the tooltip on any document or selection change, as upstream's
+ *   `hideOnChange` option.
  * @param source Function that, given a session and position, returns a tooltip
  *               or null.
  */
-fun hoverTooltip(source: (EditorSession, Int) -> Tooltip?): Extension = ViewPlugin.define(
-    create = { session -> HoverTooltipPlugin(session, syncSource = source) },
+fun hoverTooltip(
+    hideOn: ((Transaction, Tooltip) -> Boolean)? = null,
+    hideOnChange: Boolean = false,
+    source: (EditorSession, Int) -> Tooltip?
+): Extension = ViewPlugin.define(
+    create = { session ->
+        HoverTooltipPlugin(
+            session,
+            syncSource = source,
+            hideOn = hideOn,
+            hideOnChange = hideOnChange
+        )
+    },
     configure = {
         copy(
             decorations = { _ -> RangeSet.empty() }
@@ -222,13 +255,26 @@ const val DEFAULT_HOVER_TIME: Long = 300
  *   [DEFAULT_HOVER_TIME] for upstream's default; an explicit value is required
  *   so a bare trailing lambda is not ambiguous with the synchronous
  *   [hoverTooltip] overload.
+ * @param hideOn As for the synchronous [hoverTooltip].
+ * @param hideOnChange As for the synchronous [hoverTooltip].
  * @param source Suspending function returning a tooltip for the position, or
  *               null.
  */
-fun hoverTooltip(hoverTime: Long, source: suspend (EditorSession, Int) -> Tooltip?): Extension =
+fun hoverTooltip(
+    hoverTime: Long,
+    hideOn: ((Transaction, Tooltip) -> Boolean)? = null,
+    hideOnChange: Boolean = false,
+    source: suspend (EditorSession, Int) -> Tooltip?
+): Extension =
     ViewPlugin.define(
         create = { session ->
-            HoverTooltipPlugin(session, asyncSource = source, hoverTime = hoverTime)
+            HoverTooltipPlugin(
+                session,
+                asyncSource = source,
+                hoverTime = hoverTime,
+                hideOn = hideOn,
+                hideOnChange = hideOnChange
+            )
         },
         configure = {
             copy(
@@ -236,6 +282,16 @@ fun hoverTooltip(hoverTime: Long, source: suspend (EditorSession, Int) -> Toolti
             )
         }
     ).asExtension()
+
+/** The 0.3.x synchronous `hoverTooltip`, kept for binary compatibility. */
+@Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+fun hoverTooltip(source: (EditorSession, Int) -> Tooltip?): Extension =
+    hoverTooltip(null, false, source)
+
+/** The 0.3.x suspending `hoverTooltip`, kept for binary compatibility. */
+@Deprecated("Binary compatibility with 0.3.x", level = DeprecationLevel.HIDDEN)
+fun hoverTooltip(hoverTime: Long, source: suspend (EditorSession, Int) -> Tooltip?): Extension =
+    hoverTooltip(hoverTime, null, false, source)
 
 /**
  * Check whether any hover tooltips are currently active in the
@@ -284,7 +340,9 @@ internal class HoverTooltipPlugin(
     private val session: EditorSession,
     private val syncSource: ((EditorSession, Int) -> Tooltip?)? = null,
     private val asyncSource: (suspend (EditorSession, Int) -> Tooltip?)? = null,
-    private val hoverTime: Long = DEFAULT_HOVER_TIME
+    private val hoverTime: Long = DEFAULT_HOVER_TIME,
+    private val hideOn: ((Transaction, Tooltip) -> Boolean)? = null,
+    private val hideOnChange: Boolean = false
 ) : PluginValue {
     private val _currentTooltip = mutableStateOf<Tooltip?>(null)
 
@@ -341,6 +399,34 @@ internal class HoverTooltipPlugin(
         pending = null
         lastPos = null
         _currentTooltip.value = null
+    }
+
+    /**
+     * Hide or map the shown tooltip through each transaction, as upstream's `hoverState` field
+     * does: `hideOnChange` hides it on a document or selection change, otherwise `hideOn` may,
+     * and a document change maps `pos` (assoc -1, dropping it if deleted) and `end`.
+     */
+    override fun update(update: ViewUpdate) {
+        var tooltip: Tooltip? = _currentTooltip.value ?: return
+        for (tr in update.transactions) {
+            val current = tooltip ?: break
+            tooltip = when {
+                hideOnChange && (tr.docChanged || tr.selection != null) -> null
+                hideOn?.invoke(tr, current) == true -> null
+                !tr.docChanged -> current
+                else -> tr.changes.mapPos(DocPos(current.pos), -1, MapMode.TrackDel)?.let { pos ->
+                    current.copy(
+                        pos = pos.value,
+                        end = current.end?.let { tr.changes.mapPos(DocPos(it)).value }
+                    )
+                }
+            }
+        }
+        if (tooltip == null) {
+            // Upstream shows the tooltip again on the next pointer move, even at the same spot.
+            lastPos = null
+        }
+        _currentTooltip.value = tooltip
     }
 
     override fun destroy() {
