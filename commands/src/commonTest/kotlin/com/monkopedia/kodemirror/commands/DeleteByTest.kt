@@ -139,7 +139,9 @@ class DeleteByTest {
 
     @Test
     fun deleteCommandsMatchUpstream() {
-        val actual = commands.keys.flatMap { name -> docs.map { (doc, ranges) -> run(name, doc, ranges) } }
+        val actual = commands.keys.flatMap { name ->
+            docs.map { (doc, ranges) -> run(name, doc, ranges) }
+        }
         assertEquals(expected.joinToString("\n"), actual.joinToString("\n"))
     }
 }
