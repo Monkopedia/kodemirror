@@ -242,6 +242,21 @@ afterEvaluate {
     }
 }
 
+// #307 — the class-file version of what ships, read from the jvm jar and the Android release
+// AAR. Java 11 (class 55) is the floor the `jvmTarget` blocks above declare; #237 shipped class 65
+// while the build script said 11, so this reads the bytes rather than the configuration.
+tasks.register<VerifyClassFileVersion>("verifyClassFileVersion") {
+    group = "verification"
+    description = "Fails if the published jvm jar or Android AAR holds bytecode above class 55."
+    artifacts.from(tasks.named("jvmJar"), tasks.named("bundleReleaseAar"))
+    control.from(
+        configurations.named("jvmRuntimeClasspath").map { classpath ->
+            classpath.filter { it.name.matches(Regex("kotlin-stdlib-[0-9.]+\\.jar")) }
+        }
+    )
+    maxMajorVersion.set(55)
+}
+
 // #423 — at most two Kotlin/Wasm links at a time, build-wide. Every link runs in the one shared
 // Kotlin daemon, and linking a wasm test binary is the heaviest thing that daemon does. CI's
 // `check` links one per wasm-tested module; unbounded, they overlap and exhaust the daemon's 4 GB
