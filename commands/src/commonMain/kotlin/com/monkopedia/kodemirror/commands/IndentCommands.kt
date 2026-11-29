@@ -50,6 +50,24 @@ val indentLess: (EditorSession) -> Boolean = { view ->
 }
 
 /**
+ * Turn [tab-focus mode][EditorSession.setTabFocusMode] on or off. While it is on, the editor's
+ * key bindings do not capture Tab or Shift-Tab, so the keyboard can move focus out of the editor.
+ */
+val toggleTabFocusMode: (EditorSession) -> Boolean = { view ->
+    view.setTabFocusMode()
+    true
+}
+
+/**
+ * Turn [tab-focus mode][EditorSession.setTabFocusMode] on for two seconds, or until another key
+ * is pressed.
+ */
+val temporarilySetTabFocusMode: (EditorSession) -> Boolean = { view ->
+    view.setTabFocusMode(2000L)
+    true
+}
+
+/**
  * Auto-indent the lines touched by the selection, replacing each line's
  * existing leading whitespace with the indentation computed by the
  * language's [getIndentation] (indent service / tree strategy).

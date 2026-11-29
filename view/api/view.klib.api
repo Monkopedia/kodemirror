@@ -71,6 +71,9 @@ abstract interface com.monkopedia.kodemirror.view/EditorSession { // com.monkope
     abstract fun phrase(kotlin/String, kotlin/Array<out kotlin/Any>...): kotlin/String // com.monkopedia.kodemirror.view/EditorSession.phrase|phrase(kotlin.String;kotlin.Array<out|kotlin.Any>...){}[0]
     abstract fun posAtCoords(kotlin/Float, kotlin/Float): kotlin/Int? // com.monkopedia.kodemirror.view/EditorSession.posAtCoords|posAtCoords(kotlin.Float;kotlin.Float){}[0]
     abstract fun textDirectionAt(kotlin/Int): com.monkopedia.kodemirror.view/Direction // com.monkopedia.kodemirror.view/EditorSession.textDirectionAt|textDirectionAt(kotlin.Int){}[0]
+    open fun setTabFocusMode() // com.monkopedia.kodemirror.view/EditorSession.setTabFocusMode|setTabFocusMode(){}[0]
+    open fun setTabFocusMode(kotlin/Boolean) // com.monkopedia.kodemirror.view/EditorSession.setTabFocusMode|setTabFocusMode(kotlin.Boolean){}[0]
+    open fun setTabFocusMode(kotlin/Long) // com.monkopedia.kodemirror.view/EditorSession.setTabFocusMode|setTabFocusMode(kotlin.Long){}[0]
 
     final object Companion { // com.monkopedia.kodemirror.view/EditorSession.Companion|null[0]
         final val perLineTextDirection // com.monkopedia.kodemirror.view/EditorSession.Companion.perLineTextDirection|{}perLineTextDirection[0]
