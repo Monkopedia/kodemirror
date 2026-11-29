@@ -1496,8 +1496,10 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
         var size = 0
         var start = 0
         var skip = 0
+        // The lowest cursor position the children of the nodes found so far extend to.
+        var reach = fork.pos
         val minStart = fork.end - maxBufferLength
-        val result = BufferSizeResult(0, 0, 0)
+        val result = BufferSizeResult(0, 0, 0, 0)
         val minPos = fork.pos - maxSize
         scan@ while (fork.pos > minPos) {
             val nodeSize = fork.size
@@ -1505,6 +1507,7 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
                 result.size = size
                 result.start = start
                 result.skip = skip
+                result.reach = reach
                 skip += 4
                 size += 4
                 fork.next()
@@ -1513,6 +1516,7 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
             val startPos = fork.pos - nodeSize
             if (nodeSize < 0 || startPos < minPos || fork.start < minStart) break
             var localSkipped = if (fork.id >= minRepeatType) 4 else 0
+            var localReach = reach
             val nodeStart = fork.start
             fork.next()
             while (fork.pos > startPos) {
@@ -1528,18 +1532,29 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
                     }
                 } else if (fork.id >= minRepeatType) {
                     localSkipped += 4
+                } else {
+                    localReach = minOf(localReach, fork.pos - fork.size)
                 }
                 fork.next()
             }
             start = nodeStart
             size += nodeSize
             skip += localSkipped
+            reach = localReach
         }
         if (inRepeat < 0 || size == maxSize) {
             result.size = size
             result.start = start
             result.skip = skip
+            result.reach = reach
         }
+        // Deviation from upstream (#539). lezer-lr's `storeNode` can move only part of a skipped
+        // node (say, a preprocessor directive) past a node it reduces, leaving a nested node
+        // whose size runs past the records its parent covers. If that runs past this buffer's
+        // end too, [copyToBuffer] copies more nodes than the buffer was sized for. Upstream's
+        // Uint16Array drops those writes and wraps the negative offsets, giving a corrupt tree
+        // with nodes past the document's end; here it threw. Build such nodes as trees instead.
+        if (result.reach < cursor.pos - result.size) return null
         return if (result.size > 4) result else null
     }
 
@@ -1810,7 +1825,7 @@ private fun buildTree(spec: TreeBuildSpec): Tree {
     )
 }
 
-private class BufferSizeResult(var size: Int, var start: Int, var skip: Int)
+private class BufferSizeResult(var size: Int, var start: Int, var skip: Int, var reach: Int)
 
 /** A node [buildTree]'s `takeNode` is inside: upstream's locals for one `takeNode` call level. */
 private class PendingNode(
