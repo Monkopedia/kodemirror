@@ -1,0 +1,41 @@
+name: CI (showcase webpack)
+
+# Builds the showcase's wasm webpack bundle on pull requests (#224). `docs.yml` builds it too, but
+# only on push to main, so a pull request that broke the wasm webpack path passed every required
+# check and landed: #189 (Kotlin defaulting the wasm npm tooling to Node 25) was red on main for a
+# long stretch while `check`, which never runs webpack, stayed green.
+#
+# Path-filtered so only the pull requests that can affect the bundle pay for it: the same paths
+# docs.yml rebuilds the showcase for, plus the build files that decide the toolchain (the Node
+# pin lives in the root build.gradle.kts, the Kotlin and Compose versions in the catalog).
+#
+# Not yet in main's branch protection; it shows red on the pull request.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs-site/**'
+      - '**/src/commonMain/**'
+      - '**/src/wasmJsMain/**'
+      - 'samples/showcase/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'convention-plugins/**'
+      - '.github/workflows/ci-showcase.yml'
+  workflow_dispatch:
+
+jobs:
+  build-showcase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - name: Build showcase wasmJs
+        run: ./gradlew :samples:showcase:wasmJsBrowserDistribution -Dkotlin.daemon.jvmargs="-Xmx4g" -Dorg.gradle.jvmargs="-Xmx4g"

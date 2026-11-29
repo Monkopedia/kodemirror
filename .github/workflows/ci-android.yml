@@ -17,6 +17,12 @@ name: CI (Android instrumented)
 # Owner ruling 2026-08-23: every PR, non-blocking.
 
 on:
+  # `push` to main as well as pull requests (#378): branch protection does not require a branch
+  # to be up to date before merging, so the tree that lands on main is often one no pull-request
+  # run has seen. Without this, main's (and so a release tag's) status on this platform was
+  # never measured, only inherited from runs on other trees.
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
