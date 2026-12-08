@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.text.style.TextAlign
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.Facet
@@ -141,7 +142,10 @@ fun GutterView(session: EditorSession, lineNumber: Int, modifier: Modifier = Mod
                     modifier = Modifier.width(theme.layout.customGutterWidth)
                         .let { mod ->
                             if (clickHandler != null) {
-                                mod.clickable {
+                                // Upstream's gutter elements are not tabbable, so a cell
+                                // must not be a focus stop: one would catch the Tab that
+                                // tab-focus mode leaves to focus traversal (#620).
+                                mod.focusProperties { canFocus = false }.clickable {
                                     clickHandler(session, line.from.value)
                                 }
                             } else {

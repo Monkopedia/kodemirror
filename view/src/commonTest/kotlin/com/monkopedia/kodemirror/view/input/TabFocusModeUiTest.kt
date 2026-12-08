@@ -46,7 +46,10 @@ import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.EditorSessionImpl
+import com.monkopedia.kodemirror.view.GutterConfig
+import com.monkopedia.kodemirror.view.GutterType
 import com.monkopedia.kodemirror.view.KodeMirror
+import com.monkopedia.kodemirror.view.gutter
 import com.monkopedia.kodemirror.view.keymapOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -117,5 +120,51 @@ class TabFocusModeUiTest {
         assertEquals("  a", impl.state.doc.toString(), "in tab-focus mode Tab does not indent")
         assertFalse(impl.hasFocus, "focus left the editor")
         assertTrue(nextFocused, "and moved to the next focusable")
+    }
+
+    @Test
+    fun tabSkipsClickableGutterCells() = runComposeUiTest {
+        // A gutter with a click handler, as foldGutter() has: its cells must not be focus stops,
+        // or tab-focus mode moves focus onto an invisible cell inside the editor.
+        val clickableGutter = gutter(
+            GutterConfig(
+                type = GutterType.Custom("clickable"),
+                lineMarker = { _, _ -> null },
+                lineMarkerClick = { _, _ -> true }
+            )
+        )
+        val state = EditorState.create(
+            EditorStateConfig(
+                doc = "a".asDoc(),
+                extensions = ExtensionList(listOf(clickableGutter, keymapOf(indentWithTab)))
+            )
+        )
+        val impl = EditorSession(state) as EditorSessionImpl
+        var nextFocused = false
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(Modifier.requiredSize(400.dp, 300.dp)) {
+                    Box(Modifier.requiredSize(400.dp, 200.dp)) { KodeMirror(session = impl) }
+                    Box(
+                        Modifier.requiredSize(10.dp, 10.dp)
+                            .onFocusChanged { nextFocused = it.isFocused }.focusable()
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("KodeMirror").performMouseInput { click(Offset(200f, 5f)) }
+        waitForIdle()
+        assertTrue(impl.hasFocus)
+        impl.setTabFocusMode(true)
+
+        onNodeWithTag("KodeMirror_input").performKeyInput {
+            keyDown(Key.Tab)
+            keyUp(Key.Tab)
+        }
+        waitForIdle()
+        assertEquals("a", impl.state.doc.toString())
+        assertFalse(impl.hasFocus, "focus left the editor")
+        assertTrue(nextFocused, "and moved to the next focusable, not a gutter cell")
     }
 }

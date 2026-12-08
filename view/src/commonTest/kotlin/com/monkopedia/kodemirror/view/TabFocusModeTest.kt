@@ -113,10 +113,18 @@ class TabFocusModeTest {
 
         clock = 1000L
         s.setTabFocusMode(2000L)
+        // Each key is checked on its own: an unhandled Escape re-arms the mode, so pressing
+        // Escape after the modifiers would hide a modifier that had ended it.
         s.press("Shift")
+        assertTrue(s.tabFocusMode > 0, "Shift keeps a temporary mode")
         s.press("Control")
-        s.press("Escape")
-        assertTrue(s.tabFocusMode > 0, "modifiers and Escape keep a temporary mode")
+        assertTrue(s.tabFocusMode > 0, "Control keeps a temporary mode")
+        // A handled Escape never reaches the built-in handler that re-arms the mode, so this
+        // checks that Escape itself does not end it (upstream exempts keyCode 27).
+        escapeHandled = true
+        assertTrue(s.press("Escape"))
+        assertTrue(s.tabFocusMode > 0, "a handled Escape keeps a temporary mode")
+        escapeHandled = false
         s.press("a")
         assertEquals(-1L, s.tabFocusMode, "any other key ends it")
         s.press("Tab")
