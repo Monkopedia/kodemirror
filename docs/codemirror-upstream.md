@@ -122,6 +122,50 @@ by Vadim Demedes (MIT license), fetched at commit HEAD as of 2026-04-08.
 
 *Versions recorded 2026-03-05 — the latest npm releases at time of porting.*
 
+### Grammar Tables
+
+Each `:lang-*` module's Lezer parser tables (`states`, `stateData`, `goto`, `nodeNames`,
+`tokenData`, `maxTerm`, `repeatNodeCount`, `tokenPrec`) and its hand-ported structured fields
+(`topRules`, `skippedNodes`, `dynamicPrecedences`, `nodeProps`, compared as canonical JSON) come from
+the npm package below. `.github/parser-tables.json` records the version and the SHA-256 of each one
+as found in that package's `dist/index.js`. CI's `parser_tables.py check` finds every module with a `ParserSpec(` from
+the sources, and fails if one has no manifest entry, if an entry lacks a table, or if a Kotlin table
+no longer matches (#370). The only way to skip a module is a commented `EXCLUDED` entry in the
+script.
+
+When the tables come from a `@lezer/*` grammar, the target is the version that npm resolves for
+the pinned `@codemirror/lang-*` package. A module whose tables are behind that version lacks
+upstream's later grammar fixes, even though its own tests pass.
+
+To regenerate a module from a new version, run `python3 .github/scripts/parser_tables.py apply
+<module> <package> <version>`. It rewrites the tables and the manifest. Term constants,
+specializer maps, external tokenizers, highlighting and the other spec fields still have to be
+ported by hand from the same version.
+
+| Kodemirror Module | Grammar Package | Tables Version | npm Resolves |
+|---|---|---|---|
+| `:lang-angular` | `@codemirror/lang-angular` | 0.1.4 | (same package) |
+| `:lang-cpp` | `@lezer/cpp` | 1.1.6 | 1.1.6 (`^1.0.0`) |
+| `:lang-css` | `@lezer/css` | 1.3.9 | 1.3.9 (`^1.1.7`) |
+| `:lang-go` | `@lezer/go` | 1.0.1 | 1.0.1 (`^1.0.0`) |
+| `:lang-grammar` | `@lezer/lezer` | 1.1.3 | 1.1.3 (`^1.0.0`) |
+| `:lang-html` | `@lezer/html` | 1.3.13 | 1.3.13 (`^1.3.12`) |
+| `:lang-java` | `@lezer/java` | 1.2.1 | 1.2.1 (`^1.0.0`) |
+| `:lang-javascript` | `@lezer/javascript` | 1.5.7 | 1.5.7 (`^1.0.0`) |
+| `:lang-jinja` | `@codemirror/lang-jinja` | 6.0.0 | (same package) |
+| `:lang-json` | `@lezer/json` | 1.0.3 | 1.0.3 (`^1.0.0`) |
+| `:lang-less` | `@codemirror/lang-less` | 6.0.2 | (same package) |
+| `:lang-liquid` | `@codemirror/lang-liquid` | 6.3.2 | (same package) |
+| `:lang-php` | `@lezer/php` | 1.0.6 | 1.0.6 (`^1.0.0`) |
+| `:lang-python` | `@lezer/python` | 1.1.20 | 1.1.20 (`^1.1.4`) |
+| `:lang-rust` | `@lezer/rust` | 1.0.3 | 1.0.3 (`^1.0.0`) |
+| `:lang-sass` | `@lezer/sass` | 1.1.0 | 1.1.0 (`^1.0.0`) |
+| `:lang-sql` | `@codemirror/lang-sql` | 6.10.0 | (same package) |
+| `:lang-vue` | `@codemirror/lang-vue` | 0.1.3 | (same package) |
+| `:lang-wast` | `@codemirror/lang-wast` | 6.0.2 | (same package) |
+| `:lang-xml` | `@lezer/xml` | 1.0.6 | 1.0.6 (`^1.0.0`) |
+| `:lang-yaml` | `@lezer/yaml` | 1.0.4 | 1.0.4 (`^1.0.0`) |
+
 ## Test Infrastructure
 
 | Component | Tool |

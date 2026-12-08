@@ -53,7 +53,7 @@ val rustHighlighting = styleTags(
             t.macroName,
         "\"!\"" to t.macroName,
         "UpdateOp" to t.updateOperator,
-        "LineComment" to t.lineComment,
+        "LineComment Shebang" to t.lineComment,
         "BlockComment" to t.blockComment,
         "Integer" to t.integer,
         "Float" to t.float,
