@@ -24,10 +24,12 @@ import com.monkopedia.kodemirror.state.EditorStateConfig
 import com.monkopedia.kodemirror.state.Extension
 import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.SelectionSpec
+import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.state.languageData
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -148,5 +150,33 @@ class LanguageDataCompletionTest {
             "status=${completionStatus(session.state)} " +
                 "[${currentCompletions(session.state).joinToString(",") { it.label }}]"
         )
+    }
+
+    @Test
+    fun aListSourceIsIdentifiedByItsListInstance() {
+        // Upstream caches list sources by array identity (SourceCache), so two different lists
+        // are two sources, and one list is the same source on every transaction. Against
+        // 6.20.1: [beta] at 6, then an empty transaction keeps the CompletionState.
+        val alpha = listOf("alpha")
+        val beta = listOf("beta")
+        val twoLists: Extension = languageData.of { _, pos, _ ->
+            listOf(mapOf("autocomplete" to if (pos.value < 4) alpha else beta))
+        }
+        val session = completionSession("        ", cursor = 2, extensions = listOf(twoLists))
+        fun status() = "status=${completionStatus(session.state)} " +
+            "[${currentCompletions(session.state).joinToString(",") { it.label }}]"
+
+        startCompletion(session)
+        assertEquals("status=active [alpha]", status())
+        closeCompletion(session)
+        assertEquals("status=null []", status())
+
+        session.dispatch(TransactionSpec(selection = SelectionSpec.CursorSpec(DocPos(6))))
+        startCompletion(session)
+        assertEquals("status=active [beta]", status())
+
+        val before = session.state.field(completionStateField)
+        session.dispatch(TransactionSpec())
+        assertSame(before, session.state.field(completionStateField))
     }
 }
