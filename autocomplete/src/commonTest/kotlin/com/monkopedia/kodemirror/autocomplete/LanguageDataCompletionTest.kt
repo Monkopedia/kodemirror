@@ -26,8 +26,6 @@ import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.SelectionSpec
 import com.monkopedia.kodemirror.state.asDoc
 import com.monkopedia.kodemirror.state.languageData
-import com.monkopedia.kodemirror.view.EditorSession
-import com.monkopedia.kodemirror.view.hostViewPlugins
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runCurrent
@@ -60,7 +58,8 @@ class LanguageDataCompletionTest {
         open(cursor, cursor, *extensions)
 
     private fun open(anchor: Int, head: Int, vararg extensions: Extension): String {
-        val session = EditorSession(
+        // The completion plugin runs the queries (#422), so the session hosts it.
+        val session = PluginSession(
             EditorState.create(
                 EditorStateConfig(
                     doc = "aa      ".asDoc(),
@@ -120,7 +119,7 @@ class LanguageDataCompletionTest {
     @Test
     fun asyncOverrideAloneReplacesTheLanguageData() = runTest {
         // The async path needs the session's scope; the async source answers nothing.
-        val session = EditorSession(
+        val session = PluginSession(
             EditorState.create(
                 EditorStateConfig(
                     doc = "aa      ".asDoc(),
@@ -139,9 +138,9 @@ class LanguageDataCompletionTest {
                         )
                     )
                 )
-            )
+            ),
+            backgroundScope
         )
-        hostViewPlugins(session, backgroundScope)
         startCompletion(session)
         runCurrent()
         assertEquals(
