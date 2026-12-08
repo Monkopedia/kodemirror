@@ -323,6 +323,25 @@ class VersionDerivation(unittest.TestCase):
         with self.assertRaises(changelog.Failure):
             changelog.derive_version(self.root)
 
+    def test_an_empty_version_does_not_read_the_next_line(self):
+        # `\s*` used to match the newline, yielding 'kotlin.code.style=official'.
+        self.file.write_text("version=\nkotlin.code.style=official\n", encoding="utf-8")
+        with self.assertRaises(changelog.Failure):
+            changelog.derive_version(self.root)
+
+    def test_only_the_form_deploy_reads_is_accepted(self):
+        # deploy.yml's sed reads only `version=X.Y.Z`; a spaced or indented line
+        # would publish and then fail the release job, so reject it per PR.
+        for line in ("version = 9.9.9", "version= 9.9.9", "  version=9.9.9"):
+            with self.subTest(line=line):
+                self.file.write_text(line + "\n", encoding="utf-8")
+                with self.assertRaises(changelog.Failure):
+                    changelog.read_version(self.root)
+
+    def test_check_reads_the_version_even_when_it_is_a_snapshot(self):
+        self.file.write_text("version=9.9.9-SNAPSHOT\r\n", encoding="utf-8")
+        self.assertEqual(changelog.read_version(self.root), "9.9.9-SNAPSHOT")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
