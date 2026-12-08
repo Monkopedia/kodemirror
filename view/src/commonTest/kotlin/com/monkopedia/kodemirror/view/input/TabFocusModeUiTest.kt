@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,6 +52,7 @@ import com.monkopedia.kodemirror.view.GutterType
 import com.monkopedia.kodemirror.view.KodeMirror
 import com.monkopedia.kodemirror.view.gutter
 import com.monkopedia.kodemirror.view.keymapOf
+import com.monkopedia.kodemirror.view.withOs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -62,8 +64,22 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class TabFocusModeUiTest {
+    /** Off the mac family the toggle is Ctrl-m. */
     @Test
-    fun tabMovesFocusOnlyInTabFocusMode() = runComposeUiTest {
+    fun tabMovesFocusOnlyInTabFocusMode_offMacFamily() =
+        assertTabMovesFocusAfterToggle(os = "Linux", listOf(Key.CtrlLeft))
+
+    /** On the mac family (macOS, iOS) the toggle resolves to its `mac` key, Shift-Alt-m. */
+    @Test
+    fun tabMovesFocusOnlyInTabFocusMode_onMacFamily() =
+        assertTabMovesFocusAfterToggle(os = "iOS", listOf(Key.ShiftLeft, Key.AltLeft))
+
+    private fun assertTabMovesFocusAfterToggle(os: String, toggleModifiers: List<Key>) =
+        runComposeUiTest {
+            withOs(os) { tabMovesFocusAfterToggle(toggleModifiers) }
+        }
+
+    private fun ComposeUiTest.tabMovesFocusAfterToggle(toggleModifiers: List<Key>) {
         var session: EditorSession? = null
         var nextFocused = false
         setContent {
@@ -106,10 +122,10 @@ class TabFocusModeUiTest {
         assertTrue(impl.hasFocus)
 
         onNodeWithTag("KodeMirror_input").performKeyInput {
-            keyDown(Key.CtrlLeft)
+            toggleModifiers.forEach { keyDown(it) }
             keyDown(Key.M)
             keyUp(Key.M)
-            keyUp(Key.CtrlLeft)
+            toggleModifiers.reversed().forEach { keyUp(it) }
         }
         waitForIdle()
         onNodeWithTag("KodeMirror_input").performKeyInput {

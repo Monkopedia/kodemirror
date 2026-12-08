@@ -27,6 +27,7 @@ import com.monkopedia.kodemirror.state.ExtensionList
 import com.monkopedia.kodemirror.state.asDoc
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -153,16 +154,47 @@ class TabFocusModeTest {
     }
 
     @Test
-    fun defaultKeymapBindsCtrlMToToggle() {
+    fun defaultKeymapBindsToggle() {
         val binding = defaultKeymap.single { it.run === toggleTabFocusMode }
         assertEquals("Ctrl-m", binding.key)
         assertEquals("Shift-Alt-m", binding.mac)
+    }
+
+    /**
+     * Off the mac family the toggle is Ctrl-m. The chords go through [pressResolved], the
+     * normalising keymap dispatch every Compose key event takes (and the only one Apple targets
+     * use); see [shiftAltMTogglesOnMacFamily].
+     */
+    @Test
+    fun ctrlMTogglesOffMacFamily() = withOs("Linux") {
         val s = session()
-        assertTrue(s.press("m", ctrl = true))
+        s.pressResolved("Shift-Alt-m")
+        assertEquals(-1L, s.tabFocusMode, "Shift-Alt-m is the mac chord only")
+        s.pressResolved("Ctrl-m")
         assertEquals(0L, s.tabFocusMode)
         s.press("Tab")
         assertEquals(0, tabs)
-        s.press("m", ctrl = true)
+        // The browser's raw keydown path binds Ctrl-m too.
+        assertTrue(s.press("m", ctrl = true))
+        assertEquals(-1L, s.tabFocusMode)
+    }
+
+    /**
+     * On the mac family (macOS and iOS, as `platformOsName()` reports them) the binding resolves
+     * to its `mac` key, as upstream's `keymap` does, so Shift-Alt-m toggles and Ctrl-m is unbound.
+     */
+    @Test
+    fun shiftAltMTogglesOnMacFamily() = withOs("iOS") {
+        val s = session()
+        s.pressResolved("Ctrl-m")
+        assertEquals(-1L, s.tabFocusMode, "Ctrl-m is unbound on the mac family")
+        assertFalse(s.press("m", ctrl = true), "on the raw keydown path too")
+        assertEquals(-1L, s.tabFocusMode)
+        s.pressResolved("Shift-Alt-m")
+        assertEquals(0L, s.tabFocusMode)
+        s.press("Tab")
+        assertEquals(0, tabs)
+        s.pressResolved("Shift-Alt-m")
         assertEquals(-1L, s.tabFocusMode)
     }
 }
