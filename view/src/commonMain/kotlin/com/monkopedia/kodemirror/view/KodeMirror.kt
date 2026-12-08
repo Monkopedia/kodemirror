@@ -320,12 +320,16 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
             if (!impl.hasFocus) return@handler false
             // A browser Tab in tab-focus mode never reaches Compose: when focus has
             // somewhere else to go in the composition it moves there and the Tab is
-            // prevented; otherwise the browser's own traversal takes focus out of the
-            // canvas, which is upstream's behaviour (#620). Left to Compose instead,
-            // the hidden text field would consume the Tab and trap the keyboard.
+            // prevented; otherwise the editor lets go of focus and the browser's own
+            // traversal takes it out of the canvas, which is upstream's behaviour
+            // (#620). Left to Compose instead, the hidden text field would consume the
+            // Tab and trap the keyboard, and an editor that kept Compose focus would
+            // pull DOM focus straight back to its textarea.
             if (key == "Tab" && impl.tabFocusKeydown(key)) {
                 platformStopKeyPropagation()
-                return@handler focusManager.tabOutOf(impl, back = shift)
+                if (focusManager.tabOutOf(impl, back = shift)) return@handler true
+                focusManager.clearFocus()
+                return@handler false
             }
             pendingEcho[0] = null
             val handled = handleRawKeyEvent(session, key, ctrl, alt, meta, shift)

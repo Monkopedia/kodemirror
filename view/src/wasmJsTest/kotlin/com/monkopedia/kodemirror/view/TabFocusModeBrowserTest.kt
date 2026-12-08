@@ -109,6 +109,8 @@ class TabFocusModeBrowserTest {
         assertEquals(0, bodyTabKeyDown(), "not prevented, and kept from Compose")
         waitForIdle()
         assertEquals("  a", impl.state.doc.toString(), "nothing inserted")
+        // Holding on to Compose focus would pull DOM focus back from wherever the browser put it.
+        assertFalse(impl.hasFocus, "the editor let go of focus")
     }
 
     @Test
