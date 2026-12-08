@@ -497,11 +497,16 @@ internal fun handleRawKeyEvent(
             if (result) return true
         }
 
-        // Shift variant: key matches without Shift, call binding.shift
+        // Shift variant: key matches without Shift, call binding.shift. Upstream reaches it
+        // through the same base-name fallback too ("B" with Ctrl+Shift tries "Ctrl-Shift-b",
+        // where buildKeymap registers `shift` for {key: "Ctrl-b", shift}).
         if (shift &&
             nameWithoutShift != null &&
             binding.shift != null &&
-            bindingKey == nameWithoutShift
+            (
+                bindingKey == nameWithoutShift ||
+                    bindingKey == physicalName?.replace("Shift-", "")
+                )
         ) {
             val result = binding.shift.invoke(view)
             if (result) return true

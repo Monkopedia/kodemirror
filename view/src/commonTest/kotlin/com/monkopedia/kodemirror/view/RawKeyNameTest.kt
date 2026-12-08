@@ -43,7 +43,10 @@ class RawKeyNameTest {
         val alt: Boolean = false,
         val meta: Boolean = false,
         val shift: Boolean = false,
-        val fires: Boolean = true
+        val fires: Boolean = true,
+        // The binding also has a `shift` handler; [ran] says which of the two ran.
+        val withShiftHandler: Boolean = false,
+        val ran: String = if (fires) "run" else "none"
     ) {
         override fun toString(): String {
             val mods = listOfNotNull(
@@ -56,24 +59,35 @@ class RawKeyNameTest {
         }
     }
 
-    private fun session(binding: String, ran: BooleanArray): EditorSession = EditorSession(
+    private fun session(row: Row, ran: Array<String>): EditorSession = EditorSession(
         EditorState.create(
             EditorStateConfig(
                 doc = "".asDoc(),
                 extensions = keymapOf(
-                    KeyBinding(key = binding, run = {
-                        ran[0] = true
-                        true
-                    })
+                    KeyBinding(
+                        key = row.binding,
+                        run = {
+                            ran[0] = "run"
+                            true
+                        },
+                        shift = if (row.withShiftHandler) {
+                            {
+                                ran[0] = "shift"
+                                true
+                            }
+                        } else {
+                            null
+                        }
+                    )
                 )
             )
         )
     )
 
-    private fun fires(row: Row): Boolean = withOs(row.os) {
-        val ran = booleanArrayOf(false)
+    private fun ran(row: Row): String = withOs(row.os) {
+        val ran = arrayOf("none")
         handleRawKeyEvent(
-            session(row.binding, ran),
+            session(row, ran),
             row.key,
             row.ctrl,
             row.alt,
@@ -84,11 +98,13 @@ class RawKeyNameTest {
     }
 
     private fun assertRows(rows: List<Row>) {
-        val wrong = rows.filter { fires(it) != it.fires }
+        val wrong = rows.mapNotNull { row -> ran(row).takeIf { it != row.ran }?.let { row to it } }
         assertTrue(
             wrong.isEmpty(),
-            "fires differs from upstream for:\n" +
-                wrong.joinToString("\n") { "  $it (expected fires=${it.fires})" }
+            "the handler that ran differs from upstream for:\n" +
+                wrong.joinToString("\n") { (row, got) ->
+                    "  $row (expected ${row.ran}, got $got)"
+                }
         )
     }
 
@@ -146,7 +162,58 @@ class RawKeyNameTest {
             ),
             // ... but Ctrl+Alt is not AltGr elsewhere.
             Row("Ctrl-Alt-Shift-k", "K", ctrl = true, alt = true, shift = true),
-            Row("Ctrl-Alt-Shift-k", "K", os = "Mac", ctrl = true, alt = true, shift = true)
+            Row("Ctrl-Alt-Shift-k", "K", os = "Mac", ctrl = true, alt = true, shift = true),
+            // "Darwin" is a mac, not Windows, even though it contains "win".
+            Row("Ctrl-Alt-Shift-k", "K", os = "Darwin", ctrl = true, alt = true, shift = true),
+            // Alt with Meta on a mac is not the typing-Alt case.
+            Row("Alt-Meta-Shift-k", "K", os = "Mac", alt = true, meta = true, shift = true)
+        )
+    )
+
+    @Test
+    fun shiftHandlerRunsForModifierShiftLetter() = assertRows(
+        listOf(
+            // emacsStyleKeymap: {key: "Ctrl-b", shift: selectCharLeft}, and the like.
+            Row("Ctrl-b", "B", ctrl = true, shift = true, withShiftHandler = true, ran = "shift"),
+            Row(
+                "Ctrl-b",
+                "B",
+                os = "Mac",
+                ctrl = true,
+                shift = true,
+                withShiftHandler = true,
+                ran = "shift"
+            ),
+            Row(
+                "Ctrl-b",
+                "B",
+                os = "Windows",
+                ctrl = true,
+                shift = true,
+                withShiftHandler = true,
+                ran = "shift"
+            ),
+            Row("Mod-g", "G", ctrl = true, shift = true, withShiftHandler = true, ran = "shift"),
+            Row(
+                "Mod-g",
+                "G",
+                os = "Mac",
+                meta = true,
+                shift = true,
+                withShiftHandler = true,
+                ran = "shift"
+            ),
+            // Space keeps its binding name in the shift variant.
+            Row(
+                "Ctrl-Space",
+                " ",
+                ctrl = true,
+                shift = true,
+                withShiftHandler = true,
+                ran = "shift"
+            ),
+            // Without Shift the same keydown still runs `run`.
+            Row("Ctrl-b", "b", ctrl = true, withShiftHandler = true, ran = "run")
         )
     )
 
