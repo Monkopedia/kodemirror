@@ -417,26 +417,34 @@ internal fun handleRawKeyEvent(
         key
     }
 
+    // Bindings name the space key "Space", as keyEventToName does.
+    val bindingKeyName = if (normalizedKey == " ") "Space" else normalizedKey
+
     // Build the full key name with modifiers (e.g., "Ctrl-Shift-\")
     val fullName = buildString {
         if (alt) append("Alt-")
         if (ctrl) append("Ctrl-")
         if (meta) append("Meta-")
         if (shift) append("Shift-")
-        append(normalizedKey)
+        append(bindingKeyName)
     }
 
-    // Also build a physical-key fallback name for shifted symbols with
-    // modifiers. When Shift + another modifier is pressed and the key
-    // is a shifted symbol (e.g., "|" from Shift+\), try the unshifted
-    // base character with explicit Shift (e.g., "Ctrl-Shift-\").
+    // Upstream's `base[keyCode]` fallback (runHandlers): with Shift and Ctrl/Alt/Meta held, a
+    // character key also tries its unshifted base with explicit Shift, so "K" reaches
+    // "Ctrl-Shift-k" and "|" (Shift+\) reaches "Ctrl-Shift-\". The DOM keyCode is not passed
+    // here, so the base comes from the character. Like upstream, Ctrl+Alt on Windows (AltGr)
+    // and Alt alone on macOS (typed characters) skip it.
+    val isMac = isMacFamilyOs(currentOs)
+    val isWindows = !isMac && currentOs.contains("win", ignoreCase = true)
     val physicalName: String? = if (
         shift &&
         (ctrl || alt || meta) &&
+        !(isWindows && ctrl && alt) &&
+        !(isMac && alt && !ctrl && !meta) &&
         normalizedKey.length == 1
     ) {
-        val base = UNSHIFTED_SYMBOLS[normalizedKey[0]]
-        if (base != null && base.toString() != normalizedKey) {
+        val base = UNSHIFTED_SYMBOLS[normalizedKey[0]] ?: normalizedKey[0].lowercaseChar()
+        if (base.toString() != normalizedKey) {
             buildString {
                 if (alt) append("Alt-")
                 if (ctrl) append("Ctrl-")
@@ -457,7 +465,7 @@ internal fun handleRawKeyEvent(
             if (alt) append("Alt-")
             if (ctrl) append("Ctrl-")
             if (meta) append("Meta-")
-            append(normalizedKey)
+            append(bindingKeyName)
         }
     } else {
         null
@@ -489,11 +497,16 @@ internal fun handleRawKeyEvent(
             if (result) return true
         }
 
-        // Shift variant: key matches without Shift, call binding.shift
+        // Shift variant: key matches without Shift, call binding.shift. Upstream reaches it
+        // through the same base-name fallback too ("B" with Ctrl+Shift tries "Ctrl-Shift-b",
+        // where buildKeymap registers `shift` for {key: "Ctrl-b", shift}).
         if (shift &&
             nameWithoutShift != null &&
             binding.shift != null &&
-            bindingKey == nameWithoutShift
+            (
+                bindingKey == nameWithoutShift ||
+                    bindingKey == physicalName?.replace("Shift-", "")
+                )
         ) {
             val result = binding.shift.invoke(view)
             if (result) return true
