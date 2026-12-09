@@ -41,6 +41,11 @@ import kotlin.test.assertEquals
  * `Ctrl-b`, `Ctrl-h`, `Ctrl-k`, `Ctrl-t` and friends leave the document and
  * selection exactly where the preceding navigation left them. Those twins are
  * the ones that would catch KodeMirror binding an emacs key by accident.
+ *
+ * The capture ran on Linux. On macOS, upstream's `standardKeymap` *does* include
+ * the emacs bindings (and binds redo as `Mod-Shift-z`, not `Ctrl-Shift-z`), so
+ * the twins whose result is Linux-only run under `withOs(CAPTURE_OS)`, and
+ * [emacsBindingsAndRedoOnTheMacFamily] states what the mac family does instead.
  */
 class KeymapParityTest {
 
@@ -285,7 +290,7 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-t transposes characters"
     @Test
-    fun ctrlTTransposesCharacters() {
+    fun ctrlTTransposesCharacters() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-Home")
         editor.press("ArrowRight", times = 3)
@@ -308,7 +313,7 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-b moves char left"
     @Test
-    fun ctrlBMovesCharLeft() {
+    fun ctrlBMovesCharLeft() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-Home")
         editor.press("ArrowRight", times = 5)
@@ -329,7 +334,7 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-h deletes char backward"
     @Test
-    fun ctrlHDeletesCharBackward() {
+    fun ctrlHDeletesCharBackward() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-Home")
         editor.press("ArrowRight", times = 5)
@@ -339,7 +344,7 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-k kills to end of line"
     @Test
-    fun ctrlKKillsToEndOfLine() {
+    fun ctrlKKillsToEndOfLine() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-Home")
         editor.press("ArrowRight", times = 3)
@@ -349,7 +354,7 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-t transposes characters (emacs)"
     @Test
-    fun ctrlTTransposesCharactersEmacs() {
+    fun ctrlTTransposesCharactersEmacs() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-Home")
         editor.press("ArrowRight", times = 2)
@@ -439,12 +444,45 @@ class KeymapParityTest {
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-Shift-z redoes after undo"
     @Test
-    fun ctrlShiftZRedoesAfterUndo() {
+    fun ctrlShiftZRedoesAfterUndo() = withOs(CAPTURE_OS) {
         val editor = parityEditor()
         editor.press("Ctrl-End")
         editor.type("Y")
         editor.press("Ctrl-z")
         editor.press("Ctrl-Shift-z")
         editor.assertParityCursor(230, doc = PARITY_DOC + "Y")
+    }
+
+    /**
+     * The mac-family counterpart of the Linux-only twins above: upstream's
+     * `standardKeymap` adds `emacsStyleKeymap` under `mac`, and `historyKeymap`
+     * binds redo as `Mod-Shift-z` there, leaving `Ctrl-Shift-z` unbound.
+     */
+    @Test
+    fun emacsBindingsAndRedoOnTheMacFamily() {
+        for (os in listOf("Mac", "iOS")) {
+            withOs(os) {
+                val editor = parityEditor()
+                editor.press("Ctrl-Home")
+                editor.press("ArrowRight", times = 5)
+                editor.pressResolved("Ctrl-b")
+                assertEquals(4, editor.cursorPos, "Ctrl-b moves left on $os")
+                editor.pressResolved("Ctrl-k")
+                assertEquals(
+                    parityDocWithHead("// F", PARITY_LINE_2, PARITY_LINE_3),
+                    editor.state.doc.toString(),
+                    "Ctrl-k kills to line end on $os"
+                )
+
+                val redo = parityEditor()
+                redo.press("Ctrl-End")
+                redo.type("Y")
+                redo.press("Ctrl-z")
+                redo.pressResolved("Ctrl-Shift-z")
+                redo.assertParityCursor(PARITY_DOC_LENGTH)
+                redo.pressResolved("Meta-Shift-z")
+                redo.assertParityCursor(PARITY_DOC_LENGTH + 1, doc = PARITY_DOC + "Y")
+            }
+        }
     }
 }
