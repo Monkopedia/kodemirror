@@ -80,8 +80,11 @@ FRAGMENT_RE = re.compile(r"^(\d+)\.([a-z]+)(?:\.[A-Za-z0-9_-]+)?\.md$")
 # an error: silently skipping an unrecognised name is how an entry gets lost.
 NON_FRAGMENTS = {"README.md", ".gitkeep"}
 
-VERSION_FILE = Path("convention-plugins/src/main/kotlin/kodemirror.library.gradle.kts")
-VERSION_RE = re.compile(r'(?m)^\s*version\s*=\s*"([^"]+)"')
+VERSION_FILE = Path("gradle.properties")
+# The project version's single source, `version=X.Y.Z` in the root gradle.properties (#317).
+# Exactly deploy.yml's sed: `version=` at column 0, horizontal whitespace only after the
+# value, so an empty `version=` can never run on into the next line.
+VERSION_RE = re.compile(r"(?m)^version=(\S*)[ \t]*$")
 
 # First released section in CHANGELOG.md; the new section is inserted above it.
 SECTION_START_RE = re.compile(r"(?m)^## \[")
@@ -179,17 +182,27 @@ def render_section(version: str, date: str, fragments) -> str:
     return "".join(out)
 
 
-def derive_version(root: Path) -> str:
-    """Read the version from the build, and fail loudly rather than emptily."""
+def read_version(root: Path) -> str:
+    """Read the build's version line, and fail loudly rather than emptily."""
     path = root / VERSION_FILE
     if not path.is_file():
         raise Failure(f"cannot derive version: {path} does not exist")
     match = VERSION_RE.search(path.read_text(encoding="utf-8"))
     if not match:
-        raise Failure(f"cannot derive version: no `version = \"...\"` in {path}")
-    version = match.group(1).strip()
+        raise Failure(
+            f"cannot derive version: no `version=X.Y.Z` line in {path} (exactly that "
+            "form, unindented and with no spaces around `=`: it is all deploy.yml reads)"
+        )
+    version = match.group(1)
     if not version:
         raise Failure(f"cannot derive version: empty version in {path}")
+    return version
+
+
+def derive_version(root: Path) -> str:
+    """The version to release: the build's version, which must not be a snapshot."""
+    version = read_version(root)
+    path = root / VERSION_FILE
     if version.endswith("-SNAPSHOT"):
         raise Failure(
             f"{path} still reads {version}. Drop the -SNAPSHOT suffix first "
@@ -350,6 +363,8 @@ def main(argv: list[str]) -> int:
             print(f"  #{issue:<5} {section:<14} {path.name}")
         current = (root / "CHANGELOG.md").read_text(encoding="utf-8")
         verify_no_unreleased_section(current)
+        # Every PR, so a line deploy.yml cannot read fails here, not after publishing.
+        print(f"{VERSION_FILE}: version {read_version(root)}")
         # Printed either way, so a log reader can see whether the comparison
         # actually happened -- a silently skipped guard is the failure mode this
         # whole check exists to close.

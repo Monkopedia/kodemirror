@@ -40,7 +40,7 @@ plugins {
 }
 
 group = "com.monkopedia.kodemirror"
-version = "0.3.7"
+// `version` comes from the root gradle.properties, shared with the BOM (#317).
 
 android {
     namespace = "com.monkopedia.kodemirror.${project.name.replace("-", ".")}"

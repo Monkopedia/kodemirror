@@ -85,8 +85,18 @@ jobs:
       - name: Start memory sampler
         run: .github/scripts/mem-sampler.sh 30 mem.log > /dev/null 2>&1 &
       # `:kodemirror-bom:verifyBomCoverage` checks the generated BOM POM against the set of
-      # modules that publish, failing on drift in either direction (#244). It is named here
-      # because this job does not run `check`.
+      # modules that publish, failing on drift in either direction (#244), and fails if any
+      # constrained `<version>` differs from the BOM's own version (#300) or the POM constrains
+      # nothing at all (#325). It is named here because this job does not run `check`.
+      #
+      # `verifyClassFileVersion` reads the class-file version of every module's published jvm jar
+      # and Android release AAR and fails above class 55, the declared Java 11 floor (#307): #237
+      # shipped class 65 while the build script said 11, so it reads the artifacts, not the
+      # configuration.
+      #
+      # The desktop samples name their JVM target `desktop`, so no `jvmTest`-style name matches
+      # them; they are named explicitly so `:samples:editor` compiles and the showcase's
+      # `desktopTest` regression guard for the Line Wrapping demo crash runs (#246).
       #
       # `ktlintCheck` and `spotlessCheck` are named for the same reason, and are named *here*
       # rather than in a job of their own because this job gates `check`, the only Linux job in
@@ -103,6 +113,8 @@ jobs:
       - name: Lint and test (JVM + Android)
         run: >-
           ./gradlew apiCheck ktlintCheck spotlessCheck jvmTest :kodemirror-bom:verifyBomCoverage
+          verifyClassFileVersion
+          :samples:editor:compileKotlinDesktop :samples:showcase:desktopTest
           -Dkotlin.daemon.jvmargs="-Xmx4g"
           -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8"
           :view:verifyRoborazziJvm

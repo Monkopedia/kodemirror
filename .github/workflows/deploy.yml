@@ -68,9 +68,15 @@ jobs:
     - name: Create GitHub Release
       run: |
         set -euo pipefail
-        # Detect the published version from the build files (never hardcode).
-        VERSION=$(grep -E '^version = ' kodemirror-bom/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+        # Detect the published version from its single source, `version=` in gradle.properties
+        # (#317); never hardcode. An empty or malformed value fails the job rather than tagging
+        # or releasing something odd.
+        VERSION=$(sed -nE 's/^version=([^[:space:]]+)[[:space:]]*$/\1/p' gradle.properties)
         echo "Detected version: $VERSION"
+        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+          echo "::error::Could not read a version from gradle.properties (got '$VERSION')."
+          exit 1
+        fi
 
         # Only final releases get a GitHub Release; skip pre-release versions.
         case "$VERSION" in
