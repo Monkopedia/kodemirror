@@ -25,7 +25,9 @@ import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentString
 import com.monkopedia.kodemirror.language.matchBrackets
 import com.monkopedia.kodemirror.language.syntaxTree
+import com.monkopedia.kodemirror.lezer.common.NodeIterator
 import com.monkopedia.kodemirror.lezer.common.NodeProp
+import com.monkopedia.kodemirror.lezer.common.SyntaxNode
 import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.CharCategory
@@ -42,259 +44,434 @@ import com.monkopedia.kodemirror.state.countColumn
 import com.monkopedia.kodemirror.state.endPos
 import com.monkopedia.kodemirror.state.findClusterBreak
 import com.monkopedia.kodemirror.state.jsRegex
+import com.monkopedia.kodemirror.view.Direction
 import com.monkopedia.kodemirror.view.EditorSession
 import com.monkopedia.kodemirror.view.atomicRanges
-import com.monkopedia.kodemirror.view.groupAt
 import com.monkopedia.kodemirror.view.moveByChar
 import com.monkopedia.kodemirror.view.moveByGroup
-import com.monkopedia.kodemirror.view.moveBySubword
 import com.monkopedia.kodemirror.view.moveVertically
 
-/**
- * Map over all selection ranges, dispatch the new selection.
- */
+// Selection helpers, as upstream's `updateSel`, `setSel`, `moveSel`, `rangeEnd` and `extendSel`.
+
 private fun updateSel(
-    view: EditorSession,
-    how: (SelectionRange, EditorSession) -> SelectionRange
-): Boolean {
-    val state = view.state
-    val newRanges = state.selection.ranges.map { how(it, view) }
-    val newSel = EditorSelection.create(newRanges, state.selection.mainIndex)
-    if (newSel == state.selection) return false
-    view.dispatch(
-        TransactionSpec(
-            selection = SelectionSpec.EditorSelectionSpec(newSel),
-            scrollIntoView = true,
-            userEvent = "select"
-        )
-    )
+    sel: EditorSelection,
+    by: (SelectionRange) -> SelectionRange
+): EditorSelection = EditorSelection.create(sel.ranges.map(by), sel.mainIndex)
+
+private fun setSel(selection: EditorSelection): TransactionSpec = TransactionSpec(
+    selection = SelectionSpec.EditorSelectionSpec(selection),
+    scrollIntoView = true,
+    userEvent = "select"
+)
+
+/** Replace each range by [how]; false, with nothing dispatched, when no range changes. */
+private fun moveSel(view: EditorSession, how: (SelectionRange) -> SelectionRange): Boolean {
+    val selection = updateSel(view.state.selection, how)
+    if (selection.eq(view.state.selection, includeAssoc = true)) return false
+    view.dispatch(setSel(selection))
     return true
 }
 
-// --- Cursor movement commands ---
+/** The cursor a non-empty [range] collapses to when moving [forward]. */
+private fun rangeEnd(range: SelectionRange, forward: Boolean): SelectionRange =
+    EditorSelection.cursor(if (forward) range.to else range.from)
 
-/** Move cursor one character to the left. */
-val cursorCharLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByChar(view.state, sel, forward = false) }
-}
-
-/** Move cursor one character to the right. */
-val cursorCharRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByChar(view.state, sel, forward = true) }
-}
-
-/**
- * Move cursor one character forward (logical direction).
- *
- * In left-to-right text this is the same as [cursorCharRight].
- * The distinction matters in bidirectional text where forward
- * follows document order rather than visual order.
- */
-val cursorCharForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByChar(view.state, sel, forward = true) }
-}
-
-/**
- * Move cursor one character backward (logical direction).
- *
- * @see cursorCharForward
- */
-val cursorCharBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByChar(view.state, sel, forward = false) }
-}
-
-/**
- * Move cursor one character forward by logical string index,
- * using grapheme cluster breaks for boundary detection.
- */
-val cursorCharForwardLogical: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        byCharLogical(view.state, sel, forward = true, extend = false)
-    }
-}
-
-/**
- * Move cursor one character backward by logical string index,
- * using grapheme cluster breaks for boundary detection.
- */
-val cursorCharBackwardLogical: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        byCharLogical(view.state, sel, forward = false, extend = false)
-    }
-}
-
-/** Move cursor one word group to the left. */
-val cursorGroupLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByGroup(view.state, sel, forward = false) }
-}
-
-/** Move cursor one word group to the right. */
-val cursorGroupRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByGroup(view.state, sel, forward = true) }
-}
-
-/**
- * Move cursor one word group forward (logical direction).
- *
- * @see cursorGroupLeft
- */
-val cursorGroupForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByGroup(view.state, sel, forward = true) }
-}
-
-/**
- * Move cursor one word group backward (logical direction).
- *
- * @see cursorGroupLeft
- */
-val cursorGroupBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> moveByGroup(view.state, sel, forward = false) }
-}
-
-/**
- * Move cursor to the start of the next word group (Windows
- * convention). Unlike [cursorGroupForward] which stops at the
- * end of the current group, this skips past trailing whitespace
- * and stops at the beginning of the next word.
- */
-val cursorGroupForwardWin: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveToGroupStart(view.state, sel, forward = true, extend = false)
-    }
-}
-
-/**
- * Move cursor to the nearest syntax boundary in the left
- * direction. Tries bracket matching first; if no bracket
- * match is found, walks the syntax tree to find the nearest
- * enclosing node boundary.
- */
-val cursorSyntaxLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySyntax(view.state, sel, forward = false)
-    }
-}
-
-/**
- * Move cursor to the nearest syntax boundary in the right
- * direction.
- *
- * @see cursorSyntaxLeft
- */
-val cursorSyntaxRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySyntax(view.state, sel, forward = true)
-    }
-}
-
-/** Move cursor one line up. */
-val cursorLineUp: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v -> moveVertically(v, sel, forward = false) }
-}
-
-/** Move cursor one line down. */
-val cursorLineDown: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v -> moveVertically(v, sel, forward = true) }
-}
-
-/** Move cursor to the start of the current line. */
-val cursorLineStart: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.cursor(line.from)
-    }
-}
-
-/** Move cursor to the end of the current line. */
-val cursorLineEnd: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.cursor(line.to)
-    }
-}
-
-/**
- * Move cursor to the line boundary in the forward direction.
- * In the absence of soft line wrapping, this is equivalent to
- * [cursorLineEnd].
- */
-val cursorLineBoundaryForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.cursor(line.to)
-    }
-}
-
-/**
- * Move cursor to the line boundary in the backward direction.
- *
- * Implements "smart home": if the cursor is not already at the first
- * non-whitespace character on the line, it moves there instead of to
- * column 0. If the cursor IS at the first non-whitespace character
- * (or the line has no leading whitespace), it moves to column 0.
- */
-val cursorLineBoundaryBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        // Count leading whitespace
-        val lineText = view.state.doc.sliceString(
-            line.from,
-            DocPos(minOf(line.from.value + 100, line.to.value))
+/** Move each range's head to where [how] puts it, keeping its anchor. */
+private fun extendSel(view: EditorSession, how: (SelectionRange) -> SelectionRange): Boolean {
+    val selection = updateSel(view.state.selection) { range ->
+        val head = how(range)
+        EditorSelection.range(
+            range.anchor,
+            head.head,
+            head.goalColumn,
+            head.bidiLevel?.takeIf {
+                it !=
+                    0
+            }
         )
-        val indent = lineText.takeWhile { it == ' ' || it == '\t' }.length
-        if (indent > 0 && sel.head != line.from + indent) {
-            EditorSelection.cursor(line.from + indent)
+    }
+    if (selection == view.state.selection) return false
+    view.dispatch(setSel(selection))
+    return true
+}
+
+private fun ltrAtCursor(view: EditorSession): Boolean =
+    view.textDirectionAt(view.state.selection.main.head.value) == Direction.LTR
+
+private fun cursorByChar(view: EditorSession, forward: Boolean): Boolean = moveSel(view) { range ->
+    if (range.empty) moveByChar(view, range, forward) else rangeEnd(range, forward)
+}
+
+private fun byCharLogical(
+    state: EditorState,
+    range: SelectionRange,
+    forward: Boolean
+): SelectionRange {
+    var pos = range.head
+    val line = state.doc.lineAt(pos)
+    pos = if (pos == (if (forward) line.to else line.from)) {
+        if (forward) minOf(state.doc.endPos, line.to + 1) else maxOf(DocPos.ZERO, line.from - 1)
+    } else {
+        line.from + findClusterBreak(line.text, pos - line.from, forward)
+    }
+    return EditorSelection.cursor(pos, if (forward) -1 else 1)
+}
+
+private fun moveByCharLogical(view: EditorSession, forward: Boolean): Boolean =
+    moveSel(view) { range ->
+        if (range.empty) byCharLogical(view.state, range, forward) else rangeEnd(range, forward)
+    }
+
+private fun cursorByGroup(view: EditorSession, forward: Boolean): Boolean = moveSel(view) { range ->
+    if (range.empty) moveByGroup(view, range, forward) else rangeEnd(range, forward)
+}
+
+/** Upstream's `toGroupStart`: accept a group, then any spaces, stopping at the next group. */
+private fun toGroupStart(view: EditorSession, pos: DocPos, start: String): (String) -> Boolean {
+    val categorize = view.state.charCategorizer(pos)
+    val cat = categorize(start)
+    var initial = cat != CharCategory.Space
+    return { next ->
+        val nextCat = categorize(next)
+        if (nextCat != CharCategory.Space) {
+            initial && nextCat == cat
         } else {
-            EditorSelection.cursor(line.from)
+            initial = false
+            true
         }
     }
 }
 
+private val wordPunctuation = Regex("[\\W_]")
+
 /**
- * Move cursor to the line boundary on the left side (visual
- * direction). Same as [cursorLineBoundaryBackward] in
- * left-to-right text.
+ * Upstream's `moveBySubword`: a group, split at camel-case boundaries, with word punctuation
+ * (`_` and the like) as a group of its own. Where the platform has a word segmenter
+ * ([segmentWords]), a CJK run is split at its word boundaries, as upstream does with
+ * `Intl.Segmenter`; without one the run moves as one group, as upstream does without it.
  */
+private fun moveBySubword(
+    view: EditorSession,
+    range: SelectionRange,
+    forward: Boolean
+): SelectionRange {
+    val categorize = view.state.charCategorizer(range.from)
+    var cat: CharCategory? = CharCategory.Space
+    var pos = range.from
+    var done = false
+    var sawUpper = false
+    var sawLower = false
+    var steps = 0
+    val step: (String) -> Boolean = step@{ next ->
+        if (done) return@step false
+        pos += if (forward) next.length else -next.length
+        var nextCat: CharCategory? = categorize(next)
+        if (nextCat == CharCategory.Word &&
+            next[0].code < 128 &&
+            wordPunctuation.containsMatchIn(next)
+        ) {
+            nextCat = null // Word punctuation is its own category.
+        }
+        if (cat == CharCategory.Space) cat = nextCat
+        if (cat != nextCat) return@step false
+        if (cat == CharCategory.Word) {
+            if (next.lowercase() == next) {
+                if (!forward && sawUpper) return@step false
+                sawLower = true
+            } else if (sawLower) {
+                if (forward) return@step false
+                done = true
+            } else {
+                if (sawUpper && forward) {
+                    val ahead = view.state.sliceDoc(pos, pos + 1)
+                    if (categorize(ahead) == CharCategory.Word && ahead.lowercase() == ahead) {
+                        return@step false
+                    }
+                }
+                sawUpper = true
+            }
+        }
+        steps++
+        true
+    }
+    val end = moveByChar(view, range, forward) { start ->
+        step(start)
+        step
+    }
+    if (cat == CharCategory.Word &&
+        end.from.value == range.from.value + steps * (if (forward) 1 else -1)
+    ) {
+        val from = minOf(range.head, end.head)
+        val to = maxOf(range.head, end.head)
+        val skipped = view.state.sliceDoc(from, to)
+        if (skipped.length > 1 && skipped.any { it >= '\u4E00' }) {
+            val segments = segmentWords(skipped)
+            if (segments != null && segments.size > 1) {
+                return if (forward) {
+                    EditorSelection.cursor(range.head + segments[1], -1)
+                } else {
+                    EditorSelection.cursor(end.head + segments.last(), 1)
+                }
+            }
+        }
+    }
+    return end
+}
+
+private fun cursorBySubword(view: EditorSession, forward: Boolean): Boolean =
+    moveSel(view) { range ->
+        if (range.empty) moveBySubword(view, range, forward) else rangeEnd(range, forward)
+    }
+
+private val notSpaceOrPunctuation = Regex("[^\\s,.;:]")
+
+private fun interestingNode(
+    state: EditorState,
+    node: SyntaxNode,
+    bracketProp: NodeProp<List<String>>
+): Boolean {
+    if (node.type.prop(bracketProp) != null) return true
+    val len = node.to - node.from
+    return (
+        len > 0 &&
+            (
+                len > 2 ||
+                    notSpaceOrPunctuation.containsMatchIn(
+                        state.sliceDoc(DocPos(node.from), DocPos(node.to))
+                    )
+                )
+        ) ||
+        node.firstChild != null
+}
+
+/** Upstream's `moveBySyntax`: over the next interesting node, or to its matching bracket. */
+private fun moveBySyntax(
+    state: EditorState,
+    start: SelectionRange,
+    forward: Boolean
+): SelectionRange {
+    var pos = syntaxTree(state).resolveInner(start.head.value)
+    val bracketProp = if (forward) NodeProp.closedBy else NodeProp.openedBy
+    var at = start.head.value
+    while (true) {
+        val next = (if (forward) pos.childAfter(at) else pos.childBefore(at)) ?: break
+        if (interestingNode(state, next, bracketProp)) {
+            pos = next
+        } else {
+            at = if (forward) next.to else next.from
+        }
+    }
+    val bracket = pos.type.prop(bracketProp)
+    val match = if (bracket != null) {
+        if (forward) {
+            matchBrackets(
+                state,
+                DocPos(pos.from),
+                1
+            )
+        } else {
+            matchBrackets(state, DocPos(pos.to), -1)
+        }
+    } else {
+        null
+    }
+    val matchEnd = match?.end
+    val newPos = if (match != null && match.matched && matchEnd != null) {
+        if (forward) matchEnd.to else matchEnd.from
+    } else {
+        DocPos(if (forward) pos.to else pos.from)
+    }
+    return EditorSelection.cursor(newPos, if (forward) -1 else 1)
+}
+
+private fun cursorByLine(view: EditorSession, forward: Boolean): Boolean = moveSel(view) { range ->
+    if (!range.empty) {
+        rangeEnd(range, forward)
+    } else {
+        val moved = moveVertically(view, range, forward)
+        if (moved.head != range.head) moved else moveToLineBoundary(view, range, forward)
+    }
+}
+
+/**
+ * Upstream's `EditorView.moveToLineBoundary` without its wrap-point branch: the start or end of the
+ * line. Upstream finds wrap points through the line wrapping facet and coordinates, which the port
+ * also has (`lineWrapping`, `coordsAtPos`, `posAtCoords`); porting that branch is #606.
+ */
+private fun moveToLineBoundary(
+    view: EditorSession,
+    start: SelectionRange,
+    forward: Boolean
+): SelectionRange {
+    val line = view.state.doc.lineAt(start.head)
+    return EditorSelection.cursor(if (forward) line.to else line.from, if (forward) -1 else 1)
+}
+
+private val leadingSpace = Regex("^\\s*")
+
+/** Upstream's `moveByLineBoundary`: the line edge, or going backward the end of its indentation. */
+private fun moveByLineBoundary(
+    view: EditorSession,
+    start: SelectionRange,
+    forward: Boolean
+): SelectionRange {
+    val line = view.state.doc.lineAt(start.head)
+    var moved = moveToLineBoundary(view, start, forward)
+    if (!forward && moved.head == line.from && line.length > 0) {
+        val text = view.state.sliceDoc(line.from, minOf(line.from + 100, line.to))
+        val space = leadingSpace.find(text)?.value?.length ?: 0
+        if (space > 0 &&
+            start.head != line.from + space
+        ) {
+            moved = EditorSelection.cursor(line.from + space)
+        }
+    }
+    return moved
+}
+
+// --- Cursor movement commands ---
+
+/** Move the selection one character to the left (backward in left-to-right text). */
+val cursorCharLeft: (EditorSession) -> Boolean = { view ->
+    cursorByChar(view, !ltrAtCursor(view))
+}
+
+/** Move the selection one character to the right. */
+val cursorCharRight: (EditorSession) -> Boolean = { view ->
+    cursorByChar(view, ltrAtCursor(view))
+}
+
+/** Move the selection one character forward. */
+val cursorCharForward: (EditorSession) -> Boolean = { view ->
+    cursorByChar(view, true)
+}
+
+/** Move the selection one character backward. */
+val cursorCharBackward: (EditorSession) -> Boolean = { view ->
+    cursorByChar(view, false)
+}
+
+/** Move the selection one character forward, in logical (non-text-direction-aware) string index order. */
+val cursorCharForwardLogical: (EditorSession) -> Boolean = { view ->
+    moveByCharLogical(view, true)
+}
+
+/** Move the selection one character backward, in logical string index order. */
+val cursorCharBackwardLogical: (EditorSession) -> Boolean = { view ->
+    moveByCharLogical(view, false)
+}
+
+/** Move the selection to the left across one group of word or non-word (but also non-space) characters. */
+val cursorGroupLeft: (EditorSession) -> Boolean = { view ->
+    cursorByGroup(view, !ltrAtCursor(view))
+}
+
+/** Move the selection one group to the right. */
+val cursorGroupRight: (EditorSession) -> Boolean = { view ->
+    cursorByGroup(view, ltrAtCursor(view))
+}
+
+/** Move the selection one group forward. */
+val cursorGroupForward: (EditorSession) -> Boolean = { view ->
+    cursorByGroup(view, true)
+}
+
+/** Move the selection one group backward. */
+val cursorGroupBackward: (EditorSession) -> Boolean = { view ->
+    cursorByGroup(view, false)
+}
+
+/**
+ * Move the cursor one group forward in the default Windows style, where it moves to the start of
+ * the next group.
+ */
+val cursorGroupForwardWin: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range ->
+        if (range.empty) {
+            moveByChar(view, range, true) { start -> toGroupStart(view, range.head, start) }
+        } else {
+            rangeEnd(range, true)
+        }
+    }
+}
+
+/** Move the cursor over the next syntactic element to the left. */
+val cursorSyntaxLeft: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> moveBySyntax(view.state, range, !ltrAtCursor(view)) }
+}
+
+/** Move the cursor over the next syntactic element to the right. */
+val cursorSyntaxRight: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> moveBySyntax(view.state, range, ltrAtCursor(view)) }
+}
+
+/** Move the selection one line up. */
+val cursorLineUp: (EditorSession) -> Boolean = { view ->
+    cursorByLine(view, false)
+}
+
+/** Move the selection one line down. */
+val cursorLineDown: (EditorSession) -> Boolean = { view ->
+    cursorByLine(view, true)
+}
+
+/** Move the selection to the start of the line. */
+val cursorLineStart: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> EditorSelection.cursor(view.state.doc.lineAt(range.head).from, 1) }
+}
+
+/** Move the selection to the end of the line. */
+val cursorLineEnd: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> EditorSelection.cursor(view.state.doc.lineAt(range.head).to, -1) }
+}
+
+/** Move the selection to the next line wrap point, or to the end of the line if there isn't one left on this line. */
+val cursorLineBoundaryForward: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> moveByLineBoundary(view, range, true) }
+}
+
+/**
+ * Move the selection to the previous line wrap point, or failing that to the start of the line. If
+ * the line is indented, and the cursor isn't already at the end of the indentation, this moves to
+ * the end of the indentation instead of the start of the line.
+ */
+val cursorLineBoundaryBackward: (EditorSession) -> Boolean = { view ->
+    moveSel(view) { range -> moveByLineBoundary(view, range, false) }
+}
+
+/** Move the selection one line wrap point to the left. */
 val cursorLineBoundaryLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.cursor(line.from)
-    }
+    moveSel(view) { range -> moveByLineBoundary(view, range, !ltrAtCursor(view)) }
 }
 
-/**
- * Move cursor to the line boundary on the right side (visual
- * direction). Same as [cursorLineBoundaryForward] in
- * left-to-right text.
- */
+/** Move the selection one line wrap point to the right. */
 val cursorLineBoundaryRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.cursor(line.to)
-    }
+    moveSel(view) { range -> moveByLineBoundary(view, range, ltrAtCursor(view)) }
 }
 
-/** Move cursor to the start of the document. */
+/** Move the selection to the start of the document. */
 val cursorDocStart: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { _, _ -> EditorSelection.cursor(DocPos.ZERO) }
+    view.dispatch(setSel(EditorSelection.single(DocPos.ZERO)))
+    true
 }
 
-/** Move cursor to the end of the document. */
+/** Move the selection to the end of the document. */
 val cursorDocEnd: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { _, _ -> EditorSelection.cursor(view.state.doc.endPos) }
+    view.dispatch(setSel(EditorSelection.single(view.state.doc.endPos)))
+    true
 }
 
-/** Move cursor one page up. */
+/** Move the selection one page up. */
 val cursorPageUp: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveByPage(v, sel, forward = false)
+    moveSel(view) { range ->
+        if (range.empty) moveByPage(view, range, forward = false) else rangeEnd(range, false)
     }
 }
 
-/** Move cursor one page down. */
+/** Move the selection one page down. */
 val cursorPageDown: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveByPage(v, sel, forward = true)
+    moveSel(view) { range ->
+        if (range.empty) moveByPage(view, range, forward = true) else rangeEnd(range, true)
     }
 }
 
@@ -362,210 +539,138 @@ private const val DEFAULT_PAGE_SIZE = 20
 
 // --- Selection commands ---
 
-/** Extend selection one character to the left. */
+/** Move the selection head one character to the left, leaving the anchor in place. */
 val selectCharLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByChar(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveByChar(view, range, !ltrAtCursor(view)) }
 }
 
-/** Extend selection one character to the right. */
+/** Move the selection head one character to the right. */
 val selectCharRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByChar(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveByChar(view, range, ltrAtCursor(view)) }
 }
 
-/** Extend selection one character forward (logical direction). */
+/** Move the selection head one character forward. */
 val selectCharForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByChar(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveByChar(view, range, true) }
 }
 
-/** Extend selection one character backward (logical direction). */
+/** Move the selection head one character backward. */
 val selectCharBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByChar(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveByChar(view, range, false) }
 }
 
-/**
- * Extend selection one character forward by logical string
- * index, using grapheme cluster breaks.
- */
+/** Move the selection head one character forward by logical (non-direction aware) string index order. */
 val selectCharForwardLogical: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        byCharLogical(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> byCharLogical(view.state, range, true) }
 }
 
-/**
- * Extend selection one character backward by logical string
- * index, using grapheme cluster breaks.
- */
+/** Move the selection head one character backward by logical string index order. */
 val selectCharBackwardLogical: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        byCharLogical(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> byCharLogical(view.state, range, false) }
 }
 
-/** Extend selection one word group to the left. */
+/** Move the selection head one group to the left. */
 val selectGroupLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByGroup(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveByGroup(view, range, !ltrAtCursor(view)) }
 }
 
-/** Extend selection one word group to the right. */
+/** Move the selection head one group to the right. */
 val selectGroupRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByGroup(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveByGroup(view, range, ltrAtCursor(view)) }
 }
 
-/** Extend selection one word group forward (logical direction). */
+/** Move the selection head one group forward. */
 val selectGroupForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByGroup(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveByGroup(view, range, true) }
 }
 
-/** Extend selection one word group backward (logical direction). */
+/** Move the selection head one group backward. */
 val selectGroupBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveByGroup(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveByGroup(view, range, false) }
 }
 
 /**
- * Extend selection to the start of the next word group
- * (Windows convention).
- *
- * @see cursorGroupForwardWin
+ * Move the selection head one group forward in the default Windows style, skipping to the start of
+ * the next group.
  */
 val selectGroupForwardWin: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveToGroupStart(view.state, sel, forward = true, extend = true)
+    extendSel(view) { range ->
+        moveByChar(view, range, true) { start -> toGroupStart(view, range.head, start) }
     }
 }
 
-/** Extend selection to the nearest syntax boundary on the left. */
+/** Move the selection head over the next syntactic element to the left. */
 val selectSyntaxLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySyntax(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveBySyntax(view.state, range, !ltrAtCursor(view)) }
 }
 
-/** Extend selection to the nearest syntax boundary on the right. */
+/** Move the selection head over the next syntactic element to the right. */
 val selectSyntaxRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySyntax(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveBySyntax(view.state, range, ltrAtCursor(view)) }
 }
 
-/** Extend selection one line up. */
+/** Move the selection head one line up. */
 val selectLineUp: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveVertically(v, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveVertically(view, range, forward = false) }
 }
 
-/** Extend selection one line down. */
+/** Move the selection head one line down. */
 val selectLineDown: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveVertically(v, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveVertically(view, range, forward = true) }
 }
 
-/** Extend selection to the start of the current line. */
+/** Move the selection head to the start of the line. */
 val selectLineStart: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.range(sel.anchor, line.from)
-    }
+    extendSel(view) { range -> EditorSelection.cursor(view.state.doc.lineAt(range.head).from) }
 }
 
-/** Extend selection to the end of the current line. */
+/** Move the selection head to the end of the line. */
 val selectLineEnd: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.range(sel.anchor, line.to)
-    }
+    extendSel(view) { range -> EditorSelection.cursor(view.state.doc.lineAt(range.head).to) }
 }
 
-/** Extend selection to the line boundary in the forward direction. */
+/** Move the selection head to the next line boundary. */
 val selectLineBoundaryForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.range(sel.anchor, line.to)
-    }
+    extendSel(view) { range -> moveByLineBoundary(view, range, true) }
 }
 
-/**
- * Extend selection to the line boundary in the backward direction.
- *
- * Uses the same "smart home" logic as [cursorLineBoundaryBackward].
- */
+/** Move the selection head to the previous line boundary. */
 val selectLineBoundaryBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        val lineText = view.state.doc.sliceString(
-            line.from,
-            DocPos(minOf(line.from.value + 100, line.to.value))
-        )
-        val indent = lineText.takeWhile { it == ' ' || it == '\t' }.length
-        val target = if (indent > 0 && sel.head != line.from + indent) {
-            line.from + indent
-        } else {
-            line.from
-        }
-        EditorSelection.range(sel.anchor, target)
-    }
+    extendSel(view) { range -> moveByLineBoundary(view, range, false) }
 }
 
-/** Extend selection to the line boundary on the left side (visual). */
+/** Move the selection head one line boundary to the left. */
 val selectLineBoundaryLeft: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.range(sel.anchor, line.from)
-    }
+    extendSel(view) { range -> moveByLineBoundary(view, range, !ltrAtCursor(view)) }
 }
 
-/** Extend selection to the line boundary on the right side (visual). */
+/** Move the selection head one line boundary to the right. */
 val selectLineBoundaryRight: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val line = view.state.doc.lineAt(sel.head)
-        EditorSelection.range(sel.anchor, line.to)
-    }
+    extendSel(view) { range -> moveByLineBoundary(view, range, ltrAtCursor(view)) }
 }
 
-/** Extend selection one page up. */
+/** Move the selection head one page up. */
 val selectPageUp: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveByPage(v, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveByPage(view, range, forward = false) }
 }
 
-/** Extend selection one page down. */
+/** Move the selection head one page down. */
 val selectPageDown: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, v ->
-        moveByPage(v, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveByPage(view, range, forward = true) }
 }
 
-/** Extend selection to the start of the document. */
+/** Move the selection head to the start of the document. */
 val selectDocStart: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        EditorSelection.range(sel.anchor, DocPos.ZERO)
-    }
+    view.dispatch(setSel(EditorSelection.single(view.state.selection.main.anchor, DocPos.ZERO)))
+    true
 }
 
-/** Extend selection to the end of the document. */
+/** Move the selection head to the end of the document. */
 val selectDocEnd: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        EditorSelection.range(sel.anchor, view.state.doc.endPos)
-    }
+    view.dispatch(
+        setSel(EditorSelection.single(view.state.selection.main.anchor, view.state.doc.endPos))
+    )
+    true
 }
 
 /** Select the entire document. */
@@ -581,24 +686,15 @@ val selectAll: (EditorSession) -> Boolean = { view ->
     true
 }
 
-/** Expand selection to cover full lines. */
+/** Expand the selection to cover entire lines. */
 val selectLine: (EditorSession) -> Boolean = { view ->
     val state = view.state
-    val newRanges = state.selection.ranges.map { sel ->
-        val startLine = state.doc.lineAt(sel.from)
-        val endLine = state.doc.lineAt(sel.to)
-        val to = if (endLine.number.value < state.doc.lines) {
-            endLine.to + 1 // include line break
-        } else {
-            endLine.to
-        }
-        EditorSelection.range(startLine.from, to)
+    val ranges = selectedLineBlocks(state).map { block ->
+        EditorSelection.range(block.from, minOf(block.to + 1, state.doc.endPos))
     }
     view.dispatch(
         TransactionSpec(
-            selection = SelectionSpec.EditorSelectionSpec(
-                EditorSelection.create(newRanges, state.selection.mainIndex)
-            ),
+            selection = SelectionSpec.EditorSelectionSpec(EditorSelection.create(ranges)),
             userEvent = "select"
         )
     )
@@ -684,7 +780,7 @@ private fun deleteByGroup(view: EditorSession, forward: Boolean): Boolean = dele
  */
 val deleteGroupForwardWin: (EditorSession) -> Boolean = { view ->
     deleteBy(view) { sel ->
-        moveToGroupStart(view.state, sel, forward = true, extend = false).head
+        moveByChar(view, sel, true) { start -> toGroupStart(view, sel.head, start) }.head
     }
 }
 
@@ -1121,25 +1217,21 @@ val transposeChars: (EditorSession) -> Boolean = { view ->
 
 // --- Simplify / collapse selection ---
 
-/** Collapse each non-empty selection range to a cursor at its anchor. */
+/**
+ * Simplify the current selection. When multiple ranges are selected, reduce it to its main range.
+ * Otherwise, if the selection is non-empty, convert it to a cursor selection.
+ */
 val simplifySelection: (EditorSession) -> Boolean = { view ->
-    val state = view.state
-    val hasNonEmpty = state.selection.ranges.any { !it.empty }
-    if (!hasNonEmpty) {
+    val cur = view.state.selection
+    val selection = when {
+        cur.ranges.size > 1 -> EditorSelection.create(listOf(cur.main))
+        !cur.main.empty -> EditorSelection.create(listOf(EditorSelection.cursor(cur.main.head)))
+        else -> null
+    }
+    if (selection == null) {
         false
     } else {
-        val newRanges = state.selection.ranges.map { sel ->
-            EditorSelection.cursor(sel.anchor)
-        }
-        view.dispatch(
-            TransactionSpec(
-                selection = SelectionSpec.EditorSelectionSpec(
-                    EditorSelection.create(newRanges, state.selection.mainIndex)
-                ),
-                scrollIntoView = true,
-                userEvent = "select"
-            )
-        )
+        view.dispatch(setSel(selection))
         true
     }
 }
@@ -1196,32 +1288,24 @@ private val leadingWhitespace = jsRegex("^\\s*")
 
 // --- Subword movement commands ---
 
-/** Move cursor one subword forward (camelCase-aware). */
+/** Move the selection one group or camel-case subword forward. */
 val cursorSubwordForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySubword(view.state, sel, forward = true)
-    }
+    cursorBySubword(view, true)
 }
 
-/** Move cursor one subword backward (camelCase-aware). */
+/** Move the selection one group or camel-case subword backward. */
 val cursorSubwordBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySubword(view.state, sel, forward = false)
-    }
+    cursorBySubword(view, false)
 }
 
-/** Extend selection one subword forward (camelCase-aware). */
+/** Move the selection head one group or camel-case subword forward. */
 val selectSubwordForward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySubword(view.state, sel, forward = true, extend = true)
-    }
+    extendSel(view) { range -> moveBySubword(view, range, true) }
 }
 
-/** Extend selection one subword backward (camelCase-aware). */
+/** Move the selection head one group or subword backward. */
 val selectSubwordBackward: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        moveBySubword(view.state, sel, forward = false, extend = true)
-    }
+    extendSel(view) { range -> moveBySubword(view, range, false) }
 }
 
 // --- Bracket matching commands ---
@@ -1236,44 +1320,73 @@ private fun bracketMatchNear(state: EditorState, pos: DocPos): MatchResult? =
         ?: (if (pos > DocPos.ZERO) matchBrackets(state, pos - 1, 1) else null)
         ?: (if (pos < state.doc.endPos) matchBrackets(state, pos + 1, -1) else null)
 
-private fun toMatchingBracket(
-    state: EditorState,
-    sel: SelectionRange,
-    extend: Boolean
-): SelectionRange {
-    val matching = bracketMatchNear(state, sel.head) ?: return sel
-    val end = matching.end ?: return sel
-    val head = if (matching.start.from == sel.head) end.to else end.from
-    return if (extend) EditorSelection.range(sel.anchor, head) else EditorSelection.cursor(head)
+private fun toMatchingBracket(view: EditorSession, extend: Boolean): Boolean {
+    val state = view.state
+    var found = false
+    val selection = updateSel(state.selection) { range ->
+        val matching = bracketMatchNear(state, range.head)
+        val end = matching?.end
+        if (matching == null || end == null) {
+            range
+        } else {
+            found = true
+            val head = if (matching.start.from == range.head) end.to else end.from
+            if (extend) EditorSelection.range(range.anchor, head) else EditorSelection.cursor(head)
+        }
+    }
+    if (!found) return false
+    view.dispatch(setSel(selection))
+    return true
 }
 
-/** Move cursor to the matching bracket. */
+/** Move the selection to the bracket matching the one it is currently on, if any. */
 val cursorMatchingBracket: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> toMatchingBracket(view.state, sel, extend = false) }
+    toMatchingBracket(view, extend = false)
 }
 
-/** Extend selection to the matching bracket. */
+/** Extend the selection to the bracket matching the one the selection head is currently on, if any. */
 val selectMatchingBracket: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ -> toMatchingBracket(view.state, sel, extend = true) }
+    toMatchingBracket(view, extend = true)
 }
 
 /**
- * Select the enclosing syntax node (parent) of the current selection.
- * Repeatedly invoking expands the selection to larger and larger nodes.
+ * Select the next syntactic construct that is larger than the selection. This only works insofar as
+ * the language provider builds a full syntax tree.
  */
 val selectParentSyntax: (EditorSession) -> Boolean = { view ->
-    updateSel(view) { sel, _ ->
-        val state = view.state
+    val state = view.state
+    val selection = updateSel(state.selection) { range ->
         val tree = syntaxTree(state)
-        var node = tree.resolveInner(sel.head.value, 1)
-        // Find a node that's larger than the current selection
-        while (node.parent != null) {
-            if (node.from < sel.from.value || node.to > sel.to.value) {
+        var stack = tree.resolveStack(range.from.value, 1)
+        if (range.empty) {
+            val stackBefore = tree.resolveStack(range.from.value, -1)
+            if (stackBefore.node.from >= stack.node.from && stackBefore.node.to <= stack.node.to) {
+                stack = stackBefore
+            }
+        }
+        var cur: NodeIterator? = stack
+        var result = range
+        while (cur != null) {
+            val node = cur.node
+            if (
+                (
+                    (node.from < range.from.value && node.to >= range.to.value) ||
+                        (node.to > range.to.value && node.from <= range.from.value)
+                    ) &&
+                cur.next != null
+            ) {
+                result = EditorSelection.range(DocPos(node.to), DocPos(node.from))
                 break
             }
-            node = node.parent ?: break
+            cur = cur.next
         }
-        EditorSelection.range(DocPos(node.from), DocPos(node.to))
+        result
+    }
+    if (selection == state.selection) {
+        false
+    } else {
+        view.dispatch(setSel(selection))
+        true
     }
 }
 
@@ -1366,148 +1479,6 @@ val selectNextOccurrence: (EditorSession) -> Boolean = { view ->
 }
 
 // --- Helper functions for new command variants ---
-
-/**
- * Move by character using logical string indices and grapheme
- * cluster breaks for boundary detection.
- */
-private fun byCharLogical(
-    state: EditorState,
-    sel: SelectionRange,
-    forward: Boolean,
-    extend: Boolean
-): SelectionRange {
-    val line = state.doc.lineAt(sel.head)
-    val lineOffset = sel.head - line.from
-    val newOffset = if (forward) {
-        if (lineOffset >= line.text.length) {
-            // At end of line, move to start of next line
-            if (sel.head >= state.doc.endPos) return sel
-            val nextLine = state.doc.lineAt(sel.head + 1)
-            val head = nextLine.from
-            val anchor = if (extend) sel.anchor else head
-            return if (extend) {
-                EditorSelection.range(anchor, head)
-            } else {
-                EditorSelection.cursor(head)
-            }
-        } else {
-            findClusterBreak(line.text, lineOffset, forward = true)
-        }
-    } else {
-        if (lineOffset <= 0) {
-            // At start of line, move to end of previous line
-            if (sel.head <= DocPos.ZERO) return sel
-            val prevLine = state.doc.lineAt(sel.head - 1)
-            val head = prevLine.to
-            val anchor = if (extend) sel.anchor else head
-            return if (extend) {
-                EditorSelection.range(anchor, head)
-            } else {
-                EditorSelection.cursor(head)
-            }
-        } else {
-            findClusterBreak(line.text, lineOffset, forward = false)
-        }
-    }
-    val head = line.from + newOffset
-    val anchor = if (extend) sel.anchor else head
-    return if (extend) {
-        EditorSelection.range(anchor, head)
-    } else {
-        EditorSelection.cursor(head)
-    }
-}
-
-/**
- * Windows-style word group movement: moves past the current group
- * and any trailing whitespace to stop at the start of the next
- * non-whitespace group.
- */
-private fun moveToGroupStart(
-    state: EditorState,
-    sel: SelectionRange,
-    forward: Boolean,
-    extend: Boolean
-): SelectionRange {
-    val endPos = state.doc.endPos
-    var pos = sel.head
-    val dir = if (forward) 1 else -1
-
-    // First, skip past the current group
-    val startGroup = groupAt(state, pos, dir)
-    while (true) {
-        val next = pos + dir
-        if (next < DocPos.ZERO || next > endPos) break
-        val group = groupAt(state, next, -dir)
-        if (group != startGroup) break
-        pos = next
-    }
-
-    // Then skip past any whitespace
-    while (true) {
-        val next = pos + dir
-        if (next < DocPos.ZERO || next > endPos) break
-        val group = groupAt(state, next, -dir)
-        if (group != CharCategory.Space) break
-        pos = next
-    }
-
-    val anchor = if (extend) sel.anchor else pos
-    return if (extend) {
-        EditorSelection.range(anchor, pos)
-    } else {
-        EditorSelection.cursor(pos)
-    }
-}
-
-/**
- * Navigate by syntax tree structure. Tries bracket matching
- * first; if no bracket match is found, walks up the tree to
- * find the nearest enclosing node whose boundary is in the
- * target direction.
- */
-private fun moveBySyntax(
-    state: EditorState,
-    sel: SelectionRange,
-    forward: Boolean,
-    extend: Boolean = false
-): SelectionRange {
-    val pos = sel.head
-
-    // Try bracket matching first
-    val before = matchBrackets(state, pos, -1)
-        ?: if (pos > DocPos.ZERO) matchBrackets(state, pos - 1, 1) else null
-    val after = matchBrackets(state, pos, 1)
-        ?: if (pos < state.doc.endPos) matchBrackets(state, pos + 1, -1) else null
-    val bracketMatch = before ?: after
-    if (bracketMatch?.end != null) {
-        val target = bracketMatch.end!!.to
-        val anchor = if (extend) sel.anchor else target
-        return if (extend) {
-            EditorSelection.range(anchor, target)
-        } else {
-            EditorSelection.cursor(target)
-        }
-    }
-
-    // Walk the syntax tree to find the nearest enclosing node boundary
-    val tree = syntaxTree(state)
-    var node = tree.resolveInner(pos.value, 1)
-    while (node.parent != null) {
-        if (forward && node.to > pos.value) break
-        if (!forward && node.from < pos.value) break
-        node = node.parent ?: break
-    }
-    val target = DocPos(if (forward) node.to else node.from)
-    if (target == pos) return sel
-    val anchor = if (extend) sel.anchor else target
-    return if (extend) {
-        EditorSelection.range(anchor, target)
-    } else {
-        EditorSelection.cursor(target)
-    }
-}
 
 /**
  * Add a new cursor above or below each existing cursor head.

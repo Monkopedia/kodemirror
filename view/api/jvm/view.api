@@ -75,13 +75,17 @@ public final class com/monkopedia/kodemirror/view/CursorMotionKt {
 	public static final fun groupAt-FsPidVE (Lcom/monkopedia/kodemirror/state/EditorState;II)Lcom/monkopedia/kodemirror/state/CharCategory;
 	public static synthetic fun groupAt-FsPidVE$default (Lcom/monkopedia/kodemirror/state/EditorState;IIILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/CharCategory;
 	public static final fun moveByChar (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZ)Lcom/monkopedia/kodemirror/state/SelectionRange;
+	public static final fun moveByChar (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/SelectionRange;ZLkotlin/jvm/functions/Function1;)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static synthetic fun moveByChar$default (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/SelectionRange;
+	public static synthetic fun moveByChar$default (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/SelectionRange;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static final fun moveByGroup (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZ)Lcom/monkopedia/kodemirror/state/SelectionRange;
+	public static final fun moveByGroup (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/SelectionRange;Z)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static synthetic fun moveByGroup$default (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static final fun moveBySubword (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZ)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static synthetic fun moveBySubword$default (Lcom/monkopedia/kodemirror/state/EditorState;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static final fun moveVertically (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZ)Lcom/monkopedia/kodemirror/state/SelectionRange;
 	public static synthetic fun moveVertically$default (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/SelectionRange;ZZILjava/lang/Object;)Lcom/monkopedia/kodemirror/state/SelectionRange;
+	public static final fun visualLineSide (Lcom/monkopedia/kodemirror/view/EditorSession;Lcom/monkopedia/kodemirror/state/Line;Z)Lcom/monkopedia/kodemirror/state/SelectionRange;
 }
 
 public abstract class com/monkopedia/kodemirror/view/Decoration : com/monkopedia/kodemirror/state/RangeValue {
