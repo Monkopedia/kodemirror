@@ -66,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,11 +75,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -90,6 +95,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -268,6 +274,7 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
 
     // Focus management
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     // Requesting Compose focus is not enough to raise a soft keyboard once the
     // hidden field already holds focus: with no focus *change* there is no new
     // startInput, so the platform is never asked to show the IME. Compose's own
@@ -311,6 +318,19 @@ fun KodeMirror(session: EditorSession, modifier: Modifier = Modifier) {
             // Otherwise the first editor registered took every key, wherever the focus
             // was (#557).
             if (!impl.hasFocus) return@handler false
+            // A browser Tab in tab-focus mode never reaches Compose: when focus has
+            // somewhere else to go in the composition it moves there and the Tab is
+            // prevented; otherwise the editor lets go of focus and the browser's own
+            // traversal takes it out of the canvas, which is upstream's behaviour
+            // (#620). Left to Compose instead, the hidden text field would consume the
+            // Tab and trap the keyboard, and an editor that kept Compose focus would
+            // pull DOM focus straight back to its textarea.
+            if (key == "Tab" && impl.tabFocusKeydown(key)) {
+                platformStopKeyPropagation()
+                if (focusManager.tabOutOf(impl, back = shift)) return@handler true
+                focusManager.clearFocus()
+                return@handler false
+            }
             pendingEcho[0] = null
             val handled = handleRawKeyEvent(session, key, ctrl, alt, meta, shift)
             rawKeys.record(key, ctrl, alt, meta, shift, handled)
@@ -997,6 +1017,7 @@ private fun EditorContent(
 ) {
     val session = LocalEditorSession.current
     val impl = session as EditorSessionImpl
+    val focusManager = LocalFocusManager.current
     val state by session::state
     val theme = LocalEditorTheme.current
     val contentStyle = LocalContentTextStyle.current
@@ -1096,7 +1117,17 @@ private fun EditorContent(
                     // The document-level callback already ran this keydown (keymap and
                     // typing both) and recorded its echo; running it again would repeat
                     // it, so answer with the callback's verdict.
-                    rawKeys.claim(event)?.let { return@onPreviewKeyEvent it }
+                    val claimed = rawKeys.claim(event)
+                    // Tab-focus mode leaves Tab to focus traversal, as the browser's
+                    // default action does for upstream. (A browser keydown never gets
+                    // here; the document-level handler above deals with it.)
+                    if (event.key == Key.Tab && impl.tabFocusKeydown("Tab")) {
+                        return@onPreviewKeyEvent focusManager.tabOutOf(
+                            impl,
+                            back = event.isShiftPressed
+                        )
+                    }
+                    claimed?.let { return@onPreviewKeyEvent it }
                     // Every keydown starts a fresh keystroke, so nothing is left to
                     // echo from the previous one. This runs on every target, which is
                     // what stops the suppression outliving its keystroke (#294).
@@ -1748,3 +1779,13 @@ private fun posFromVisibleItems(
 
 /** The sample upstream's `measureTextSize` lays out to find the default character width. */
 private const val CHAR_WIDTH_SAMPLE = "abc def ghi jkl mno pqr stu"
+
+/**
+ * Move focus on from the editor for a Tab in tab-focus mode, backwards for Shift-Tab. Returns
+ * whether focus left the editor, which is whether the Tab was used: when traversal finds nothing
+ * else to focus it comes back to the editor, and the Tab is left to the platform.
+ */
+private fun FocusManager.tabOutOf(impl: EditorSessionImpl, back: Boolean): Boolean {
+    moveFocus(if (back) FocusDirection.Previous else FocusDirection.Next)
+    return !impl.hasFocus
+}

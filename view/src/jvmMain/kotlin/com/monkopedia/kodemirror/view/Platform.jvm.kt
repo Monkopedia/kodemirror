@@ -52,6 +52,10 @@ internal actual fun platformUnregisterKeyHandler(token: PlatformKeyHandlerToken)
     // No-op
 }
 
+internal actual fun platformStopKeyPropagation() {
+    // No-op: no key handler is registered on JVM
+}
+
 internal actual fun platformWriteClipboard(text: String): Boolean {
     // No-op on JVM — Compose's ClipboardManager writes the AWT system
     // clipboard synchronously, so the command layer handles it directly.

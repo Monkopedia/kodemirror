@@ -113,6 +113,13 @@ internal expect fun platformRegisterKeyHandler(
 internal expect fun platformUnregisterKeyHandler(token: PlatformKeyHandlerToken)
 
 /**
+ * Called from a [platformRegisterKeyHandler] handler: keep the keydown it is handling from
+ * reaching Compose, so only the browser acts on it (preventing it when the handler returns true,
+ * running its default action otherwise). A no-op where there is no such handler.
+ */
+internal expect fun platformStopKeyPropagation()
+
+/**
  * Write [text] to the underlying system clipboard.
  *
  * On wasmJs the canvas-rendered editor has no DOM `contenteditable`, so the

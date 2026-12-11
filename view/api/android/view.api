@@ -159,6 +159,9 @@ public abstract interface class com/monkopedia/kodemirror/view/EditorSession {
 	public abstract fun phrase (Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;
 	public abstract fun plugin (Lcom/monkopedia/kodemirror/view/ViewPlugin;)Lcom/monkopedia/kodemirror/view/PluginValue;
 	public abstract fun posAtCoords (FF)Ljava/lang/Integer;
+	public fun setTabFocusMode ()V
+	public fun setTabFocusMode (J)V
+	public fun setTabFocusMode (Z)V
 	public abstract fun textDirectionAt (I)Lcom/monkopedia/kodemirror/view/Direction;
 }
 
@@ -170,6 +173,9 @@ public final class com/monkopedia/kodemirror/view/EditorSession$Companion {
 
 public final class com/monkopedia/kodemirror/view/EditorSession$DefaultImpls {
 	public static synthetic fun coordsAtPos$default (Lcom/monkopedia/kodemirror/view/EditorSession;IIILjava/lang/Object;)Lcom/monkopedia/kodemirror/view/Rect;
+	public static fun setTabFocusMode (Lcom/monkopedia/kodemirror/view/EditorSession;)V
+	public static fun setTabFocusMode (Lcom/monkopedia/kodemirror/view/EditorSession;J)V
+	public static fun setTabFocusMode (Lcom/monkopedia/kodemirror/view/EditorSession;Z)V
 }
 
 public final class com/monkopedia/kodemirror/view/EditorSessionKt {

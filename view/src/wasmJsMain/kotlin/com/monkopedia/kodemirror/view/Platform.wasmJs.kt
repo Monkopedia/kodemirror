@@ -81,11 +81,18 @@ private external fun detectOsFromBrowser(): String
         // actually handled it. Keys with no editor binding propagate to the
         // browser so reserved shortcuts (Ctrl+Tab, Ctrl+W, ...) still work.
         if (globalThis.__kodeKeyCallback) {
+            globalThis.__kodeKeyStop = false;
             var handled = globalThis.__kodeKeyCallback(
                 e.key, e.ctrlKey, e.altKey, e.metaKey, e.shiftKey
             );
             if (handled) {
                 e.preventDefault();
+            }
+            // The callback asked for the key to go to the browser alone, without
+            // Compose seeing it (tab-focus mode's Tab, #620).
+            if (globalThis.__kodeKeyStop) {
+                globalThis.__kodeKeyStop = false;
+                e.stopPropagation();
             }
         }
     }, true);
@@ -154,6 +161,11 @@ internal actual fun platformRegisterKeyHandler(
     keyHandlers.add(token)
     return token
 }
+
+@JsFun("() => { globalThis.__kodeKeyStop = true; }")
+private external fun jsStopKeyPropagation()
+
+internal actual fun platformStopKeyPropagation() = jsStopKeyPropagation()
 
 internal actual fun platformUnregisterKeyHandler(token: PlatformKeyHandlerToken) {
     keyHandlers.remove(token)

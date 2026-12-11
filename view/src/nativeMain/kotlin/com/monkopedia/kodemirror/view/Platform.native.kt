@@ -46,6 +46,10 @@ internal actual fun platformUnregisterKeyHandler(token: PlatformKeyHandlerToken)
     // No-op
 }
 
+internal actual fun platformStopKeyPropagation() {
+    // No-op: no key handler is registered on native
+}
+
 internal actual fun platformWriteClipboard(text: String): Boolean {
     // No-op on native — Compose's ClipboardManager writes the system
     // clipboard synchronously, so the command layer handles it directly.

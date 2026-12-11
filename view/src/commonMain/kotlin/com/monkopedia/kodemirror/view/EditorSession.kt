@@ -86,6 +86,24 @@ interface EditorSession {
     /** Translate a phrase, optionally inserting values. */
     fun phrase(phrase: String, vararg insert: Any): String
 
+    /**
+     * Toggle tab-focus mode. While it is on the editor's key bindings do not see Tab or
+     * Shift-Tab, which move focus out of the editor instead, so keyboard users are not trapped
+     * in it. Upstream's `EditorView.setTabFocusMode()`.
+     *
+     * Only the session behind a [KodeMirror] keeps this mode; the default does nothing.
+     */
+    fun setTabFocusMode() {}
+
+    /** Turn tab-focus mode on ([enabled] true) or off. See [setTabFocusMode]. */
+    fun setTabFocusMode(enabled: Boolean) {}
+
+    /**
+     * Turn tab-focus mode on for [durationMillis], or until a key other than Tab, Escape or a
+     * modifier is pressed. Does nothing while the mode is on indefinitely. See [setTabFocusMode].
+     */
+    fun setTabFocusMode(durationMillis: Long) {}
+
     companion object {
         /** Facet that registers update listeners called after every transaction. */
         val updateListener: Facet<(ViewUpdate) -> Unit, List<(ViewUpdate) -> Unit>> =

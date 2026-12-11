@@ -249,6 +249,10 @@ internal var currentOs: String = platformOsName()
  */
 internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
+    val impl = view as? EditorSessionImpl
+    val baseKey = tabFocusKeyName(event.key)
+    // In tab-focus mode the key bindings never see Tab; the composable moves focus instead.
+    if (impl?.tabFocusKeydown(baseKey) == true) return false
     val name = keyEventToName(event)
     val isShift = event.isShiftPressed
 
@@ -290,7 +294,24 @@ internal fun handleKeyEvent(view: EditorSession, event: KeyEvent): Boolean {
         null
     }
 
-    return runKeyBindings(view, name, nameWithoutShift, physicalKeyName, isShift, event)
+    if (runKeyBindings(view, name, nameWithoutShift, physicalKeyName, isShift, event)) return true
+    impl?.unhandledKeydown(baseKey)
+    return false
+}
+
+/**
+ * The DOM `key` name of [key] where tab-focus mode cares about it (Tab, Escape and the
+ * modifiers), and an empty string for any other key.
+ */
+private fun tabFocusKeyName(key: Key): String = when (key) {
+    Key.Tab -> "Tab"
+    Key.Escape -> "Escape"
+    Key.ShiftLeft, Key.ShiftRight -> "Shift"
+    Key.CtrlLeft, Key.CtrlRight -> "Control"
+    Key.AltLeft, Key.AltRight -> "Alt"
+    Key.MetaLeft, Key.MetaRight -> "Meta"
+    Key.CapsLock -> "CapsLock"
+    else -> ""
 }
 
 /**
@@ -405,6 +426,9 @@ internal fun handleRawKeyEvent(
     meta: Boolean,
     shift: Boolean
 ): Boolean {
+    val impl = view as? EditorSessionImpl
+    // In tab-focus mode the key bindings never see Tab, which is left to focus traversal.
+    if (impl?.tabFocusKeydown(key) == true) return false
     // Ignore modifier-only keys
     if (key in setOf("Shift", "Control", "Alt", "Meta", "CapsLock")) return false
 
@@ -512,6 +536,8 @@ internal fun handleRawKeyEvent(
             if (result) return true
         }
     }
+
+    impl?.unhandledKeydown(key)
 
     // Not consumed by keymap -- check if it should be inserted as text
     if (!view.state.facet(editable)) return false
