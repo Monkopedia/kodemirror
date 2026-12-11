@@ -170,18 +170,6 @@ private fun renumberList(
 @Suppress("UNUSED_PARAMETER")
 private fun normalizeIndent(content: String, state: EditorState): String = content
 
-/**
- * Whether the Markdown language is the innermost language at [pos], approximating upstream's
- * `markdownLanguage.isActiveAt`: the top node of the innermost tree layer at the position is the
- * document's own top node, so nested code and HTML regions do not count.
- */
-private fun markdownActiveAt(state: EditorState, pos: Int, side: Int): Boolean {
-    val tree: Tree = syntaxTree(state)
-    var node: SyntaxNode? = tree.resolveInner(pos, side)
-    while (node != null && !node.type.isTop) node = node.parent
-    return node == null || node.type === tree.type
-}
-
 private val nonSpace = jsRegex("\\S")
 
 /**

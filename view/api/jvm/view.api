@@ -69,6 +69,7 @@ public final class com/monkopedia/kodemirror/view/ClipboardCommandsKt {
 	public static final fun getClipboardCopy ()Lkotlin/jvm/functions/Function1;
 	public static final fun getClipboardCut ()Lkotlin/jvm/functions/Function1;
 	public static final fun getClipboardPaste ()Lkotlin/jvm/functions/Function1;
+	public static final fun getPasteHandlers ()Lcom/monkopedia/kodemirror/state/Facet;
 }
 
 public final class com/monkopedia/kodemirror/view/CursorMotionKt {
