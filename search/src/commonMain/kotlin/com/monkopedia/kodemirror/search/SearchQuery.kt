@@ -28,8 +28,9 @@ import com.monkopedia.kodemirror.state.endPos
  *
  * @param search The search string.
  * @param caseSensitive Whether matching is case-sensitive.
- * @param literal If true, treat [search] as a literal string even if [regexp] is true.
- * @param regexp If true and [literal] is false, treat [search] as a regex pattern.
+ * @param literal If true, `\n`, `\r`, `\t` and `\\` escapes in [search] and [replace] are not
+ *   resolved. Independent of [regexp], as upstream (#270).
+ * @param regexp If true, treat [search] as a regex pattern.
  * @param replace The replacement string.
  * @param wholeWord If true, only match whole words.
  * @param test Optional filter callback. When set, only matches for which
@@ -48,7 +49,7 @@ data class SearchQuery(
     val valid: Boolean
         get() {
             if (search.isEmpty()) return false
-            if (regexp && !literal) {
+            if (regexp) {
                 return try {
                     Regex(search)
                     true
@@ -58,6 +59,51 @@ data class SearchQuery(
             }
             return true
         }
+
+    /**
+     * [search] with `\n`, `\r`, `\t` and `\\` escapes resolved -- upstream's
+     * `SearchQuery.unquoted`, which every plain-string cursor searches for.
+     * When [literal] is set the escapes are left alone.
+     *
+     * `internal`, matching upstream. `unquoted` and `unquote` carry
+     * `/// @internal` there (`codemirror/search` at `4db1811`,
+     * `src/search.ts:105,144`); `getReplacement` is narrower still, being a
+     * member of the `QueryType` class that upstream never exports, reachable
+     * only through the also-`@internal` `SearchQuery.create()`. None of the
+     * three appears in the 19-symbol export list of `dist/index.d.ts`.
+     */
+    internal val unquoted: String
+        get() = unquote(search)
+
+    /**
+     * Resolve `\n`, `\r`, `\t` and `\\` escapes in [text], unless [literal]
+     * is set. Mirrors upstream `SearchQuery.unquote`.
+     */
+    internal fun unquote(text: String): String {
+        if (literal) return text
+        val sb = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            if (ch == '\\' && i + 1 < text.length) {
+                val escaped = when (text[i + 1]) {
+                    'n' -> '\n'
+                    'r' -> '\r'
+                    't' -> '\t'
+                    '\\' -> '\\'
+                    else -> null
+                }
+                if (escaped != null) {
+                    sb.append(escaped)
+                    i += 2
+                    continue
+                }
+            }
+            sb.append(ch)
+            i++
+        }
+        return sb.toString()
+    }
 
     /**
      * Get a cursor for this query over a given state.
@@ -71,7 +117,7 @@ data class SearchQuery(
         from: DocPos = DocPos.ZERO,
         to: DocPos = state.doc.endPos
     ): Iterator<SearchMatch> {
-        val base = if (regexp && !literal) {
+        val base = if (regexp) {
             val options = if (caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
             RegExpCursor(state.doc, search, options, from, to)
         } else {
@@ -80,7 +126,7 @@ data class SearchQuery(
             } else {
                 { it.lowercase() }
             }
-            SearchCursor(state.doc, search, from, to, normalize)
+            SearchCursor(state.doc, unquoted, from, to, normalize)
         }
         val cursor = if (wholeWord) wholeWordSearchCursor(base, state.doc) else base
         return if (test != null) {
@@ -91,50 +137,32 @@ data class SearchQuery(
     }
 
     /**
+     * The text that should replace [match], mirroring upstream
+     * `QueryType.getReplacement`: group references are expanded only for
+     * regex queries; plain-string queries insert [replace] verbatim.
+     */
+    internal fun getReplacement(match: SearchMatch): String =
+        if (regexp) expandReplace(match) else expandReplace()
+
+    /**
+     * Expand replacement string, handling `$1`, `$&`, `$$` substitutions
+     * for regex matches.
+     *
+     * @param match The match whose capture groups should be substituted.
+     */
+    fun expandReplace(match: SearchMatch): String = expandGroups(unquote(replace), match.groups)
+
+    /**
      * Expand replacement string, handling `$1`, `$&`, `$$` substitutions
      * for regex matches.
      *
      * @param match The regex cursor that produced the match (for group access).
      */
-    fun expandReplace(match: RegExpCursor): String {
-        val groups = match.matchGroups
-        val sb = StringBuilder()
-        var i = 0
-        while (i < replace.length) {
-            val ch = replace[i]
-            if (ch == '$' && i + 1 < replace.length) {
-                val next = replace[i + 1]
-                when {
-                    next == '$' -> {
-                        sb.append('$')
-                        i += 2
-                    }
-                    next == '&' -> {
-                        if (groups.isNotEmpty()) sb.append(groups[0])
-                        i += 2
-                    }
-                    next.isDigit() -> {
-                        val groupIdx = next.digitToInt()
-                        if (groupIdx < groups.size) {
-                            sb.append(groups[groupIdx] ?: "")
-                        }
-                        i += 2
-                    }
-                    else -> {
-                        sb.append(ch)
-                        i++
-                    }
-                }
-            } else {
-                sb.append(ch)
-                i++
-            }
-        }
-        return sb.toString()
-    }
+    fun expandReplace(match: RegExpCursor): String =
+        expandGroups(unquote(replace), match.matchGroups)
 
     /** Expand replacement for a simple string match. */
-    fun expandReplace(): String = replace
+    fun expandReplace(): String = unquote(replace)
 
     companion object {
         /**
@@ -210,7 +238,12 @@ private fun wholeWordSearchCursor(inner: Iterator<SearchMatch>, doc: Text): Iter
         val after = doc.sliceString(pos, pos + 1)
         val wordBefore = before.isNotEmpty() && isWordChar(before[0])
         val wordAfter = after.isNotEmpty() && isWordChar(after[0])
-        return wordBefore != wordAfter
+        // Upstream's `stringWordTest`/`regexpWordTest` only require that the
+        // two characters straddling a boundary are not *both* word characters
+        // (NAND). Using XOR additionally rejected boundaries where neither
+        // side is a word character, which made all-punctuation tokens such as
+        // `+`, `->`, `!=` or `^_^` unfindable with whole-word enabled.
+        return !(wordBefore && wordAfter)
     }
     return FilteringSearchCursor(inner) {
         isWordBoundary(it.from) && isWordBoundary(it.to)
@@ -218,3 +251,65 @@ private fun wholeWordSearchCursor(inner: Iterator<SearchMatch>, doc: Text): Iter
 }
 
 private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_'
+
+/**
+ * Substitute `$$`, `$&` and `$<n>` references in [template] from [groups],
+ * following upstream `RegExpQuery.getReplacement` (`/\$([$&]|\d+)/g`):
+ *
+ *  - `$$` yields a literal `$`.
+ *  - `$&` yields the whole match.
+ *  - `$<n>` prefers the longest in-range group number, so `$10` picks group 10
+ *    when it exists and otherwise falls back to group 1 followed by `0`.
+ *  - A reference that resolves to no group (`$0`, or an out-of-range number) is
+ *    left in the output verbatim rather than dropped.
+ *
+ * A group that exists but did not participate in the match -- `$2` against `(a)|(b)` matching
+ * `a` -- yields the text `undefined`, as upstream does: it interpolates `match[2]`, which is
+ * JavaScript's `undefined`. Kept for fidelity with `@codemirror/search` 6.6.0 (#248).
+ */
+private fun expandGroups(template: String, groups: List<String?>): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < template.length) {
+        val ch = template[i]
+        if (ch != '$' || i + 1 >= template.length) {
+            sb.append(ch)
+            i++
+            continue
+        }
+        when (val next = template[i + 1]) {
+            '$' -> {
+                sb.append('$')
+                i += 2
+            }
+            '&' -> {
+                sb.append(groups.firstOrNull() ?: "")
+                i += 2
+            }
+            else -> if (!next.isDigit()) {
+                sb.append(ch)
+                i++
+            } else {
+                var end = i + 1
+                while (end < template.length && template[end].isDigit()) end++
+                val digits = template.substring(i + 1, end)
+                var handled = false
+                for (len in digits.length downTo 1) {
+                    val n = digits.substring(0, len).toIntOrNull() ?: continue
+                    if (n > 0 && n < groups.size) {
+                        sb.append(groups[n] ?: "undefined")
+                        sb.append(digits.substring(len))
+                        handled = true
+                        break
+                    }
+                }
+                if (!handled) {
+                    sb.append('$')
+                    sb.append(digits)
+                }
+                i = end
+            }
+        }
+    }
+    return sb.toString()
+}
