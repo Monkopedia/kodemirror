@@ -133,11 +133,13 @@ fun KeybindingsDemo() {
 
     val session = rememberEditorSession(
         doc = SampleDocs.javascript,
-        extensions = baseExtensions +
+        // The preset first: the first matching binding wins, so its keys (Emacs' Ctrl-f) beat
+        // the utility keymaps' (search's Ctrl-f).
+        extensions = keymapCompartment.of(keymapOf(preset.bindings)) +
+            baseExtensions +
             utilityKeymaps +
             javascript().extension +
-            oneDark +
-            keymapCompartment.of(keymapOf(preset.bindings))
+            oneDark
     )
 
     DemoScaffold(

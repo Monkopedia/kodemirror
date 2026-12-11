@@ -52,6 +52,10 @@ import com.monkopedia.kodemirror.view.showPanel
 /**
  * Create a vim mode extension for the editor.
  *
+ * Install it before other keymaps, e.g. `vim() + basicSetup`, as upstream codemirror-vim asks:
+ * the first matching key binding wins, so a keymap installed before vim (basicSetup's
+ * Backspace or Enter, say) would take those keys even in normal mode.
+ *
  * @param status If true, always show a status panel displaying the current
  *   vim mode. If false (default), only show a panel when a dialog is active
  *   (e.g., ex command line, search prompt).
