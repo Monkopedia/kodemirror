@@ -176,7 +176,11 @@ val htmlLanguage: LRLanguage = LRLanguage.define(
     parser = htmlPlainParser.configure(
         ParserConfig(wrap = configureNesting(defaultNesting, defaultAttrs))
     ),
-    name = "html"
+    name = "html",
+    languageData = mapOf(
+        "indentOnInput" to Regex("""^\s*<\/\w+\W$"""),
+        "wordChars" to "-_"
+    )
 )
 
 /**
