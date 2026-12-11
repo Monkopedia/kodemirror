@@ -37,8 +37,6 @@ import com.monkopedia.kodemirror.state.Transaction
 import com.monkopedia.kodemirror.state.TransactionSpec
 import com.monkopedia.kodemirror.state.invertedEffects
 import com.monkopedia.kodemirror.view.EditorSession
-import com.monkopedia.kodemirror.view.KeyBinding
-import com.monkopedia.kodemirror.view.keymapOf
 
 private const val DEFAULT_GROUP_DELAY = 500L
 private const val MAX_SELECTIONS_PER_EVENT = 200
@@ -520,25 +518,13 @@ fun redoDepth(state: EditorState): Int {
     return hist.undone.count { it.changes != null }
 }
 
+/**
+ * Undo history: the history state field and its configuration. As upstream's `history()`, this
+ * binds no keys; add [historyKeymap] for Mod-z, Mod-y and the selection-undo keys.
+ */
 fun history(config: HistoryConfig = HistoryConfig()): Extension = ExtensionList(
     listOf(
         historyConfig.of(config),
-        _historyField,
-        keymapOf(
-            KeyBinding(
-                key = "Ctrl-z",
-                mac = "Meta-z",
-                run = undo
-            ),
-            KeyBinding(
-                key = "Ctrl-y",
-                mac = "Meta-Shift-z",
-                run = redo
-            ),
-            KeyBinding(
-                key = "Ctrl-Shift-z",
-                run = redo
-            )
-        )
+        _historyField
     )
 )

@@ -20,6 +20,7 @@ package com.monkopedia.kodemirror.view.input
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import com.monkopedia.kodemirror.view.CAPTURE_OS
 import com.monkopedia.kodemirror.view.PARITY_DOC
 import com.monkopedia.kodemirror.view.PARITY_LINE_1
 import com.monkopedia.kodemirror.view.PARITY_LINE_2
@@ -30,6 +31,7 @@ import com.monkopedia.kodemirror.view.cursorPos
 import com.monkopedia.kodemirror.view.parityDocWithHead
 import com.monkopedia.kodemirror.view.parityExtensions
 import com.monkopedia.kodemirror.view.press
+import com.monkopedia.kodemirror.view.withOs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -319,27 +321,33 @@ class KeymapLayoutParityTest {
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-e goes to line end"
     @Test
     fun ctrlEGoesToLineEnd() = parityTest { holder ->
-        press(holder, "Ctrl-Home")
-        press(holder, "ArrowDown", times = 2)
-        press(holder, "Ctrl-e")
-        holder.session.assertParityCursor(46)
+        withOs(CAPTURE_OS) {
+            press(holder, "Ctrl-Home")
+            press(holder, "ArrowDown", times = 2)
+            press(holder, "Ctrl-e")
+            holder.session.assertParityCursor(46)
+        }
     }
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-p moves line up"
     @Test
     fun ctrlPMovesLineUp() = parityTest { holder ->
-        press(holder, "Ctrl-Home")
-        press(holder, "ArrowDown", times = 3)
-        press(holder, "Ctrl-p")
-        holder.session.assertParityCursor(72)
+        withOs(CAPTURE_OS) {
+            press(holder, "Ctrl-Home")
+            press(holder, "ArrowDown", times = 3)
+            press(holder, "Ctrl-p")
+            holder.session.assertParityCursor(72)
+        }
     }
 
     // parity: gap-analysis/tests/keymap-commands.spec.ts "Ctrl-n moves line down"
     @Test
     fun ctrlNMovesLineDown() = parityTest { holder ->
-        press(holder, "Ctrl-Home")
-        press(holder, "Ctrl-n")
-        holder.session.assertParityCursor(0)
+        withOs(CAPTURE_OS) {
+            press(holder, "Ctrl-Home")
+            press(holder, "Ctrl-n")
+            holder.session.assertParityCursor(0)
+        }
     }
 
     // ─── Selection with Shift ───────────────────────────────────────────────

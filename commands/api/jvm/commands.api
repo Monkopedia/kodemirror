@@ -134,6 +134,7 @@ public final class com/monkopedia/kodemirror/commands/KeymapsKt {
 	public static final fun defaultKeymapExtension ()Lcom/monkopedia/kodemirror/state/Extension;
 	public static final fun getDefaultKeymap ()Ljava/util/List;
 	public static final fun getEmacsStyleKeymap ()Ljava/util/List;
+	public static final fun getHistoryKeymap ()Ljava/util/List;
 	public static final fun getIndentWithTab ()Ljava/util/List;
 	public static final fun getStandardKeymap ()Ljava/util/List;
 	public static final fun standardKeymapExtension ()Lcom/monkopedia/kodemirror/state/Extension;

@@ -117,7 +117,7 @@ private class PressSpec(val name: String, val nameWithoutShift: String?, val isS
  * suite drives a headless Linux browser, so every `Control+…` in the spec is a
  * *non-Mac* key name and must be translated before being pressed here.
  */
-private const val CAPTURE_OS = "Linux"
+const val CAPTURE_OS: String = "Linux"
 
 /** Split a key name into its parts, keeping a trailing `-` as the key (`"Ctrl--"`). */
 private fun keyParts(name: String): List<String> = name.split(Regex("-(?!$)"))

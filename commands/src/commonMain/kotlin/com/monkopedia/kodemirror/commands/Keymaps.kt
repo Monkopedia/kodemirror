@@ -25,119 +25,16 @@ import com.monkopedia.kodemirror.view.clipboardCut
 import com.monkopedia.kodemirror.view.clipboardPaste
 import com.monkopedia.kodemirror.view.keymapOf
 
-/**
- * Essential key bindings for basic editing: arrow keys, deletion, selection,
- * Enter, and select-all.
- */
-val standardKeymap: List<KeyBinding> = listOf(
-    // Cursor movement
-    KeyBinding(key = "ArrowLeft", run = cursorCharLeft, shift = selectCharLeft),
-    KeyBinding(key = "ArrowRight", run = cursorCharRight, shift = selectCharRight),
-    KeyBinding(key = "ArrowUp", run = cursorLineUp, shift = selectLineUp),
-    KeyBinding(key = "ArrowDown", run = cursorLineDown, shift = selectLineDown),
-    KeyBinding(
-        key = "Ctrl-ArrowLeft",
-        mac = "Alt-ArrowLeft",
-        run = cursorGroupLeft,
-        shift = selectGroupLeft
-    ),
-    KeyBinding(
-        key = "Ctrl-ArrowRight",
-        mac = "Alt-ArrowRight",
-        run = cursorGroupRight,
-        shift = selectGroupRight
-    ),
-    KeyBinding(
-        key = "Home",
-        run = cursorLineBoundaryBackward,
-        shift = selectLineBoundaryBackward
-    ),
-    KeyBinding(key = "End", run = cursorLineEnd, shift = selectLineEnd),
-    KeyBinding(
-        key = "Ctrl-Home",
-        mac = "Meta-Home",
-        run = cursorDocStart,
-        shift = selectDocStart
-    ),
-    KeyBinding(
-        key = "Ctrl-End",
-        mac = "Meta-End",
-        run = cursorDocEnd,
-        shift = selectDocEnd
-    ),
-    KeyBinding(key = "PageUp", run = cursorPageUp),
-    KeyBinding(key = "PageDown", run = cursorPageDown),
-
-    // Deletion
-    KeyBinding(key = "Backspace", run = deleteCharBackward),
-    KeyBinding(key = "Delete", run = deleteCharForward),
-    KeyBinding(
-        key = "Ctrl-Backspace",
-        mac = "Alt-Backspace",
-        run = deleteGroupBackward
-    ),
-    KeyBinding(
-        key = "Ctrl-Delete",
-        mac = "Alt-Delete",
-        run = deleteGroupForward
-    ),
-
-    // Text insertion
-    KeyBinding(key = "Enter", run = insertNewlineAndIndent),
-
-    // Selection
-    KeyBinding(key = "Ctrl-a", mac = "Meta-a", run = selectAll),
-
-    // Clipboard
-    KeyBinding(key = "Ctrl-c", mac = "Meta-c", run = clipboardCopy),
-    KeyBinding(key = "Ctrl-x", mac = "Meta-x", run = clipboardCut),
-    KeyBinding(key = "Ctrl-v", mac = "Meta-v", run = clipboardPaste)
-)
+// The keymaps of `@codemirror/commands` 6.10.2 (#381), in upstream's order. Port-only bindings are
+// marked where they appear.
 
 /**
- * Extended keymap that adds line operations, indent commands, and more
- * on top of [standardKeymap].
- */
-val defaultKeymap: List<KeyBinding> = standardKeymap + commentKeymap + listOf(
-    // Line operations
-    KeyBinding(key = "Alt-ArrowUp", run = moveLineUp),
-    KeyBinding(key = "Alt-ArrowDown", run = moveLineDown),
-    KeyBinding(key = "Shift-Alt-ArrowUp", run = copyLineUp),
-    KeyBinding(key = "Shift-Alt-ArrowDown", run = copyLineDown),
-
-    // Indent
-    KeyBinding(key = "Ctrl-]", run = indentMore),
-    KeyBinding(key = "Ctrl-[", run = indentLess),
-    KeyBinding(key = "Ctrl-Alt-\\", mac = "Meta-Alt-\\", run = indentSelection),
-
-    // Delete line
-    KeyBinding(key = "Ctrl-Shift-k", run = deleteLine),
-
-    // Bracket matching
-    KeyBinding(
-        key = "Ctrl-Shift-\\",
-        mac = "Meta-Shift-\\",
-        run = cursorMatchingBracket,
-        shift = selectMatchingBracket
-    ),
-
-    // Select next occurrence
-    KeyBinding(key = "Ctrl-d", mac = "Meta-d", run = selectNextOccurrence)
-)
-
-/**
- * Emacs-style key bindings.
- *
- * - Ctrl-b/f → char left/right
- * - Ctrl-p/n → line up/down
- * - Ctrl-a/e → line start/end
- * - Ctrl-d   → delete forward
- * - Ctrl-h   → delete backward
- * - Ctrl-k   → delete to line end
- * - Ctrl-t   → transpose
+ * Emacs-style bindings (on macOS, [standardKeymap] includes them):
+ * Ctrl-b/f/p/n/a/e motion, Ctrl-d/h/k/Alt-h deletion, Ctrl-o split, Ctrl-t transpose and Ctrl-v
+ * page down.
  */
 val emacsStyleKeymap: List<KeyBinding> = listOf(
-    KeyBinding(key = "Ctrl-b", run = cursorCharLeft, shift = selectCharLeft),
+    KeyBinding(key = "Ctrl-b", run = cursorCharLeft, shift = selectCharLeft, preventDefault = true),
     KeyBinding(key = "Ctrl-f", run = cursorCharRight, shift = selectCharRight),
     KeyBinding(key = "Ctrl-p", run = cursorLineUp, shift = selectLineUp),
     KeyBinding(key = "Ctrl-n", run = cursorLineDown, shift = selectLineDown),
@@ -146,7 +43,163 @@ val emacsStyleKeymap: List<KeyBinding> = listOf(
     KeyBinding(key = "Ctrl-d", run = deleteCharForward),
     KeyBinding(key = "Ctrl-h", run = deleteCharBackward),
     KeyBinding(key = "Ctrl-k", run = deleteToLineEnd),
-    KeyBinding(key = "Ctrl-t", run = transposeChars)
+    KeyBinding(key = "Ctrl-Alt-h", run = deleteGroupBackward),
+    KeyBinding(key = "Ctrl-o", run = splitLine),
+    KeyBinding(key = "Ctrl-t", run = transposeChars),
+    KeyBinding(key = "Ctrl-v", run = cursorPageDown)
+)
+
+/**
+ * The basic keymap: arrow keys, Home/End, Page Up/Down, Enter, select-all, Backspace and Delete,
+ * plus [emacsStyleKeymap] on macOS.
+ */
+val standardKeymap: List<KeyBinding> = listOf(
+    KeyBinding(
+        key = "ArrowLeft",
+        run = cursorCharLeft,
+        shift = selectCharLeft,
+        preventDefault = true
+    ),
+    KeyBinding(
+        key = "Mod-ArrowLeft",
+        mac = "Alt-ArrowLeft",
+        run = cursorGroupLeft,
+        shift = selectGroupLeft,
+        preventDefault = true
+    ),
+    KeyBinding(
+        mac = "Cmd-ArrowLeft",
+        run = cursorLineBoundaryLeft,
+        shift = selectLineBoundaryLeft,
+        preventDefault = true
+    ),
+    KeyBinding(
+        key = "ArrowRight",
+        run = cursorCharRight,
+        shift = selectCharRight,
+        preventDefault = true
+    ),
+    KeyBinding(
+        key = "Mod-ArrowRight",
+        mac = "Alt-ArrowRight",
+        run = cursorGroupRight,
+        shift = selectGroupRight,
+        preventDefault = true
+    ),
+    KeyBinding(
+        mac = "Cmd-ArrowRight",
+        run = cursorLineBoundaryRight,
+        shift = selectLineBoundaryRight,
+        preventDefault = true
+    ),
+    KeyBinding(key = "ArrowUp", run = cursorLineUp, shift = selectLineUp, preventDefault = true),
+    KeyBinding(mac = "Cmd-ArrowUp", run = cursorDocStart, shift = selectDocStart),
+    KeyBinding(mac = "Ctrl-ArrowUp", run = cursorPageUp, shift = selectPageUp),
+    KeyBinding(
+        key = "ArrowDown",
+        run = cursorLineDown,
+        shift = selectLineDown,
+        preventDefault = true
+    ),
+    KeyBinding(mac = "Cmd-ArrowDown", run = cursorDocEnd, shift = selectDocEnd),
+    KeyBinding(mac = "Ctrl-ArrowDown", run = cursorPageDown, shift = selectPageDown),
+    KeyBinding(key = "PageUp", run = cursorPageUp, shift = selectPageUp),
+    KeyBinding(key = "PageDown", run = cursorPageDown, shift = selectPageDown),
+    KeyBinding(
+        key = "Home",
+        run = cursorLineBoundaryBackward,
+        shift = selectLineBoundaryBackward,
+        preventDefault = true
+    ),
+    KeyBinding(key = "Mod-Home", run = cursorDocStart, shift = selectDocStart),
+    KeyBinding(
+        key = "End",
+        run = cursorLineBoundaryForward,
+        shift = selectLineBoundaryForward,
+        preventDefault = true
+    ),
+    KeyBinding(key = "Mod-End", run = cursorDocEnd, shift = selectDocEnd),
+    KeyBinding(key = "Enter", run = insertNewlineAndIndent, shift = insertNewlineAndIndent),
+    KeyBinding(key = "Mod-a", run = selectAll),
+    KeyBinding(
+        key = "Backspace",
+        run = deleteCharBackward,
+        shift = deleteCharBackward,
+        preventDefault = true
+    ),
+    KeyBinding(key = "Delete", run = deleteCharForward, preventDefault = true),
+    KeyBinding(
+        key = "Mod-Backspace",
+        mac = "Alt-Backspace",
+        run = deleteGroupBackward,
+        preventDefault = true
+    ),
+    KeyBinding(
+        key = "Mod-Delete",
+        mac = "Alt-Delete",
+        run = deleteGroupForward,
+        preventDefault = true
+    ),
+    KeyBinding(mac = "Mod-Backspace", run = deleteLineBoundaryBackward, preventDefault = true),
+    KeyBinding(mac = "Mod-Delete", run = deleteLineBoundaryForward, preventDefault = true),
+    // Port-only: Compose has no browser clipboard default for the editor to rely on.
+    KeyBinding(key = "Mod-c", run = clipboardCopy),
+    KeyBinding(key = "Mod-x", run = clipboardCut),
+    KeyBinding(key = "Mod-v", run = clipboardPaste)
+) + emacsStyleKeymap.map { KeyBinding(mac = it.key, run = it.run, shift = it.shift) }
+
+/**
+ * The default keymap: syntax motion, line moves and copies, extra cursors, Escape to simplify the
+ * selection, blank lines, line selection, parent-syntax selection, indentation, line deletion,
+ * bracket matching and comments, plus [standardKeymap].
+ */
+val defaultKeymap: List<KeyBinding> = listOf(
+    KeyBinding(
+        key = "Alt-ArrowLeft",
+        mac = "Ctrl-ArrowLeft",
+        run = cursorSyntaxLeft,
+        shift = selectSyntaxLeft
+    ),
+    KeyBinding(
+        key = "Alt-ArrowRight",
+        mac = "Ctrl-ArrowRight",
+        run = cursorSyntaxRight,
+        shift = selectSyntaxRight
+    ),
+    KeyBinding(key = "Alt-ArrowUp", run = moveLineUp),
+    KeyBinding(key = "Shift-Alt-ArrowUp", run = copyLineUp),
+    KeyBinding(key = "Alt-ArrowDown", run = moveLineDown),
+    KeyBinding(key = "Shift-Alt-ArrowDown", run = copyLineDown),
+    KeyBinding(key = "Mod-Alt-ArrowUp", run = addCursorAbove),
+    KeyBinding(key = "Mod-Alt-ArrowDown", run = addCursorBelow),
+    KeyBinding(key = "Escape", run = simplifySelection),
+    KeyBinding(key = "Mod-Enter", run = insertBlankLine),
+    KeyBinding(key = "Alt-l", mac = "Ctrl-l", run = selectLine),
+    KeyBinding(key = "Mod-i", run = selectParentSyntax, preventDefault = true),
+    KeyBinding(key = "Mod-[", run = indentLess),
+    KeyBinding(key = "Mod-]", run = indentMore),
+    KeyBinding(key = "Mod-Alt-\\", run = indentSelection),
+    KeyBinding(key = "Shift-Mod-k", run = deleteLine),
+    KeyBinding(key = "Shift-Mod-\\", run = cursorMatchingBracket),
+    KeyBinding(key = "Mod-/", run = toggleComment),
+    // Upstream's `Alt-A`: the port names a shifted letter as Shift plus the lowercase letter.
+    KeyBinding(key = "Alt-Shift-a", run = toggleBlockComment),
+    // Upstream also binds Ctrl-m (Shift-Alt-m on macOS) to `toggleTabFocusMode`, which the port
+    // does not have yet (#620).
+    // Upstream binds this in `@codemirror/search`'s `searchKeymap`, which the port's does not yet.
+    KeyBinding(key = "Mod-d", run = selectNextOccurrence, preventDefault = true)
+) + standardKeymap
+
+/**
+ * Undo and redo, including selection-only undo and redo. [history] doesn't bind any keys itself,
+ * as upstream's doesn't; add this keymap alongside it.
+ */
+val historyKeymap: List<KeyBinding> = listOf(
+    KeyBinding(key = "Mod-z", run = undo, preventDefault = true),
+    KeyBinding(key = "Mod-y", mac = "Mod-Shift-z", run = redo, preventDefault = true),
+    KeyBinding(linux = "Ctrl-Shift-z", run = redo, preventDefault = true),
+    KeyBinding(key = "Mod-u", run = undoSelection, preventDefault = true),
+    KeyBinding(key = "Alt-u", mac = "Mod-Shift-u", run = redoSelection, preventDefault = true)
 )
 
 /**
