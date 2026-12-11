@@ -22,6 +22,7 @@ import com.monkopedia.kodemirror.language.IndentContext
 import com.monkopedia.kodemirror.language.getIndentUnit
 import com.monkopedia.kodemirror.language.getIndentation
 import com.monkopedia.kodemirror.language.indentString
+import com.monkopedia.kodemirror.language.indentUnit
 import com.monkopedia.kodemirror.state.ChangeByRangeResult
 import com.monkopedia.kodemirror.state.ChangeSpec
 import com.monkopedia.kodemirror.state.DocPos
@@ -71,7 +72,10 @@ val indentSelection: (EditorSession) -> Boolean = { view ->
         val spec = changeBySelectedLine(state) { line, changes, range ->
             indentLine(context, updated, line, range, changes)
         }
-        view.dispatch(spec.copy(userEvent = "indent"))
+        // Upstream dispatches only when some line changed.
+        if ((spec.changes as? ChangeSpec.Set)?.changeSet?.empty != true) {
+            view.dispatch(spec.copy(userEvent = "indent"))
+        }
         true
     }
 }
@@ -89,8 +93,8 @@ private fun indentLine(
 ) {
     val state = context.state
     var indent = getIndentation(context, line.from) ?: return
-    if (line.text.none { !it.isWhitespace() }) indent = 0
-    val cur = line.text.takeWhile { it == ' ' || it == '\t' }
+    if (!nonWhitespace.containsMatchIn(line.text)) indent = 0
+    val cur = leadingSpace.find(line.text)!!.value
     val norm = indentString(state, indent)
     if (cur != norm || range.from < line.from + cur.length) {
         updated[line.from] = indent
@@ -141,7 +145,7 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
     if (state.readOnly) return false
 
     val indentSize = getIndentUnit(state)
-    val indent = " ".repeat(indentSize)
+    val indent = state.facet(indentUnit)
     val spec = changeBySelectedLine(state) { line, changes, _ ->
         if (add) {
             changes.add(
@@ -179,3 +183,5 @@ private fun changeIndent(view: EditorSession, add: Boolean): Boolean {
 }
 
 private val leadingSpace = jsRegex("^\\s*")
+
+private val nonWhitespace = jsRegex("\\S")

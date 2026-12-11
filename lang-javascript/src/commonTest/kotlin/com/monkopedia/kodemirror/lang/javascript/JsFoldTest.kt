@@ -63,7 +63,7 @@ class JsFoldTest {
         EditorStateConfig(
             doc = doc.asDoc(),
             extensions = ExtensionList(
-                listOf(javascriptLanguage.extension, indentUnit.of(2)) + extra
+                listOf(javascriptLanguage.extension, indentUnit.of("  ")) + extra
             )
         )
     )
